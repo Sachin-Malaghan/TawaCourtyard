@@ -1,0 +1,187 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
+<title>Tawa Courtyard</title>
+<style>
+*{box-sizing:border-box;user-select:none;touch-action:none}
+body{margin:0;background:#162d28;color:#fff4d9;font:600 15px system-ui;overflow:hidden}
+canvas,main,#labels{position:absolute;inset:0}
+main{pointer-events:none;width:min(100%,565px);margin:auto;padding: max(14px,env(safe-area-inset-top)) 14px}
+header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+header,footer,article{background:#103933f7;border:1px solid #ceac71;border-radius:17px;padding:12px 16px;box-shadow:0 5px 20px #15191044}
+h1{font: bold clamp(18px,5vw,24px) Georgia;margin:0}
+small{display:block;font:700 10px system-ui;text-transform:uppercase;letter-spacing:1.5px;color:#efc37c}
+b{color:#ffcf74;font-size:19px}
+button{pointer-events:auto;cursor:pointer;color:#fff5d9;border:1px solid #fff3;padding:10px 12px;border-radius:12px;background:#ffffff12;font:inherit}
+button:hover{background:#ffffff25}
+footer{position:absolute;bottom:max(16px,env(safe-area-inset-bottom));left:14px;right:14px;font-size:14px}
+#labels{pointer-events:none;overflow:hidden}
+i{position:absolute;white-space:nowrap;transform:translate(-50%,-100%);border-radius:8px;padding:4px 8px;background:#112f2bea;color:ivory;font:700 clamp(10px,2.7vw,13px) system-ui;box-shadow:0 2px 6px #0003}
+.hot{background:#ffcd67;color:#30210f;border:1px solid #fff4cb}
+#modal{position:absolute;inset:0;display:none;place-items:center;background:#0c201da6;backdrop-filter:blur(4px)}
+article{width:min(92%,390px);padding:22px;max-height:90dvh;overflow-y:auto;touch-action:pan-y}
+article *{touch-action:pan-y}
+article button{display:block;width:100%;margin-top:10px}
+p{font:400 14px/1.55 system-ui}
+#joy{position:absolute;display:none;pointer-events:none;background:#ffffff42;border:2px solid ivory;border-radius:50%;width:96px;height:96px;transform:translate(-50%,-50%)}
+#joy div{background:ivory;border-radius:50%;width:36px;height:36px;margin:28px}
+#toast{position:absolute;top:14%;left:50%;transform:translateX(-50%);background:#803719;color:#fff;border-radius:10px;text-align:center;padding:10px;width:max-content;max-width:90%}
+#toast:empty{display:none}
+@media(max-width:450px){i{font-size:10px;padding:4px 5px}}
+@media(max-width:360px){i{font-size:9px;padding:3px}}
+@media(min-aspect-ratio: 1/1){main{width:100%;max-width:none}header,footer{width:min(330px,40vw)}footer{right:auto}header{margin:auto 0}i{font-size:12px}}
+#tools{display:flex;justify-content:space-between;margin-top:7px;align-items:center}
+#tools button{background:#173e37f5;border-color:#fff4;font-size:12px;padding:8px 13px;box-shadow:0 3px 7px #0002}
+#tools #phase{position:relative;overflow:hidden;padding-bottom:11px}
+#progress{position:absolute;height:4px;left:0;bottom:0;background:#fbc059}
+#toast{top:21%;font-size:13px}
+#guide{padding:0;border:0;background:transparent;text-align:left;flex:1;font-size:14px}
+#guide small{margin-bottom:3px;color:#92e6c2}
+#hint:after{content:'  →';color:#ffca70}
+#manage{background:#ffcd67;color:#173a35}
+.tabs,.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin-bottom:12px}
+.tabs button{font-size:12px;padding:10px 3px;margin:0}
+.grid{grid-template-columns:repeat(2,minmax(0,1fr));max-height:47dvh;overflow:auto;padding:1px;scrollbar-width:thin}
+article{width:min(94%,430px);padding:18px}
+article h2{font:700 25px Georgia;margin:8px 0 14px}
+.card{margin:0;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;text-align:left;padding:12px 10px;min-height:94px;background:#ffffff0c;font-size:14px}
+.card span{font-size:11px;font-weight:500;margin:5px 0}
+.card em{font-size:12px;color:#ffcb66;font-style:normal}
+.card:disabled{opacity:.65}
+.card.built{background:#176250}
+.card.built em{color:#a6ffd2}
+.card.active{background:#ffce76;border-color:#fff1bc;color:#19362d}
+.card.active em{color:#61330a}
+.card.buy{border-color:#96e7c6}
+@media(min-aspect-ratio:1/1){#tools{width:min(330px,40vw)}}
+@media(max-height:640px){header,footer{padding:5px 10px}main{padding-top:6px}footer{bottom:6px}#tools{margin-top:4px}}
+
+.card svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;margin-bottom:5px}
+#lesson{position:absolute;bottom:98px;background:#113831ec;border-radius:12px;left:16px;max-width:min(320px,90%);font-size:12px;font-weight:500;line-height:1.4;padding:9px 13px;box-shadow:0 3px 12px #0002}
+#lesson:empty{display:none}
+#progress{transition:width .3s}
+@media(max-height:620px){#lesson{bottom:70px;font-size:10px}}
+.mapWindow{height:min(43dvh,420px);overflow:auto;position:relative;border:2px solid #edd9aa;border-radius:15px;background:#bcd6a0;scrollbar-width:thin;scrollbar-color:#326359 #ede2b4;overscroll-behavior:contain}
+.paper{width:100%;position:relative;overflow:hidden}
+.paper>svg{display:block}
+.pin{position:absolute;transform:translate(-50%,-50%);border-radius:50%;border:3px solid #fff0c5;box-shadow:0 3px #78583d,0 6px 9px #30301552;margin:0;padding:0;width:clamp(34px,10vw,42px);aspect-ratio:1;font-weight:800;font-size:14px}
+.pin.locked{background:#786d57;color:#fff5d5}
+.pin.done{background:#17644f;color:white}
+.pin.now{background:#ffc252;color:#473118}
+.pin.selected{outline:3px solid #173d36;outline-offset:3px}
+.pin.selected:before{content:"";position:absolute;left:50%;top:-24px;transform:translateX(-50%);border:8px solid transparent;border-top:12px solid #173d36}
+.pin.district{width:46px}
+.mapInfo{display:flex;gap:6px;align-items:center;justify-content:space-between;padding:12px 1px 2px}
+.mapInfo small{font-size:10px;letter-spacing:.7px;margin-top:5px}
+.mapInfo button{margin:0;width:auto;min-width:84px;font-size:13px}
+.mapInfo button:disabled{background:#ffffff12;color:#e7dfbd}
+@media(max-height:700px){.mapWindow{height:37dvh}article h2{font-size:20px}.tabs{margin-bottom:6px}}
+
+.tabs button.hot{background:#ffce76;color:#19362d}#teamPanel{position:absolute;bottom:12px;left:12px;right:12px;pointer-events:auto;background:#103933fa;border:1px solid #ceac71;box-shadow:0 10px 32px #0a201a63;padding:14px;border-radius:18px;max-height:50dvh;overflow:auto}
+#teamPanel,#teamPanel *{touch-action:pan-y}
+#teamPanel h2{font:700 20px Georgia;margin:0}
+#teamPanel button{padding:8px;font-size:12px}
+#teamPanel #dismiss{font-size:18px;padding:3px 10px}
+#teamPanel #recruit{margin-left:auto;color:#ffd488}
+#roster{display:grid;gap:4px;margin:10px 0 12px;max-height:19dvh;overflow:auto}
+.worker{display:grid;align-items:center;grid-template-columns:26px 42px 1fr auto;gap:7px;text-align:left}
+.worker>span:first-child{background:var(--badge);color:#163931;border-radius:50%;text-align:center;line-height:26px}
+.worker em{font-style:normal;color:#85e1b5;font-weight:700;font-size:11px}
+.worker .rest{color:#ffca74}
+.worker.chosen{background:#ffffff1a;border-color:#ffca74}
+.activity{color:#eee6d4;font-weight:500}
+#tasks{display:flex;gap:5px;flex-wrap:wrap;margin-top:8px}
+#tasks button{flex:auto}
+#tasks .chosen{background:#ffcf74;color:#163931}
+.badge{background:#17352f;border:1px solid var(--badge);color:white;font-size:11px;border-radius:16px;padding:4px 7px}
+.badge:before{content:'';display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--badge);margin-right:5px}
+.badge.rest{background:#523a22;color:#ffdb96}
+#tools #teamToggle{background:#f3c575;color:#163931;border-color:#ffebbc}
+@media(max-width:410px){#tools button{padding:8px 7px;font-size:11px}#tools{gap:3px}#teamPanel{bottom:6px}#teamPanel button{font-size:11px}}
+@media(min-aspect-ratio:1/1){#teamPanel{left:auto;width:min(365px,42vw);bottom:16px;max-height:94dvh}#roster{max-height:52dvh}#tools{width:min(354px,48vw)}}
+main:has(#teamPanel:not([hidden])) footer,main:has(#teamPanel:not([hidden])) #lesson{display:none}
+
+.badge:after{position:absolute;content:'';width:2px;height:var(--drop);background:var(--badge);left:calc(50% + var(--shift));top:100%;opacity:.82}
+#teamPanel{scrollbar-width:thin}#roster{scrollbar-width:thin;scrollbar-color:#9dba99 transparent}
+@media(max-width:360px){#tools button{font-size:10px;padding:8px 5px}#tools #phase{padding-bottom:10px}#teamPanel{padding:10px}#teamPanel h2{font-size:17px}}
+/* Deep blue enamel, pale stone and saffron */
+:root{--ink:#10253b;--panel:#122c43;--mint:#63e2c0;--sun:#ffcd68;--faint:#a9c5d7}
+body{background:#152937;color:#f8f6ef;font-family:"Segoe UI",system-ui,sans-serif}
+header,footer,article,#teamPanel{background:linear-gradient(135deg,#15364afa,#0c2037fc);border:1px solid #c0e9fc45;box-shadow:0 6px 24px #0d19264d}
+header,footer{padding:10px 14px;border-radius:18px}
+header small,#carry,#assignTitle{color:#7ceacc}
+header h1{letter-spacing:.2px}
+#money{font-size:18px;background:#081c2f85;color:#ffda87;border-radius:11px;padding:7px 10px}
+#tools button,#lesson{background:#10293ef5;color:#fff;border-color:#d9f1fb59}
+#tools #teamToggle,.hot,#manage{background:linear-gradient(#ffdf87,#ffbb4b);color:#302306;border:1px solid #ffe6a4}
+#tools #floors{background:#17665d;color:#f4fff9}
+#tools button{font-size:11px;padding:8px 10px}
+#phase{max-width:40%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+#tools{gap:4px}#progress{background:#6eeac5}
+#toast{background:#974326;border:1px solid #ffdc9b69;border-radius:15px}
+i{background:#10283df5;border:1px solid #fffcf445;color:#fff;box-shadow:0 2px 5px #1e242937}
+.badge{background:#0d263cf5;border-color:var(--badge)}
+.badge.rest{background:#613915;color:#ffe59c}
+.shopHeading{display:flex;align-items:center;justify-content:space-between;margin:5px 0 12px}
+.shopHeading h2{margin:0;font-size:23px}
+.shopHeading button{width:32px;height:32px;padding:0;font-size:21px;margin:0}
+.shopTabs,#tasks{display:flex;gap:4px;border-radius:13px}
+.shopTabs{padding:4px;background:#061d30;margin-bottom:13px}
+.shopTabs button{font-size:13px;flex:1;margin:0;background:none;border:0;padding:9px 2px;color:#c3d9e5;border-radius:10px}
+.shopTabs button.current{background:#216757;color:#acffe4}
+.shopList{max-height:52dvh;overflow-y:auto;scrollbar-color:#51768b transparent;scrollbar-width:thin}
+.shopList>small{color:var(--faint);letter-spacing:1.15px;margin:13px 2px 7px}
+.shopList>small:first-child{margin-top:3px}
+.shopList .itemRow{opacity:1;display:grid;grid-template-columns:36px minmax(0,1fr) auto;align-items:center;gap:11px;border:1px solid #99bdce45;border-radius:14px;padding:12px 10px;min-height:66px;background:#ffffff09;margin:7px 0}
+.itemRow .symbol{background:#164d56;display:grid;place-items:center;border-radius:12px;width:36px;height:36px;font-size:17px;color:#112942;font-weight:800;margin:0}
+.itemRow .symbol svg{stroke:#7ff4d6;margin:0;width:21px;height:21px}
+.itemRow strong{font-size:14px;display:block;color:#fff}
+.itemRow div span{display:block;color:#c1d6e2;font-size:12px;margin:3px 0 0;line-height:1.32}
+.itemRow em{background:var(--sun);padding:8px 9px;border-radius:9px;color:#332709;text-align:center;font-size:12px}
+.itemRow:disabled em{background:#0a2034;color:#bdd2df}
+.itemRow.costly em{color:#ffd37a}
+.itemRow.here em{background:#1b6558;color:#a6ffdf}
+.itemRow .rank{display:flex;gap:3px;margin-top:8px}
+.itemRow .rank div{height:4px;background:#496477;flex:1;border-radius:2px}
+.itemRow .rank .lit{background:var(--mint)}
+.shopList p{color:#c3d5df;font-size:12px;margin:8px 4px}
+#roster .chosen{border-color:#78ddc0;background:#145053}
+#roster .worker{border-radius:13px}
+#teamPanel #tasks{display:grid;grid-template-columns:1fr 1fr}
+#tasks button{display:flex;align-items:center;gap:7px;font-size:12px;justify-content:center;padding:9px 6px}
+#tasks button svg{stroke:currentColor;fill:none;stroke-width:1.8;width:18px;height:18px}
+#tasks button:last-child{grid-column:1/-1}
+#tasks .chosen{color:#062b28;background:#80e9ca}
+#teamPanel{max-height:58dvh}
+#teamPanel .activity{color:#e1eff7}
+#teamPanel #roster{max-height:19dvh}
+#teamPanel #recruit{color:#ffdb89}
+@media(max-width:410px){#tools button{font-size:10px;padding:8px 6px}#tools #phase{max-width:33%}header h1{font-size:18px}#money{font-size:16px;padding:6px}#teamPanel{padding:10px}}
+@media(max-width:350px){#tools button{padding:7px 4px}#money{font-size:14px}#phase{max-width:28%}.shopList .itemRow{gap:6px;padding:9px 7px}.itemRow div span{font-size:11px}}
+@media(min-aspect-ratio:1/1){#teamPanel{max-height:92dvh}#teamPanel #roster{max-height:39dvh}#tools{width:min(405px,53vw)}}
+
+
+#transfer{display:flex;gap:6px}
+#transfer button{background:#ffce76;color:#10253b;flex:1;margin-top:8px}
+#transfer button:disabled{background:#15364a;color:#bdced3}
+.riding main,.riding #labels,.riding #modal,.riding #joy{display:none!important}
+#transit{position:absolute;bottom:7%;left:50%;transform:translateX(-50%);text-align:center;background:#10253bf7;border:1px solid #f3c57588;min-width:min(330px,90%);border-radius:17px;overflow:hidden;padding:16px 18px;box-shadow:0 6px 24px #0d19264d}
+#transit strong{font:700 21px Georgia}
+#transit small{margin-bottom:6px;color:#71dfc4}
+#travelFill{background:#ffce76;position:absolute;bottom:0;left:0;width:100%;height:4px;transform-origin:left;transform:scaleX(0)}
+
+footer{display:grid;grid-template-columns:1fr auto;gap:8px}
+#coming{text-align:left;color:#ffda91;border:0;border-bottom:1px solid #ffffff28;font-size:12px;grid-column:1/-1;background:transparent;padding:0 0 8px;border-radius:0}
+#coming:after{content:'›';float:right}
+#lesson{bottom:124px}
+#stationStatus{font-size:11px;color:#ffe0a6;padding:8px 0 0}
+@media(max-height:650px){#lesson{bottom:103px}#coming{padding-bottom:4px}}
+#toast,#labels,#lesson{display:none!important}
+#carry{letter-spacing:.7px;font-size:10px}
+@media(max-width:400px){#guide{font-size:12px}#coming{font-size:11px}}
+</style>
+<canvas></canvas><div id="labels"></div><main>
+<header><div><small id="place"></small><h1 id="city"></h1></div><b id="money"></b><button id="pause" aria-label="Pause and settings">Ⅱ</button></header><div id="tools"><button id="phase"><span id="phaseText"></span><div id="progress"></div></button><button id="teamToggle">Team</button><button id="floors" aria-label="Floors">F1</button><button id="zoom">Overview</button></div>
+<div id="toast"></div><div id="lesson"></div><footer><button id="coming"></button><button id="guide"><small id="carry"></small><span id="hint"></span></button><button id="manage">Upgrades</button></footer><aside id="teamPanel" hidden><div class="row"><h2>On shift</h2><button id="recruit"></button><button id="dismiss" aria-label="Close team">×</button></div><div id="stationStatus"></div><div id="roster"></div><small id="assignTitle"></small><div id="tasks"></div><div id="transfer"></div></aside></main>
+<div id="transit" hidden><small></small><strong></strong><div id="travelFill"></div></div><div id="joy"><div></div></div><section id="modal"><article></article></section>
+<script src="three.min.js"></script><script src="data.js"></script><script src="scene.js"></script><script src="game.js"></script></html>

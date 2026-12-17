@@ -23,4 +23,3 @@ if(!(Test-Path $key)){
 Invoke-BuildTool "$Jdk\bin\java.exe" @('-jar',"$Tools\lib\apksigner.jar",'sign','--ks',$key,'--ks-pass','pass:android','--v4-signing-enabled','false','--out',$apk,"$Scratch\aligned.apk")
 Invoke-BuildTool "$Jdk\bin\java.exe" @('-jar',"$Tools\lib\apksigner.jar",'verify','--verbose',$apk)
 Invoke-BuildTool "$Tools\aapt2.exe" @('dump','permissions',$apk)
-
