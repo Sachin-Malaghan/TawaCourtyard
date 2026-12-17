@@ -1,0 +1,26 @@
+# Build output and local configuration
+*.apk
+*.aab
+*.apks
+*.idsig
+*.dex
+*.class
+build/
+.gradle/
+.idea/
+local.properties
+*.zip
+*.log
+node_modules/
+test-results/
+playwright-report/
+
+# Keep signing material and credentials local
+*.jks
+*.keystore
+*.pem
+*.p12
+*.key
+.env
+.env.*
+key.properties

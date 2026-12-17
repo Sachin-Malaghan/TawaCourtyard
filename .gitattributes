@@ -1,0 +1,4 @@
+* text=auto eol=lf
+*.png binary
+web/three.min.js -text
+web/THREE-LICENSE.txt -text
