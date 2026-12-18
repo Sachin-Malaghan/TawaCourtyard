@@ -1,1410 +1,5827 @@
-const saveKey='tawa.local.1'
-function fresh(){return {k:2,cash:0,paid:0,tray:[2,0,0,0],stock:[0,0,0,0],bank:0,levels:[0,0,0],staff:[false,false,false,false,false],stars:0,time:0,served:0,dirty:[],hand:[],stamp:Date.now()}}
-let state={n:0,places:[fresh()],sound:true},persistent=true
-try{let s=JSON.parse(localStorage.getItem(saveKey));if(s?.places?.length)state=s}catch{persistent=false}
-let n,L,food,plan,mult,world,building,chef,workers,people,meals,mark,plateMeshes,piles,queues,spawn,cooks,timers,delivery,orders,seats,paused=false,t=0,last=0,auto=0,notice,ac
-const fmt=v=>'₹'+Math.round(v).toLocaleString('en-IN'),point=(x,z)=>({x,z})
-function notify(msg){if(offscreen)return;$('#toast').textContent=msg;clearTimeout(notice);notice=setTimeout(()=>$('#toast').textContent='',2700)}
-function sound(f){
- if(offscreen)return
- if(!state.sound||!ac)return
- let a=ac.createOscillator(),g=ac.createGain();a.frequency.value=f;g.gain.setValueAtTime(.045,ac.currentTime);g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+.17);a.connect(g).connect(ac.destination);a.start();a.stop(ac.currentTime+.18)
-}
-function save(){
- if(offscreen)return
- let now=Date.now();L.stamp=now;for(let room of rooms)if(room)room.L.stamp=now
- try{localStorage.setItem(saveKey,JSON.stringify(state))}catch{if(persistent)notify('Saving unavailable');persistent=false}
-}
-let floor=0
-const floorNames=['Market hall','Garden terrace','Sky lounge']
-function floorStore(i,f){
- if(f<0)return null
- return f===0?state.places[i]:state.upper?.[i]?.[f-1]
-}
-function stars(){return [...state.places,...(state.upper||[]).flat()].reduce((a,b)=>a+(b?.stars||0),0)}
-function profit(l=L){return (1+(l.tier||0)*.25+l.levels[2]*.2+stars()*.05+Math.max(0,l.k-21)*.1)}
-function earned(l,i){
- let secs=Math.min(7200,Math.max(0,(Date.now()-l.stamp)/1000))
- l.stamp=Date.now()
- if(!(assigned(l,0)&&assigned(l,1)))return 0
- let rate=cities[i][3][0][2]*6**i*.35*profit(l)*(assigned(l,0)>1?1.65:1)
- let v=Math.floor(rate*secs*(i===state.n?.4:.5))
- l.bank+=v;return v
-}
-function build(){
- if(building)dispose(building)
- building=group(world);seats=[3,5,8,9,14,15,20,20,20,20].filter(i=>L.k>=i).length
- court(building,n,L.k,seats);floorPlan()
-}
-// Floor-local state. The active court draws frames. Other open courts run the same jobs.
-let rooms=[],offscreen=false,inLift=null,car
-function currentLight(){
- scene.background.set([0x9cbcc8,0x94cbd5,0x1d2944][floor])
- sun.color.set([0xffecd5,0xffeaca,0xf3d6cd][floor])
-}
-function remember(){
- let local=rooms[floor]??={}
- Object.assign(local,{floor,L,world,building,chef,workers,people,meals,mark,plateMeshes,piles,queues,spawn,cooks,timers,delivery,orders,seats,paths,tiles,guests,crew,fx,trail,board,ring,bodies,snapCache,cashier,rider,pad:spots[8]})
- return local
-}
-function bindFloor(local){
- ;({floor,L,world,building,chef,workers,people,meals,mark,plateMeshes,piles,queues,spawn,cooks,timers,delivery,orders,seats,paths,tiles,guests,crew,fx,trail,board,ring,bodies,snapCache,cashier,rider}=local);spots[8]=local.pad
-}
-function createOther(f){
- if(rooms[f])return rooms[f]
- let old=remember(),selection=selected,wasWatch=watch,rows=workersUI,oldCam=cam,oldVel=velocity
- offscreen=true
- try{
- initialize(n,f)
- world.visible=false;chef.visible=false;remember()
- }finally{
- bindFloor(old);state.floor=floor;offscreen=false;currentLight()
- selected=selection;watch=wasWatch;workersUI=rows;cam=oldCam;velocity=oldVel
- }
- return rooms[f]
-}
-function loadCity(i,f=0){
- if(world){
- save()
- for(let room of rooms)if(room)dispose(room.world)
- rooms=[]
- }
- inLift=null;resetCar()
- initialize(i,f)
- remember()
- for(let j=0;j<3;j++)if(floorStore(n,j)&&j!==floor)createOther(j)
- save()
-}
-function stepOthers(dt){
- if(rooms.length<2)return
- let old=remember()
- offscreen=true
- try{
- for(let room of rooms)if(room&&room!==old){
- bindFloor(room);settle();runShift(dt);remember()
- }
- }finally{bindFloor(old);offscreen=false}
-}
-function tick(dt){
- t+=dt;L.time+=dt;settle()
- if(inLift)advanceLift(dt)
- else movePlayer(dt)
- follow(dt)
- runShift(dt)
- stepOthers(dt)
- if((auto+=dt)>5){auto=0;save()}
-}
-function reportRoom(i){
- let l=floorStore(n,i)
- if(!l)return ''
- let on=assigned(l,0)+assigned(l,1)+assigned(l,2)+assigned(l,3)
- return on+' on shift · '+l.served+' served · '+fmt(l.cash+l.bank)
-}
+// Built with npm run build. Edit the separate modules in src/.
+(() => {
+  // src/art/engine.js
+  var T = THREE;
+  var $ = (q) => document.querySelector(q);
+  var renderer = new T.WebGLRenderer({ canvas: $("canvas"), antialias: true, alpha: false });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.36));
+  var scene = new T.Scene();
+  var camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
+  scene.background = new T.Color(9225425);
+  camera.position.set(0, 28, 20);
+  camera.lookAt(0, 0, 0);
+  var sun = new T.DirectionalLight(16773084, 1.87);
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.PCFShadowMap;
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024, 1024);
+  Object.assign(sun.shadow.camera, { left: -19, right: 19, top: 19, bottom: -19, near: 0.3, far: 66 });
+  sun.shadow.camera.updateProjectionMatrix();
+  sun.shadow.normalBias = 0.033;
+  sun.shadow.bias = -4e-4;
+  sun.position.set(-10, 26, 13);
+  scene.add(sun.target);
+  scene.add(sun, new T.HemisphereLight(16775930, 9019839, 1.78));
+  var bulb = new T.MeshBasicMaterial({ color: 16769171 });
+  var mats = {};
+  var geo = { p: new T.PlaneGeometry() };
+  var wood = 6764064;
+  var gold = 15183184;
+  var dark = 2107428;
+  var steel = 9015694;
+  var cream = 15916736;
+  function material(c) {
+    if (c.isMaterial) return c;
+    return mats[c] ??= new T.MeshStandardMaterial({
+      color: c,
+      roughness: c === steel ? 0.28 : 0.75,
+      metalness: c === steel || c === gold ? 0.45 : 0
+    });
+  }
+  function add(p, o, x, y, z) {
+    p.add(o);
+    o.position.set(x, y, z);
+    return o;
+  }
+  function group(p, x = 0, y = 0, z = 0) {
+    return add(p, new T.Group(), x, y, z);
+  }
+  function shape(p, g, c, x, y, z, a, b, d) {
+    let o = add(p, new T.Mesh(g, material(c)), x, y, z);
+    o.scale.set(a, b, d);
+    return o;
+  }
+  function box(p, c, x, y, z, a, b, d) {
+    return shape(p, geo.b ??= new T.BoxGeometry(), c, x, y, z, a, b, d);
+  }
+  function oval(p, c, x, y, z, a, b, d = a) {
+    return shape(p, geo.o ??= new T.SphereGeometry(1, 8, 6), c, x, y, z, a, b, d);
+  }
+  function cyl(p, c, x, y, z, r, h, t = 1) {
+    return shape(p, geo["c" + t] ??= new T.CylinderGeometry(t, 1, 1, 12), c, x, y, z, r, h, r);
+  }
+  function surface(name, w, h, draw2) {
+    if (mats[name]) return mats[name];
+    let a = document.createElement("canvas");
+    a.width = w;
+    a.height = h;
+    draw2(a.getContext("2d"), w, h);
+    let map = new T.CanvasTexture(a);
+    map.colorSpace = T.SRGBColorSpace;
+    map.anisotropy = 4;
+    return mats[name] = new T.MeshStandardMaterial({
+      map,
+      transparent: name === "shade",
+      depthWrite: name !== "shade"
+    });
+  }
+  function shadow(p, x, z, a, b) {
+    let m = surface("shade", 128, 128, (c) => {
+      let g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+      g.addColorStop(0, "#241609aa");
+      g.addColorStop(0.69, "#22160952");
+      g.addColorStop(1, "#22160900");
+      c.fillStyle = g;
+      c.fillRect(0, 0, 128, 128);
+    });
+    shape(p, geo.p ??= new T.PlaneGeometry(), m, x, 0.018, z, a, b, 1).rotation.x = -Math.PI / 2;
+  }
+  function grain(name, c1, c2, planks = 7) {
+    return surface(name, 512, 512, (c, w, h) => {
+      c.fillStyle = c1;
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 15e3; i++) {
+        c.globalAlpha = Math.random() * 0.23;
+        c.fillStyle = Math.random() < 0.5 ? c2 : "#fffadf";
+        c.fillRect(
+          Math.random() * w,
+          Math.random() * h,
+          Math.random() * (planks ? 100 : 4),
+          1 + Math.random() * 2
+        );
+      }
+      c.globalAlpha = 0.65;
+      c.fillStyle = c2;
+      for (let i = 0; i < planks; i++) c.fillRect(0, i * 512 / planks, 512, 3);
+    });
+  }
+  var timber = grain("wood", "#a7572f", "#612d1b");
+  var stone = grain("stone", "#f1e7d4", "#938568", 0);
+  function sign(p, txt, x, y, z, w, h) {
+    let m = surface(txt, 1024, 160, (c, a, b) => {
+      c.fillStyle = "#11352f";
+      c.fillRect(0, 0, a, b);
+      c.strokeStyle = "#dba761";
+      c.lineWidth = 6;
+      c.strokeRect(7, 7, a - 14, b - 14);
+      c.font = "bold 90px Georgia";
+      c.textAlign = "center";
+      c.fillStyle = "#ffe6ad";
+      c.fillText(txt, a / 2, 110, 940);
+    });
+    shape(p, geo.p, m, x, y, z, w, h, 1).rotation.x = -0.42;
+  }
+  function bake(root) {
+    root.updateWorldMatrix(true, true);
+    let inv = root.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      let m = o.material, key2 = m.map ? m : m.metalness ? "metal" : "paint";
+      if (!sets.has(key2)) sets.set(key2, { position: [], normal: [], uv: [], color: [], index: [] });
+      let out = sets.get(key2), g = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)), start = out.position.length / 3;
+      for (let k of ["position", "normal", "uv"]) out[k].push(...g.attributes[k].array);
+      for (let i = 0; i < g.attributes.position.count; i++)
+        out.color.push(m.color.r, m.color.g, m.color.b);
+      for (let i of g.index.array) out.index.push(i + start);
+    });
+    root.clear();
+    for (let [key2, data] of sets) {
+      let g = new T.BufferGeometry();
+      g.setIndex(data.index);
+      for (let k of ["position", "normal", "uv", "color"])
+        g.setAttribute(k, new T.Float32BufferAttribute(data[k], k === "uv" ? 2 : 3));
+      let m = typeof key2 === "string" ? mats[key2] ??= new T.MeshStandardMaterial({
+        vertexColors: true,
+        metalness: key2 === "metal" ? 0.4 : 0,
+        roughness: key2 === "metal" ? 0.32 : 0.8
+      }) : key2;
+      let mesh = new T.Mesh(g, m);
+      mesh.castShadow = mesh.receiveShadow = !m.transparent;
+      mesh.userData.baked = true;
+      root.add(mesh);
+    }
+    return root;
+  }
+  function dispose(root) {
+    root.traverse((o) => {
+      if (o.userData.baked) o.geometry.dispose();
+    });
+    root.removeFromParent();
+  }
+  function resize() {
+    const ratio = innerWidth / innerHeight;
+    camera.aspect = ratio;
+    camera.updateProjectionMatrix();
+    renderer.setSize(innerWidth, innerHeight);
+  }
+  window.onresize = resize;
+  resize();
 
-function initialize(i,f){
- goal=null
- if(!offscreen){clearTimeout(notice);$('#toast').textContent=''}n=state.n=i;state.places[i]??=fresh();state.upper??=[];state.upper[i]??=[]
- floor=state.floor=f>0&&floorStore(i,f-1)?.k>=20?f:0
- L=floor?(state.upper[i][floor-1]??=fresh()):state.places[i]
- L.equipment??=[0,0,0];L.tier=floor;mult=6**i;plan=plans(i);food=cities[i][3]
- L.loads??=hires.map(()=>[]);L.training??=hires.map(()=>0)
- tables[9]=[1.02,6.08];tables[8]=[-1,6.08];tables[7]=[-3,6.08];tables[6]=[-5,6.08];let order=[[-3,0,3],[3,-3,0],[0,3,-3]][i]
- order.forEach((x,j)=>spots[j][0]=x)
- for(let j=0;j<6;j++){let col=i===1?+(j<3):+(j>=3),row=(j+(i===2?1:0))%3;tables[j]=[col?-1.45:-3.8,-1.6+row*2.6]}
- teamSetup();let v=earned(L,i);if(v)notify('Staff earned '+fmt(v)+' while away')
- world=group(scene);building=null;build()
- chef=person(world,1,true);chef.position.set(L.k>=8?0:-1,0,-.1)
- workers=names.map((_,j)=>person(world,j+2,false))
- people=Array.from({length:30},(_,j)=>person(world,j+2))
- meals=food.map((_,j)=>{let proto=bake(meal(world,j,i));return Array.from({length:36},(_,a)=>a?add(world,proto.clone(),0,0,0):proto)})
- plateMeshes=Array.from({length:26},()=>cyl(world,cream,0,1,0,.243,.045))
- piles=Array.from({length:8},()=>box(world,0x448249,0,0,0,.45,.092,.24))
- mark=shape(world,geo.pad??=new T.RingGeometry(.8,1,64),new T.MeshBasicMaterial({color:0xffb224,side:T.DoubleSide}),0,.042,0,1,1,1);mark.rotation.x=-Math.PI/2
- onboard();setupTraffic();stationTeam();guideInit();deliveryVan();lesson="";invest=false;lastBuild=-1;queues=[[],[]];spawn=[0,.7];cooks=[0,0,0,0];timers={};delivery=45;orders=0
- $('#city').textContent=cities[i][0];save()
-}
-const cap=()=>4+2*L.levels[1],open=j=>L.k>=[2,6,11,22][j]&&j<food.length,dist=([x,z])=>Math.hypot(chef.position.x-x,chef.position.z-z)
-function near(i){return !offscreen&&!inLift&&dist(spots[i])<(i===8?.96:1.45)}
-function act(key,wait,fn){if((timers[key]||0)>t)return;timers[key]=t+wait;fn()}
-function combo(){return n===1&&open(3)&&Math.random()<.5?3:1}
-function collect(){
- if(L.bank){shoot(-2,spots[5],pos(chef));if(!assigned(L,3))notify('Collected '+fmt(L.bank));L.cash+=L.bank;L.bank=0;sound(940)}
-}
-// Walkable floor, 25 cm cells. Cache a distance field per destination.
-let paths,tiles,guests,crew,velocity,cam,guide,fx,trail,board,ring,focus,arrival,stamp,blueprint
-const W=51,H=50,cell=i=>[i%W/4-6.25,Math.floor(i/W)/4-4],sq=(a,b)=>Math.hypot(a[0]-b[0],a[1]-b[1]),pos=o=>[o.position.x,o.position.z]
-// Body centers stay separated during every substep. Only a diner may use its reserved stool.
-const gap=.667
-let bodies=[]
-function free(x,z,seat=-1){
- if(z>6.85&&((Math.abs(x-2.8)<.29||Math.abs(x-5.2)<.29)||x>2.8&&x<5.2&&z>7.99))return false
- if(x< -6.1||x>6.26||z< -4||z>8.16)return false
- if(x>2.99&&x<5.01&&z> -3.13&&z<5.63)return false
- if(z>6.65&&z<7.87&&L.k>=17&&Math.abs(x+.96)<1.4)return false
- if(Math.hypot(x+5.98,z-7.74)<.68)return false
- if(seats<=6&&Math.hypot(x+4,z-5.8)<.68||L.k>=7&&x< -5.7&&Math.abs(z-1)<1.1||L.k>=10&&x< -5.7&&Math.abs(z-3.5)<1.1||L.k>=13&&Math.hypot(x+4,z+3.3)<.64)return false
- for(let i=0;i<seats;i++){
- let [a,b]=tables[i]
- if((x-a)**2+(z-b)**2<.93**2||i!==seat&&(x-a)**2+(z-b+1)**2<.57**2)return false
- }
- return true
-}
-function clearOf(o,x,z,others=bodies){
- for(let a of others)if(o!==a&&(a.position.x-x)**2+(a.position.z-z)**2<gap*gap)return false
- return true
-}
-function settle(){
- bodies=[]
- let passenger=!offscreen&&inLift&&inLift.stage!=='ride'?inLift.o:null
- let passengerPlayer=!offscreen&&inLift?.stage!=='ride'
- let actors=[...(passengerPlayer?[chef]:[]),...(passenger?[passenger]:[]),...guests.filter(g=>g.stage==='eat'||g.stage==='seat'||g.stage==='rise').map(g=>g.o),...workers.filter((o,i)=>hired(L,i)&&(offscreen||inLift?.o!==o)),...guests.map(g=>g.o)]
- for(let o of actors){
- if(bodies.includes(o))continue
- let {x,z}=o.position
- if(o.street){bodies.push(o);continue}
- if(!free(x,z,o.seat)||!clearOf(o,x,z)){
- let best=Infinity,id=-1
- for(let j=0;j<tiles.length;j++)if(tiles[j]){
- let [u,v]=cell(j),d=(u-x)**2+(v-z)**2
- if(d<best&&clearOf(o,u,v)){id=j;best=d}
- }
- if(id>=0){let [u,v]=cell(id);o.position.set(u,0,v)}
- }
- bodies.push(o)
- }
-}
-// Look for an open detour when a planned route is occupied.
-function bypass(o,dest){
- let start=snap(pos(o)),end=snap(dest),todo=[start],from=new Int16Array(tiles.length).fill(-1),best=start,score=Infinity
- from[start]=start
- for(let k=0;k<todo.length;k++){
- let a=todo[k],d=sq(cell(a),cell(end))
- if(d<score){best=a;score=d}
- if(a===end)break
- for(let dir of steps){
- let j=a+dir
- if(!tiles[j]||from[j]!==-1)continue
- if(Math.abs(dir)>1&&Math.abs(dir)!==W&&(!tiles[a+Math.sign(dir)*W]||!tiles[j-Math.sign(dir)*W]))continue
- let [x,z]=cell(j)
- if(!clearOf(o,x,z))continue
- from[j]=a;todo.push(j)
- }
- }
- if(best===start)return null
- let points=[]
- for(let j=best;j!==start;j=from[j])points.push(cell(j))
- return points.reverse()
-}
-function steer(o,dx,dz,dt,dest){
- let len=Math.hypot(dx,dz),p=o.position
- if(len<.0001){stride(o,0,dt);return}
- let x=p.x,z=p.z
- if(o!==chef&&dest&&o.yieldTo>t){stride(o,0,dt);return}
- let bias=o.turnSide||1
- let angles=[0,.42*bias,-.42*bias,.84*bias,-.84*bias,1.24*bias,-1.24*bias,1.55*bias,-1.55*bias]
- if(o!==chef&&dest&&len>.001){
- let forward=1
- for(let b of bodies)if(o!==b){
- let a=b.position.x-x,c=b.position.z-z,dd=a*a+c*c
- if(dd>1.42||a*dx+c*dz<=0)continue
- let lateral=(a*dz-c*dx)/len
- if(Math.abs(lateral)<.64){
- forward=Math.min(forward,Math.max(.34,(Math.sqrt(dd)-.63)*2.3))
- if(!o.preferUntil||o.preferUntil<t){o.turnSide=lateral>.05?-1:1;o.preferUntil=t+.68}
- }
- }
- dx*=forward;dz*=forward
- }
- for(let angle of angles){
- let c=Math.cos(angle),s=Math.sin(angle),u=dx*c+dz*s,v=dz*c-dx*s
- if(!free(x+u,z+v,o.seat)||!free(x+u*.5,z+v*.5,o.seat)||!clearOf(o,x+u,z+v))continue
- p.x+=u;p.z+=v;break
- }
- let ax=p.x-x,az=p.z-z,speed=Math.hypot(ax,az)/dt
- if(dest){
- let key=snap(dest)
- if(o.pathKey!==key){o.pathKey=key;o.via=null;o.check=t}
- if(t>=(o.check||0)){
- let here=sq(pos(o),cell(key))
- if(o.lastD!==undefined&&here>o.lastD-.16&&here>.2)o.via=bypass(o,dest)
- o.lastD=here;o.check=t+.42
- }
- }
- if(o!==chef&&dest){
- let reversal=(o.lastAX||0)*ax+(o.lastAZ||0)*az
- if(speed<.05||reversal<-.0007){
- o.yieldTo=t+.14+(o.id%5)*.019;o.check=Math.min(o.check||t,t+.12)
- stride(o,0,dt);o.lastAX=0;o.lastAZ=0;return
- }
- o.lastAX=ax;o.lastAZ=az
- }
- if(speed>.14)face(o,Math.atan2(ax,az),o===chef?dt:dt*.55)
- stride(o,speed,dt)
-}
-function aim(o,dest){
- if(o.pathKey===snap(dest)&&o.via?.length){
- while(o.via.length&&sq(pos(o),o.via[0])<.072)o.via.shift()
- if(o.via.length)return o.via[0]
- }
- return route(o,dest)
-}
-function stride(o,s,dt){
- o.phase=(o.phase||0)+Math.min(4.5,s)*dt*4.05
- o.gait=(o.gait||0)+(Math.min(1,s/2.5)-(o.gait||0))*(1-Math.exp(-dt*18))
-}
-function walk(o,dest,dt,s=2.45,look=0,range=.19){
- if(sq(pos(o),cell(snap(dest)))<range){
- stride(o,0,dt);face(o,look,dt);o.via=null;return true
- }
- let [a,b]=aim(o,dest),p=o.position,x=a-p.x,z=b-p.z,d=Math.hypot(x,z),k=Math.min(1,s*dt/Math.max(.001,d))
- steer(o,x*k,z*k,dt,dest)
- return false
-}
+  // src/core/session.js
+  var runtime = {
+    sandbox: false,
+    unlimited: false,
+    progress: null,
+    paused: false,
+    time: 0,
+    persistent: true
+  };
+  var visuals = { world: null, cameraTarget: { x: 0, y: 3 }, radius: 0 };
+  var interfaceState = {
+    audioContext: null,
+    mode: "follow",
+    focus: 0,
+    tracked: null,
+    zoom: 1,
+    wideZoom: 1,
+    pan: { x: 0, z: 16 },
+    stick: [0, 0],
+    keys: {},
+    goal: null
+  };
 
-let snapCache
-function grid(){
- snapCache=new Map
- paths=new Map;tiles=Array.from({length:W*H},(_,i)=>free(...cell(i)))
-}
-function snap([x,z]){
- let id=Math.round((z+4)*4)*W+Math.round((x+6.25)*4)
- if(tiles[id]&&sq(cell(id),[x,z])<.2)return id
- let key=x+","+z;if(snapCache.has(key))return snapCache.get(key)
- let min=Infinity
- for(let i=0;i<tiles.length;i++)if(tiles[i]){
- let d=sq([x,z],cell(i));if(d<min){min=d;id=i}
- }
- if(snapCache.size<200)snapCache.set(key,id);return id
-}
-const steps=[1,-1,W,-W,W+1,W-1,-W+1,-W-1]
-function field(id){
- if(paths.has(id))return paths.get(id)
- let f=new Int16Array(W*H).fill(-1),q=[id];f[id]=0
- for(let k=0;k<q.length;k++){
- let i=q[k]
- for(let d of steps){
- let j=i+d
- if(!tiles[j]||f[j]!==-1)continue
- if(Math.abs(d)>1&&Math.abs(d)!==W&&(!tiles[i+Math.sign(d)*W]||!tiles[j-Math.sign(d)*W]))continue
- f[j]=f[i]+1;q.push(j)
- }
- }
- if(paths.size>90)paths.clear()
- paths.set(id,f);return f
-}
-function nextCell(a,b){
- let f=field(b),best=a,c=Infinity
- for(let d of steps){
- let j=a+d
- if(f[j]!==f[a]-1||f[j]<0)continue
- if(Math.abs(d)>1&&Math.abs(d)!==W&&(!tiles[a+Math.sign(d)*W]||!tiles[j-Math.sign(d)*W]))continue
- let v=sq(cell(j),cell(b))
- if(v<c){best=j;c=v}
- }
- return best
-}
-function route(o,dest){
- let a=snap(pos(o)),b=snap(dest),i=a
- for(let count=0;count<4&&i!==b;count++){
- let j=nextCell(i,b),[x,z]=cell(j),[u,v]=pos(o)
- if([.25,.5,.75].some(k=>!free(u+k*(x-u),v+k*(z-v))))break
- i=j
- }
- return cell(i)
-}
-function face(o,angle,dt){
- let d=angle-o.rotation.y;o.rotation.y+=Math.atan2(Math.sin(d),Math.cos(d))*(1-Math.exp(-16*dt))
-}
+  // src/content/layouts.js
+  var plans = [
+    {
+      name: "Street canteen",
+      tables: [
+        [0, 3.4],
+        [5, 3.4],
+        [-5, 3.4],
+        [0, 7.9],
+        [5, 7.9],
+        [-5, 7.9]
+      ],
+      kitchen: [
+        [0, -6.65],
+        [5, -6.65],
+        [-5, -6.65]
+      ],
+      counter: [
+        [0, -2.9],
+        [4.8, -2.9],
+        [-4.8, -2.9]
+      ],
+      table: ["Stool", "Diner bench", "Racing stripe booth"],
+      cook: ["Iron tava", "Fryer pair", "Triple grill"],
+      pass: ["Cart", "Canopy carts", "Neon diner line"],
+      style: ["Street tiles", "Checkerboard", "Festival diner"]
+    },
+    {
+      name: "Tea courtyard",
+      tables: [
+        [-4.6, 2.72],
+        [4.6, 2.72],
+        [-6.4, 7.65],
+        [2.12, 7.65],
+        [-2.12, 7.65],
+        [6.4, 7.65]
+      ],
+      kitchen: [
+        [-4.9, -6.35],
+        [-0.3, -6.9],
+        [4.35, -6.35]
+      ],
+      counter: [
+        [-4.8, -2.85],
+        [4.8, -2.85],
+        [0, -2.14]
+      ],
+      table: ["Tea stool", "Cane salon", "Royal settee"],
+      cook: ["Kettle", "Brass samovars", "Palace tea bar"],
+      pass: ["Tea chest", "Porcelain counters", "Scalloped bar"],
+      style: ["Ochre clay", "Lotus courtyard", "Marigold palace"]
+    },
+    {
+      name: "Banana leaf hall",
+      tables: [
+        [-2.1, 3.15],
+        [2.1, 3.15],
+        [-6.3, 3.15],
+        [4.75, 7.62],
+        [6.3, 3.15],
+        [-4.75, 7.62]
+      ],
+      kitchen: [
+        [4.8, -6.85],
+        [-0.25, -6.55],
+        [-4.85, -6.45]
+      ],
+      counter: [
+        [4.85, -2.12],
+        [0, -2.98],
+        [-4.85, -2.98]
+      ],
+      table: ["Teak plank", "Leaf trestle", "Carved daybed"],
+      cook: ["Dosa stone", "Twin griddles", "Brass dosa range"],
+      pass: ["Leaf board", "Chutney bar", "Palm pavilion"],
+      style: ["Limewash", "Palm tiles", "Malabar veranda"]
+    },
+    {
+      name: "Bakery alcoves",
+      tables: [
+        [-5.6, 2.25],
+        [1, 2.25],
+        [5.25, 5.56],
+        [-1.65, 5.56],
+        [-5.6, 8.88],
+        [1, 8.88]
+      ],
+      kitchen: [
+        [-4.65, -6.48],
+        [4.8, -6.85],
+        [0, -6.85]
+      ],
+      counter: [
+        [-4.68, -2.7],
+        [0, -2.78],
+        [4.8, -2.2]
+      ],
+      table: ["Bistro", "Patisserie", "Rose banquette"],
+      cook: ["Bread oven", "Twin bake ovens", "Boulangerie"],
+      pass: ["Bread board", "Pastry displays", "Tiered vitrines"],
+      style: ["Pine boards", "Parisian tile", "Rosewood salon"]
+    },
+    {
+      name: "Supper club",
+      tables: [
+        [-4.42, 2.1],
+        [4.42, 2.1],
+        [-4.42, 5.5],
+        [4.42, 5.5],
+        [-4.42, 8.88],
+        [4.42, 8.88]
+      ],
+      kitchen: [
+        [0, -6.35],
+        [-4.8, -6.88],
+        [4.8, -6.88]
+      ],
+      counter: [
+        [0, -2.23],
+        [-4.85, -3],
+        [4.85, -3]
+      ],
+      table: ["Oak table", "Tufted booth", "Private dining"],
+      cook: ["Copper kadai", "Simmer range", "Hammered copper line"],
+      pass: ["Supper bar", "Brass warmer", "Chef\u2019s counter"],
+      style: ["Walnut floor", "Velvet gallery", "Gilded supper club"]
+    },
+    {
+      name: "Sweet arcade",
+      tables: [
+        [0, 2.15],
+        [-5.38, 5.52],
+        [5.38, 5.52],
+        [0, 5.52],
+        [-2.89, 8.85],
+        [2.89, 8.85]
+      ],
+      kitchen: [
+        [4.7, -6.53],
+        [-4.7, -6.53],
+        [0, -6.94]
+      ],
+      counter: [
+        [4.85, -2.22],
+        [-4.85, -2.22],
+        [0, -3]
+      ],
+      table: ["Hexagon", "Candy seat", "Honeycomb pod"],
+      cook: ["Jalebi wok", "Syrup pans", "Saffron fryer line"],
+      pass: ["Sweet stand", "Jalebi displays", "Golden confectionery"],
+      style: ["Mint terrazzo", "Honeycomb tile", "Amber arcade"]
+    }
+  ];
+  var plan = (v) => plans[v.id];
+  var seatAt = (v, i) => plan(v).tables[i];
+  var aisle = (v, i) => seatAt(v, i)[1] - 2.1;
+  var fixturesAt = (s, key2) => plans[s.id][key2].slice(0, s[key2]);
+  var firstAt2 = (v, key2, dz = 0) => {
+    const [x, z] = plan(v)[key2][0];
+    return { x: v.x + x, z: v.z + z + dz };
+  };
+  function materialName(v, key2, rank2) {
+    const names = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
+    return names == null ? void 0 : names[rank2 - 1];
+  }
+  var tableWidth = (v, rank2) => [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank2);
+  function pricedPlot(v) {
+    const land = v.id ? Math.round(v.cost * 0.55 / 5) * 5 : 350;
+    return { land, open: v.id ? v.cost - land : 150 };
+  }
+  function cookPosition(v, index) {
+    const [x, z] = plan(v).kitchen[index];
+    return { x: v.x + x - 0.349, z: v.z + z - 1.085 };
+  }
+  var officePosition = (v, index) => ({ x: v.x - 8.43 + index * 0.892, z: v.z - 6.574 });
 
-function movePlayer(dt){
- let p=chef.position,x=joyX+key('d','arrowright')-key('a','arrowleft'),z=joyZ+key('s','arrowdown')-key('w','arrowup'),d=Math.hypot(x,z)
- if(d>.05){kitchenView=-1;if(watch>=0)closeCrew();let c=Math.cos(yaw),u=Math.sin(yaw);[x,z]=[c*x+u*z,-u*x+c*z];goal=null;invest=true;lastBuild=-1}
- if(goal){
- if(sq(pos(chef),cell(snap(goal)))<.14)goal=null
- else{let [a,b]=aim(chef,goal);x=a-p.x;z=b-p.z;d=Math.hypot(x,z);if(d>.001){x/=d;z/=d;d=1}}
- }
- let speed=(4.45+.48*L.levels[0])/Math.max(1,d)
- velocity.lerp(new T.Vector2(x*speed,z*speed),1-Math.exp(-dt*(d?14:24)))
- let vx=velocity.x*dt,vz=velocity.y*dt
- steer(chef,vx,vz,dt,goal)
+  // src/content/venues.js
+  var venues = [
+    ["Tawa House", "Street kitchen", "Vada pav", 0, 3, 1, 0, 0, 0, 616028, 14644550, 24, "Asha", 0, 0],
+    ["Marigold", "Tea room", "Masala chai", 26, 3, 5, 1, 320, 210, 10240554, 15642432, 36, "Rohan", 1, 0],
+    [
+      "Palm & Rice",
+      "Dosa caf\xE9",
+      "Masala dosa",
+      -26,
+      3,
+      9,
+      2,
+      1250,
+      720,
+      2445177,
+      8172737,
+      52,
+      "Lina",
+      0,
+      2
+    ],
+    [
+      "Butterfold",
+      "Bakehouse",
+      "Butter bun",
+      0,
+      29,
+      14,
+      3,
+      3800,
+      1800,
+      8728398,
+      15767939,
+      68,
+      "Kabir",
+      4,
+      0
+    ],
+    [
+      "Copper Pot",
+      "Supper club",
+      "Pav bhaji",
+      26,
+      29,
+      19,
+      4,
+      9100,
+      3800,
+      4798821,
+      12290392,
+      88,
+      "Ira",
+      2,
+      0
+    ],
+    [
+      "Honey Spiral",
+      "Dessert bar",
+      "Jalebi",
+      -26,
+      29,
+      24,
+      5,
+      18e3,
+      6800,
+      2248781,
+      14784297,
+      116,
+      "Neel",
+      3,
+      1
+    ]
+  ].map(
+    ([name, type, dish, x, z, level2, skill, sales, cost, ink, accent, price, manager, food, style], id) => ({
+      name,
+      type,
+      dish,
+      x,
+      z,
+      level: level2,
+      skill,
+      sales,
+      cost,
+      ink,
+      accent,
+      price,
+      manager,
+      food,
+      style,
+      id
+    })
+  );
+  var spot = (v, x, z) => ({ x: v.x + x, z: v.z + z });
+  var originOf = (x, z) => venues.find((v) => Math.abs(v.x - x) < 11.6 && Math.abs(v.z - z) < 10);
+  var levelOrders = [
+    0,
+    2,
+    5,
+    9,
+    14,
+    20,
+    28,
+    37,
+    48,
+    61,
+    76,
+    94,
+    114,
+    137,
+    163,
+    192,
+    225,
+    262,
+    304,
+    351,
+    403,
+    461,
+    525,
+    596,
+    674,
+    760,
+    854,
+    957,
+    1070,
+    1194
+  ];
+  var skillCourses = [
+    ["Service basics", 2, 55],
+    ["Kitchen flow", 6, 260],
+    ["Shift planning", 10, 700],
+    ["Guest relations", 15, 1400],
+    ["Multi-site operations", 20, 2900],
+    ["Master hospitality", 25, 5200]
+  ];
+  var managerLevel = 3;
+  var hrLevel = 4;
+  var deliveryLevel = 9;
+  var crew = [
+    "Mina",
+    "Dev",
+    "Zia",
+    "Kai",
+    "Uma",
+    "Adi",
+    "Mira",
+    "Manu",
+    "Diya",
+    "Ishan",
+    "Noah",
+    "Riya",
+    "Maya",
+    "Nia",
+    "Arya",
+    "Joy",
+    "Sam",
+    "Ari",
+    "Tej",
+    "Tara",
+    "Amal",
+    "Anu",
+    "Dara",
+    "Roy",
+    "Noor",
+    "Anil",
+    "Lila",
+    "Suraj",
+    "Jai",
+    "Zoya"
+  ];
+  var fixtureInfo = {
+    kitchen: ["Kitchen", "Build another stove. Hire its cook separately to increase output.", 100],
+    counter: ["Service line", "Add a pass with a register and more pickup space.", 85],
+    table: ["Table", "New seating or higher tips and upgraded furniture.", 50],
+    wash: ["Wash station", "Faster cleanup and a larger return station.", 65],
+    style: ["Interior", "Renovate floors, lights, walls and uniforms. +15% on orders.", 145],
+    training: ["Crew training", "Faster movement and service for this team.", 110],
+    server: ["Server", "Deliver meals from the counter and clear used plates.", 36],
+    hire: ["Recruit", "Hire one more floor worker at the brass hiring grid.", 65],
+    manager: ["Manager", "Delegate stocking, service and clearing to the shift manager.", 85],
+    hr: ["HR officer", "Open local training and additional recruitment.", 65],
+    cook: ["Kitchen cook", "Staff the next cooking station to increase output.", 45],
+    delivery: ["Courier desk", "Increase parcel value and shorten pickup intervals.", 130]
+  };
+  function rank(shop, key2, index) {
+    if (key2 === "table") return shop.tables[index];
+    if (key2 === "hire") return shop.hires;
+    if (key2 === "cook") return shop.cooks;
+    if (key2 === "manager" || key2 === "hr" || key2 === "server") return Number(!!shop[key2]);
+    return shop[key2];
+  }
+  var maxRank = (key2) => key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
 
-}
-function shoot(id,start,end){
- if(offscreen)return
- let o=id===-2?box(world,0x61bc6d,0,0,0,.42,.085,.24):id===-1?cyl(world,cream,0,0,0,.24,.05):add(world,meals[id][0].clone(),0,0,0)
- o.visible=true;fx.push({o,start,end,born:t})
-}
-function animateFX(){
- fx=fx.filter(f=>{
- let k=Math.min(1,(t-f.born)/.3),[x,z]=f.start,[a,b]=f.end
- f.o.position.set(x+(a-x)*k,1.1+1.35*k*(1-k),z+(b-z)*k);f.o.rotation.y=k*.35;if(f.burst){f.o.position.y+=3*k*(1-k);f.o.rotation.x=k*9;f.o.scale.multiplyScalar(.98)}
- if(k===1)f.o.removeFromParent()
- return k<1
- })
-}
-function sidewalk(g,dt){
- let o=g.o,p=o.position,point=g.route[0],dx=point[0]-p.x,dz=point[1]-p.z,d=Math.hypot(dx,dz)
- if(d<.08){
- if(g.route.length>1){g.route.shift();return}
- if(g.stage==='depart'){g.stage='gone';o.visible=false;o.street=false;bodies=bodies.filter(a=>a!==o)}
- else if(clearOf(o,5.76,-3.65)){
- o.street=false;o.seat=undefined;g.stage='queue';queues[g.j].push(g)
- }
- return
- }
- let k=Math.min(1,(g.stage==='depart'?2.15:2.42)*dt/d)
- let x=p.x+dx*k,z=p.z+dz*k
- if(clearOf(o,x,z)){
- p.x=x;p.z=z;stride(o,d*k/dt,dt);face(o,Math.atan2(dx,dz),dt)
- }else stride(o,0,dt)
-}
-function enter(j){
- // Reserve room for lift passengers even during a rush.
- if(guests.length>=people.length-2)return false
- let o=people.find(o=>o!==inLift?.o&&!guests.some(g=>g.o===o));if(!o)return false
- let entry=floor?[6.1,7.85]:[L.served||guests.length?18.5:8.65,-9.25]
- if(!clearOf(o,...entry))return false
- bodies.push(o);o.seat=undefined;o.via=null;o.lastD=undefined;o.lower=0
- let g={o,j,age:0,stage:floor?'queue':'approach',count:L.served?1+Math.floor(Math.random()*3):1,extra:open(1)&&Math.random()<.4?combo():-1}
- o.street=!floor;o.visible=true;o.position.set(entry[0],0,entry[1]);o.rotation.y=floor?Math.PI:-Math.PI/2;o.sit(false)
- if(!floor)g.route=[[6.04,-9.25],[5.76,-8.66],[5.76,-3.68]]
- guests.push(g);if(floor)queues[j].push(g);return true
-}
-function leaveCourt(g,dt){
- let o=g.o
- if(floor){if(walk(o,g.tip!==undefined?[1.47,8]:[5.75,-3.8],dt,2.8,0,.33)){g.stage='gone';o.visible=false}return}
- // Use the full width of the doorway. Converging on a single point here
- // can trap a departing guest behind someone who is still inside.
- let {x,z}=o.position
- if(x> -4.94||z> -3.43){walk(o,[-5.55,-3.85],dt,2.45,Math.PI,.12);return}
- o.street=true;g.stage='depart';g.route=[[x,-5.1],[-5.55,-7.92],[-6.28,-8.73],[-21,-8.73]]
-}
+  // src/content/opening.js
+  var originalSteps = [
+    ["kitchen", 0, 40, "Kitchen", "Build the first cooking station."],
+    ["counter", 0, 25, "Counter", "Build a service counter and till for orders."],
+    ["table", 0, 15, "First table", "Create a place for the first guest."],
+    ["table", 3, 15, "Second table", "Add a second seat so two guests can dine."],
+    ["wash", 0, 10, "Wash station", "Give your team a place to return dishes."],
+    ["cook", 0, 20, "Cook", "Hire a cook to prepare fresh food."],
+    ["server", 0, 25, "Server", "Hire a server to take meals to guests and clear tables."]
+  ];
+  var milestones = [
+    ["counter", 0, 55, "Billing counter", "Your counter includes a starter stove and a sink."],
+    ["table", 0, 50, "First table", "Choose a dotted spot in the dining area."],
+    ["cook", 0, 45, "Cook", "Hire a cook. You will stock the counter and serve the first guests."]
+  ];
+  var openingPlan = (s) => s.soloOpening ? milestones : originalSteps;
+  var isOpen = (s) => !!s && (s.step ?? openingPlan(s).length) >= openingPlan(s).length;
+  var helperOrders = 3;
+  var recruiting = (k) => ["cook", "server", "hire", "manager", "hr"].includes(k);
+  var gridKeys = [
+    "kitchen",
+    "counter",
+    "table",
+    "wash",
+    "cook",
+    "server",
+    "manager",
+    "hr",
+    "hire",
+    "style",
+    "delivery"
+  ];
+  function openingStep(s, n = s.step) {
+    const steps = openingPlan(s);
+    const [key2, slot, amount, name, help2] = steps[n];
+    const index = key2 === "table" && n === s.step ? s.tableChoice ?? (s.tables[slot] ? s.tables.indexOf(0) : slot) : slot;
+    const total = pricedPlot(venues[s.id]).open;
+    const spent = steps.slice(0, n).reduce((sum, m) => sum + m[2], 0);
+    const proportional = (budget, base) => Math.round(budget * (spent + amount) / base) - Math.round(budget * spent / base);
+    const cost = s.soloOpening ? proportional(s.fitOut ?? 150, 150) : s.fitOut === void 0 ? proportional(total, 150) : recruiting(key2) ? amount : proportional(s.fitOut - 45, 105);
+    const title = key2 === "server" ? "Hire " + crew[5 * s.id] + " \xB7 Server" : key2 === "cook" ? "Hire a cook" : "Build " + name.toLowerCase();
+    return { id: s.id, key: key2, index, cost, name, title, help: help2, step: n, token: "opening-" + n };
+  }
+  function beginSite(id) {
+    return {
+      id,
+      step: 0,
+      soloOpening: true,
+      server: false,
+      selfServed: 0,
+      kitchen: 0,
+      counter: 0,
+      wash: 0,
+      ready: 0,
+      stock: 0,
+      tables: [0, 0, 0, 0, 0, 0],
+      cooks: 0,
+      manager: false,
+      hr: false,
+      hires: 0,
+      role: "Service",
+      training: 0,
+      style: 1,
+      delivery: 1,
+      sales: 0,
+      orders: 0,
+      deliveries: 0,
+      dirty: [],
+      payments: {}
+    };
+  }
+  function plotInProgress(p) {
+    const s = p.shops[p.shops.length - 1];
+    return s && !isOpen(s) ? s : null;
+  }
+  var balanceDue = (s, job) => {
+    var _a;
+    return Math.max(0, job.cost - (((_a = s.payments) == null ? void 0 : _a[job.token]) || 0));
+  };
+  function siteFor(job) {
+    const v = venues[job.id], layout = plan(v);
+    const { key: key2, index } = job;
+    let at, walk;
+    if (key2 === "land") {
+      at = walk = [0, 0];
+    } else if (key2 === "clean") {
+      at = walk = [
+        [0.7, -3.3],
+        [4.5, 1.55],
+        [-2, 5.2],
+        [-5.15, 0.45]
+      ][index];
+    } else if (key2 === "kitchen" || key2 === "counter") {
+      at = layout[key2][index];
+      walk = [at[0], at[1] + 1.34];
+    } else if (key2 === "table") {
+      at = seatAt(v, index);
+      walk = [at[0] + (at[0] > 4 ? -1 : 1) * 1.82, at[1] - 0.32];
+    } else if (key2 === "wash") {
+      at = [-8, -2.85];
+      walk = [-8, -1.44];
+    } else if (key2 === "delivery") {
+      at = [8, -6.4];
+      walk = [8, -4.87];
+    } else if (key2 === "style") {
+      at = [0.1, -0.56];
+      walk = at;
+    } else if (key2 === "cook") {
+      at = layout.kitchen[index];
+      walk = [at[0] + (at[0] > 3 ? -2.46 : 2.46), -4.76];
+    } else if (key2 === "server") {
+      at = [4.7, -0.15];
+      walk = at;
+    } else {
+      at = [-8, -6.65];
+      walk = [-5.85, -0.32];
+    }
+    const world = ([x, z]) => ({ x: v.x + x, z: v.z + z });
+    return { at: world(at), pad: world(walk) };
+  }
 
-function pay(g){
- if(cashier){cashier.paidUntil=t+1.25;cashier.o.reach()}else chef.reach();g.o.reach(spots[3+g.j])
- let id=g.j*2,total=g.count*food[id][2]
- L.stock[id]-=g.count
- if(g.extra>=0){L.stock[g.extra]--;total+=food[g.extra][2]+2}
- total=Math.round(total*profit()*mult)
- L.bank+=total;L.served++;sound(720);shoot(id,spots[3+g.j],pos(g.o));shoot(-2,pos(g.o),spots[5])
- queues[g.j].shift();g.stage='exit';g.paid=true
- if(L.lastSeat!==true||Math.random()<.55){
- for(let i=0;i<seats;i++)if(!L.dirty[i]&&!guests.some(h=>h.seat===i)){
- g.stage='dine';g.seat=i;g.tip=Math.ceil(total*((L.k>=19?.3:.2)+L.equipment[2]*.05));L.lastSeat=true;break
- }
- }
-}
-function customers(dt){
- for(let j=0;j<(L.k>=12?2:1);j++){
- spawn[j]-=dt
- if(spawn[j]<=0&&queues[j].length+guests.filter(g=>g.j===j&&g.stage==="approach").length<(j===0&&L.k>=12?3:5)&&enter(j)){spawn[j]=L.k>=21?2.9:3.65}
- }
- for(let g of guests){
- let {o,j}=g
- if(g.stage==='liftExit')continue
- if(g.stage==='approach'||g.stage==='depart'){sidewalk(g,dt);continue}
- if(g.stage==='queue'){
- let q=queues[j],index=q.indexOf(g),z=spots[3+j][1]
- let dest=[5.25,z+index*.91]
- let arrived=walk(o,dest,dt,2.28,-1.57,.27)
- if(!arrived)continue
- g.age+=dt
- if(g.age>=25){q.splice(index,1);g.stage='exit';g.angry=true;continue}
- if(index===0&&(near(5)||cashier)&&L.stock[j*2]>=g.count&&(g.extra<0||L.stock[g.extra]))act('till'+j,.66-.12*(cashier?L.training[cashier.i]:0),()=>pay(g))
- }else if(g.stage==='dine'){
- let [x,z]=tables[g.seat],side=g.side??=o.position.x>x?1:-1
- let entry=[x+side*.78,z-1]
- if(walk(o,entry,dt,2.2,0,.24)){
- g.stage='seat';o.seat=g.seat
- }else if(t>(g.swapAt??=t+7)){g.side=-side;g.swapAt=t+7}
- }else if(g.stage==='seat'){
- let [x,z]=tables[g.seat],dx=x-o.position.x,dz=z-1-o.position.z
- let d=Math.hypot(dx,dz),k=Math.min(1,dt*1.35/Math.max(.001,d))
- steer(o,dx*k,dz*k,dt);face(o,0,dt)
- if(d<.128){
- o.sit(true);g.stage='eat';L.dirty[g.seat]={left:6,tip:g.tip};o.mealTime=t
- }
- }else if(g.stage==='eat'){
- let a=L.dirty[g.seat]
- stride(o,0,dt)
- if(!a||a.left<=0){o.sit(false);g.stage='rise';g.rise=t}
- }else if(g.stage==='rise'){
- if(t-g.rise<.42)continue
- let [x,z]=tables[g.seat],side=g.side
- if(t-g.rise>2){g.side=-side;g.rise=t-.45}
- steer(o,side*dt*1.55,0,dt)
- if(free(...pos(o))){o.seat=undefined;g.stage='exit';g.seat=undefined}
- }else leaveCourt(g,dt)
+  // src/content/projects.js
+  var clock = () => Date.now() / 1e3;
+  var remaining = (work, now) => Math.max(0, Math.min(work.seconds, work.until - now));
+  function durationText(seconds) {
+    const whole = Math.ceil(seconds);
+    return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
+  }
+  function secondsFor(job, lv) {
+    if (job.key === "land") return 120 + 15 * Math.max(0, lv - 1);
+    if (recruiting(job.key)) return 0;
+    if (!job.id && job.step !== void 0) return job.key === "table" ? 5 : [7, 6, 5, 5, 6][job.step] || 0;
+    const tier = Math.min(6, Math.floor(lv / 4));
+    return 30 + 5 * tier + (["kitchen", "counter", "style"].includes(job.key) ? 10 : 0);
+  }
+  function beginWork(s, job, now, seconds) {
+    s.work = { job, seconds, until: now + seconds, helped: 0 };
+  }
+  var clearing = (s) => {
+    var _a;
+    return ((_a = s == null ? void 0 : s.work) == null ? void 0 : _a.job.key) === "land";
+  };
+  var cleanBonus = 25;
+  var chores = ["Sweep leaves", "Clear crates", "Collect scraps", "Rake gravel"];
+  function cleanupJob(s) {
+    if (!clearing(s) || s.work.helped >= chores.length) return null;
+    const i = s.work.helped;
+    return { key: "clean", index: i, id: s.id, name: chores[i], title: chores[i], token: "clean-" + i };
+  }
+  function workLabel(work) {
+    return work.job.key === "land" ? "Clearing land" : work.job.key === "wash" ? "Fitting plumbing" : work.job.key === "style" ? "Refitting interior" : "Building " + work.job.name.toLowerCase();
+  }
 
+  // src/core/revenue.js
+  var level = (p) => levelOrders.filter((n) => n <= p.orders).length;
+  var ordersLeft = (p, required) => Math.max(0, (levelOrders[required - 1] || 0) - p.orders);
+  var tables = (s) => s.tables.filter(Boolean).length;
+  var maturity = (s) => Math.min(1, s.orders / (24 + 8 * s.id));
+  var reputation = (s) => 1 + Math.floor(maturity(s) * 4);
+  function orderValue(p, s) {
+    const base = venues[s.id].price;
+    const growth2 = 0.56 + 0.24 * maturity(s);
+    return Math.round(
+      base * growth2 * (1 + 0.15 * (s.style - 1) + 0.06 * p.skill + 0.012 * (level(p) - 1))
+    );
+  }
+  var vipRate = (p, s) => 2 + 0.1 * Math.floor(level(p) / 5) + 0.1 * s.id + 0.1 * (reputation(s) - 1);
+  function bill(p, s, g, personal = false) {
+    const regular = orderValue(p, s) * (1 + (s.tables[g.seat] - 1) * 0.18);
+    return Math.round(regular * (g.vip ? vipRate(p, s) : 1) * (personal ? 1.12 : 1));
+  }
 
+  // src/core/economy.js
+  var hasLead = (p, s = p.shops[0]) => !!(s == null ? void 0 : s.manager);
+  var hasHR = (p, s = p.shops[0]) => !!(s == null ? void 0 : s.hr);
+  var workerCount = (p, s) => isOpen(s) && s.server !== false ? 1 + s.hires : 0;
+  function newShop(id) {
+    return {
+      ...beginSite(id),
+      step: milestones.length,
+      server: true,
+      kitchen: 1,
+      counter: 1,
+      tables: [1, 0, 0, 1, 0, 0],
+      wash: 1,
+      cooks: 1,
+      ready: 3
+    };
+  }
+  function fresh() {
+    return {
+      shops: [],
+      cash: 500,
+      till: 0,
+      sales: 0,
+      orders: 0,
+      skill: 0,
+      sound: true,
+      stamp: Date.now(),
+      bag: []
+    };
+  }
+  var dispatchOpen = (p, s) => isOpen(s) && s.id === 0 && level(p) >= deliveryLevel;
+  var kitchenCap = (s) => 4 * s.cooks;
+  var passCap = (s) => 5 * s.counter;
+  var bagCap = (p) => 3 + Math.floor(p.skill / 2);
+  var scale = (cost, lv) => Math.round(cost * (1 + 0.065 * (lv - 1)));
+  function fixturePrice(s, key2, rank2, lv) {
+    const base = fixtureInfo[key2][2];
+    const count = s.tables.filter(Boolean).length;
+    const multiplier = key2 === "table" && !rank2 ? 1 + 0.35 * count : 1 + 0.82 * rank2;
+    const plot = 1 + 0.52 * s.id;
+    return scale(base * multiplier * plot, lv);
+  }
+  function landPrice(p, v) {
+    const { land, open } = pricedPlot(v);
+    if (!v.id) return { land, open };
+    return { land: scale(350 + land + 240 * v.id * v.id, level(p)), open: scale(150 + open, level(p)) };
+  }
+  function goals(p, id) {
+    const s = p.shops[id - 1];
+    if (!s) return [];
+    const rows = [
+      ["Server", Number(s.server !== false), 1, "hr"],
+      ["Manager", Number(hasLead(p, s)), 1, "hr"],
+      ["Tables", s.tables.filter(Boolean).length, 6, "Dining"],
+      ["Counters", s.counter, 3, "Kitchen"],
+      ["Staffed stoves", s.cooks, 3, "Kitchen"],
+      ["HR officer", Number(hasHR(p, s)), 1, "hr"],
+      ["Orders served", s.orders, [0, 18, 24, 32, 40, 50][id], null]
+    ];
+    if (id >= 4) rows.push(["Interior rank", s.style, id === 5 ? 3 : 2, "Interior"]);
+    return rows;
+  }
+  function gate(p, id) {
+    const v = venues[id];
+    if (!v || p.shops.length !== id || plotInProgress(p)) return "Finish the current plot first";
+    if (id && p.shops[id - 1].work) return "Finish the current construction";
+    const goal = goals(p, id).find(([, n, max]) => n < max);
+    if (goal) return goal[0] + " \xB7 " + goal[1] + " / " + goal[2] + " at " + venues[id - 1].name;
+    if (level(p) < v.level) return "Serve " + ordersLeft(p, v.level) + " more orders";
+    if (p.skill < v.skill) return "Train to skill " + v.skill;
+    if (p.sales < v.sales) return "Sell \u20B9" + (v.sales - p.sales) + " more";
+    return "";
+  }
+  function quote(p, s, key2, index) {
+    var _a, _b;
+    if (key2 === "land")
+      return {
+        label: "Buy plot",
+        cost: venues[index] ? landPrice(p, venues[index]).land : 0,
+        lock: gate(p, index)
+      };
+    const lv = level(p);
+    if (!isOpen(s)) return { label: "Opening", lock: "Finish the opening steps", cost: 0 };
+    if (key2 === "skill") {
+      const next = skillCourses[p.skill];
+      if (!next) return { label: "Training complete", lock: "Master rank", cost: 0 };
+      return {
+        label: next[0],
+        cost: scale(next[2], lv),
+        lock: lv < next[1] ? ordersLeft(p, next[1]) + " orders left" : ""
+      };
+    }
+    if (!fixtureInfo[key2]) return { label: "Unavailable", lock: "Unavailable", cost: 0 };
+    const r = rank(s, key2, index), info = fixtureInfo[key2];
+    const min = {
+      kitchen: 2 + r * 2,
+      counter: r * 2 + 1,
+      table: r === 0 ? 2 : r * 3,
+      wash: 2 + r,
+      style: r * 5,
+      training: hrLevel + r * 3,
+      hire: [3, 4, 8, 10][r],
+      manager: managerLevel,
+      hr: hrLevel,
+      server: 1,
+      cook: 1,
+      delivery: deliveryLevel + r * 3
+    }[key2];
+    let lock = "";
+    if (!Number.isInteger(r) || r >= maxRank(key2)) lock = "Complete";
+    else if (s.work && !recruiting(key2) && key2 !== "training") lock = "Work in progress";
+    else if (lv < min) lock = ordersLeft(p, min) + " orders left";
+    else if (key2 === "server" && s.selfServed < helperOrders)
+      lock = "Serve " + (helperOrders - s.selfServed) + " more here";
+    else if (key2 === "manager" && s.server === false) lock = "Hire a server first";
+    else if (key2 === "delivery" && !dispatchOpen(p, s)) lock = "Tawa House only";
+    else if (key2 === "cook" && s.cooks >= s.kitchen) lock = "No vacancy";
+    else if (key2 === "kitchen" && s.cooks < s.kitchen) lock = "Hire cook first";
+    else if (["hire", "hr", "training"].includes(key2) && !hasLead(p, s)) lock = "Hire manager";
+    else if ((key2 === "training" || key2 === "hire" && s.hires > 0) && !hasHR(p, s)) lock = "Hire HR";
+    const token = key2 + "-" + (key2 === "table" ? index : r) + "-" + r;
+    const base = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
+    const cost = ((_a = s.payments) == null ? void 0 : _a[token]) ? ((_b = s.prices) == null ? void 0 : _b[token]) ?? base : fixturePrice(s, key2, r, lv);
+    return { label: info[0], cost, lock };
+  }
+  function buy(p, s, key2, index, free = false, now = clock()) {
+    if (!["land", "skill", "training"].includes(key2)) return false;
+    const q = quote(p, s, key2, index);
+    if (q.lock || !free && p.cash < q.cost) return false;
+    if (!free) p.cash -= q.cost;
+    if (key2 === "land") {
+      const site = beginSite(index);
+      site.fitOut = landPrice(p, venues[index]).open;
+      p.shops.push(site);
+      const job = { key: "land", id: index, name: "Land", index: 0 };
+      if (!free) beginWork(site, job, now, secondsFor(job, level(p)));
+    } else if (key2 === "skill") p.skill++;
+    else s.training++;
+    return true;
+  }
+  function project(p, s, key2, i) {
+    if (!s) return null;
+    if (!isOpen(s)) {
+      if (s.work) return null;
+      const task = openingStep(s);
+      if (task.key !== key2) return null;
+      if (key2 === "table" && i !== void 0) {
+        if (!Number.isInteger(i) || s.tables[i] !== 0 || s.payments[task.token] && task.index !== i)
+          return null;
+        task.index = i;
+      }
+      return task;
+    }
+    if (!gridKeys.includes(key2)) return null;
+    const q = quote(p, s, key2, i);
+    if (q.lock) return null;
+    const r = rank(s, key2, i), index = key2 === "table" ? i : r, v = venues[s.id];
+    const who = {
+      server: crew[5 * s.id],
+      manager: v.manager,
+      hr: "HR officer",
+      cook: "cook " + (r + 1),
+      hire: crew[5 * s.id + workerCount(p, s)]
+    }[key2];
+    const name = who || materialName(v, key2, r + 1) || q.label;
+    const title = who ? "Hire " + who : (key2 === "table" && !r || ["counter", "kitchen"].includes(key2) ? "Build " : "Upgrade to ") + name;
+    return {
+      id: s.id,
+      key: key2,
+      index,
+      name,
+      title,
+      cost: q.cost,
+      help: fixtureInfo[key2][1],
+      token: key2 + "-" + index + "-" + r
+    };
+  }
+  function contribute(p, job, amount, free = false, now = clock()) {
+    var _a;
+    const s = p.shops[job.id], latest = project(p, s, job.key, job.index);
+    if (!latest || latest.token !== job.token || !Number.isInteger(amount) || amount < 1) return null;
+    if (((_a = s.prices) == null ? void 0 : _a[latest.token]) === job.cost) latest.cost = job.cost;
+    const due = balanceDue(s, latest);
+    const paid = free ? due : Math.min(amount, p.cash, due);
+    if (!paid) return null;
+    if (!free) p.cash -= paid;
+    if (latest.key === "table" && !isOpen(s)) s.tableChoice = latest.index;
+    s.prices ??= {};
+    s.prices[latest.token] = latest.cost;
+    s.payments[latest.token] = (s.payments[latest.token] || 0) + paid;
+    if (paid < due) return { paid, done: false };
+    delete s.payments[latest.token];
+    delete s.prices[latest.token];
+    const seconds = free ? 0 : secondsFor(latest, level(p));
+    if (seconds) {
+      beginWork(s, latest, now, seconds);
+      return { paid, done: true, started: true };
+    }
+    return { paid, done: true, opened: install(s, latest) };
+  }
+  function install(s, latest) {
+    const { key: key2, index } = latest;
+    if (key2 === "land") return false;
+    if (key2 === "table") {
+      s.tables[index]++;
+      delete s.tableChoice;
+    } else if (key2 === "cook") s.cooks++;
+    else if (key2 === "manager" || key2 === "hr") s[key2] = true;
+    else if (key2 === "hire") s.hires++;
+    else if (key2 === "server") {
+      s.server = true;
+      if (!s.id) s.lesson = "stock";
+    } else s[key2]++;
+    const setup2 = !isOpen(s);
+    if (setup2) {
+      if (s.soloOpening && key2 === "counter") s.kitchen = s.wash = 1;
+      s.step++;
+    }
+    return setup2 && isOpen(s);
+  }
+  function finishWork(s) {
+    const { job } = s.work;
+    delete s.work;
+    return install(s, job);
+  }
+  function credit(p, s, amount, delivery2 = false) {
+    p.till += amount;
+    p.sales += amount;
+    s.sales += amount;
+    if (delivery2) s.deliveries++;
+    else {
+      p.orders++;
+      s.orders++;
+    }
+  }
+  function sample(lv, full = false) {
+    const p = fresh();
+    p.orders = levelOrders[lv - 1];
+    p.skill = skillCourses.filter((c) => c[1] <= lv).length;
+    p.sales = p.orders * 56;
+    p.cash = p.sales;
+    p.shops = venues.filter((v) => v.level <= lv).map((v) => {
+      const s = newShop(v.id);
+      s.manager = lv >= managerLevel;
+      s.hr = lv >= hrLevel;
+      s.hires = Number(s.manager) + Number(lv >= 8);
+      if (full)
+        Object.assign(s, {
+          kitchen: 3,
+          cooks: 3,
+          counter: 3,
+          tables: Array(6).fill(3),
+          style: 3,
+          wash: 3,
+          training: 4,
+          hires: 4,
+          delivery: 3
+        });
+      return s;
+    });
+    p.shops[0].orders = p.orders;
+    p.shops[0].sales = p.sales;
+    return p;
+  }
 
- }
- guests=guests.filter(g=>g.stage!=='gone')
-}
-function station(i){return spots[i===3?1:i]}
-const names=['Dev','Zia','Tara','Ari','Kai','Mina'],colors=['#ffa57d','#e1c1ff','#98df9f','#86cff8','#fba2c3','#ffcd68']
-const jobs=['Stock food','Take orders','Clean tables','Collect cash','Take a break'],defaults=[0,1,2,3,0,1]
-let selected=5,watch=-1,workersUI=[],cashier=null
-const hired=(l,i)=>i===5||!!l.staff[i]
-const assigned=(l,r)=>defaults.filter((v,i)=>hired(l,i)&&(l.roles?.[i]??v)===r).length
-function teamSetup(){
- L.roles??=defaults.slice()
- L.cargo??=defaults.slice()
- L.loads[5]??=[];L.training[5]??=0
- selected=5;watch=-1;cashier=null
- $('#teamPanel').hidden=true;workersUI=[]
-}
-function onboard(){
- crew=workers.map((o,i)=>{
- o.position.set(i===5?.8:1+i*.35,0,i===5?.7:5);o.visible=hired(L,i)
- let tag=shape(o,geo.badge??=new T.RingGeometry(.325,.392,36),mats['badge'+i]??=new T.MeshBasicMaterial({color:colors[i],side:T.DoubleSide}),0,.056,0,1,1,1);tag.rotation.x=-Math.PI/2
- box(o,colors[i],0,1.07,.169,.155,.137,.04)
- return {o,i,load:L.loads[i],ready:false,job:L.roles[i],task:'Starting shift',idle:false,tag}
- })
- people.forEach(o=>o.visible=false)
- guests=[];velocity=new T.Vector2;cam=new T.Vector2(0,0);fx=[];focus=0;arrival=0;stamp=-1
-}
-function status(w,task,idle=false){w.task=task;w.idle=idle}
-function staff(dt){
- cashier=null
- let reserved=new Set(),fetching=new Set(),tillTaken=false,cashTaken=false
- for(let i=0;i<crew.length;i++){
- let w=crew[i],{o,load}=w;o.visible=hired(L,i);w.ready=false
- if(!o.visible||!offscreen&&inLift?.o===o)continue
- let job=load.length?L.cargo[i]:L.roles[i]
- if(job!==w.job){w.want=undefined;w.job=job}
- let speed=2.8+L.training[i]*.4
- // If a rider is pinned at the till, step aside briefly and retain any load.
- if(!offscreen&&inLift?.stage==='walk'&&inLift.age>1.4){
- let p=o.position
- if(p.z>2.6&&p.z<5.9&&p.x>.8&&p.x<3&&[chef,inLift.o].some(r=>sq(pos(r),pos(o))<.95&&r.position.z<p.z))w.clearUntil=t+.85
- if(w.clearUntil>t){
- status(w,'Making room')
- walk(o,[.05,3.05+(i%3)*.82],dt,speed)
- continue
- }
- }
- function wait(text,at=[.1+i*.45,2.65]){
- let there=walk(o,at,dt,speed,0)
- status(w,there?text:'Returning',there)
- }
- if(job===4){wait('On break',[-5.34,-1+i*.83]);continue}
- if(job===1){
- if(tillTaken){wait('Till covered',[.5+i*.24,1.68]);continue}
- tillTaken=true
- w.ready=walk(o,[2.95,4.03],dt,speed,1.57,.46)
- if(w.ready)cashier=w
- let has=queues.some((q,j)=>q.length&&L.stock[j*2]>=q[0].count&&(q[0].extra<0||L.stock[q[0].extra]))
- if(!w.ready)status(w,'To till')
- else if(w.paidUntil>t)status(w,'Taking payment')
- else if(has)status(w,'At till')
- else status(w,'Waiting at till',true)
- continue
- }
- if(job===3){
- if(load.length){
- status(w,'Banking '+fmt(load[0]))
- if(walk(o,[.25,3.25],dt,speed)){L.cash+=load.pop();sound(900)}
- }else if(L.bank&&!cashTaken){
- cashTaken=true;status(w,'Collecting cash')
- let handoff=cashier&&sq(pos(o),pos(cashier.o))<1.02
- if(handoff||walk(o,[2.75,3.55],dt,speed,1.57,.62)){
- let source=handoff?pos(cashier.o):spots[5]
- o.reach(source);if(handoff)cashier.o.reach(pos(o))
- load.push(L.bank);L.cargo[i]=3;L.bank=0;shoot(-2,source,pos(o))
- }
- }else wait('Waiting for cash',[2.25-i*.26,3.25])
- continue
- }
- if(job===2){
- let idx=L.dirty.findIndex((a,k)=>a&&a.left<=0&&!reserved.has(k))
- if(load.length){
- status(w,'To plate bin')
- let bin=spots[L.k>=13?7:6]
- if(sq(pos(o),bin)<1.18||walk(o,L.k>=13?[-3.18,-3.37]:bin,dt,speed,Math.PI,.32)){o.reach(bin);load.pop();sound(290)}
- }else if(idx>=0){
- reserved.add(idx);status(w,'Clearing '+String.fromCharCode(65+idx))
- if(walk(o,[tables[idx][0]+1,tables[idx][1]],dt,speed,-1.57,.48)){o.reach(tables[idx]);L.dirty[idx]=null;load.push(-1);L.cargo[i]=2;shoot(-1,tables[idx],pos(o))}
- }else wait(seats?'Tables clean':'No tables yet',[-5.1,4.5-i*.68])
- continue
- }
- if(load.length){
- let id=load[0],j=id===2?4:3
- status(w,'Serving '+load.length+'×')
- if(walk(o,[2.75,spots[j][1]+(i%2?.5:-.25)],dt,speed,1.57,.51)){
- o.reach(spots[j]);shoot(id,pos(o),spots[j]);L.stock[id]+=load.length;load.length=0
- }
- }else{
- let ids=food.map((_,a)=>a).filter(a=>open(a)&&L.tray[a]&&(a!==2||L.k>=12)&&L.stock[a]<12&&!fetching.has(a))
- if(!ids.includes(w.want)){
- let need=a=>queues.some((q,j)=>q[0]&&((a===j*2&&L.stock[a]<q[0].count)||(a===q[0].extra&&!L.stock[a])))?20:0
- ids.sort((a,b)=>L.stock[a]-L.stock[b]-need(a)+need(b))
- w.want=ids[0]
- }
- let id=w.want
- if(id===undefined){wait('Waiting for food',[-.4+i*.49,-2.75]);continue}
- fetching.add(id);status(w,'Picking up '+food[id][0])
- if(walk(o,[station(id)[0]+.5,-3.75],dt,speed,Math.PI,.54)){
- let count=Math.min(L.tray[id],2+L.training[i])
- for(let k=0;k<count;k++)load.push(id)
- L.cargo[i]=0;o.reach(station(id));L.tray[id]-=count;shoot(id,station(id),pos(o));w.want=undefined
- }
- }
- }
-}
-function closeCrew(){
- $('#teamPanel').hidden=true;watch=-1;workersUI=[]
-}
-function openCrew(i=selected){
- kitchenView=-1
- if(paused)return
- selected=i;watch=i;goal=null;invest=false;stop()
- let panel=$('#teamPanel');panel.hidden=false
- let list=$('#roster'),offset=list.scrollTop;list.replaceChildren();workersUI=[]
- for(let j of [5,0,1,2,3,4]){
- if(!hired(L,j))continue
- let row=document.createElement('button');row.className='worker'+(j===i?' chosen':'')
- row.style.setProperty('--badge',colors[j]);row.onclick=()=>openCrew(j)
- let face=document.createElement('span');face.textContent=names[j][0]
- let name=document.createElement('strong');name.textContent=names[j]
- let task=document.createElement('span');task.className='activity'
- let flag=document.createElement('em');row.append(face,name,task,flag);list.append(row);workersUI.push({j,task,flag})
- }
- list.scrollTop=offset;let chosen=list.querySelector('.chosen');if(chosen)chosen.scrollIntoView({block:'nearest'});let tasks=$('#tasks');tasks.replaceChildren()
- jobs.forEach((title,r)=>{
- let b=document.createElement('button');b.textContent=title;b.prepend(iconFor(['stack','cash','clean','speed','table'][r]));b.className=L.roles[i]===r?'chosen':''
- b.setAttribute('aria-pressed',String(L.roles[i]===r))
- b.onclick=()=>{
- L.roles[i]=r;crew[i].want=undefined;save();sound(790);openCrew(i)
- }
- tasks.append(b)
- })
- let links=$('#transfer');links.replaceChildren()
- if(i!==5)for(let j=0;j<3;j++){
- if(j===floor||j>0&&!(floorStore(n,j-1)?.k>=20))continue
- let b=document.createElement('button'),taken=floorStore(n,j)?.staff[i]
- b.disabled=!!taken||crew[i].load.length>0
- b.textContent=taken?names[i]+' already on F'+(j+1):'Ride together to F'+(j+1)
- b.dataset.to=j;b.dataset.taken=taken?'yes':'no'
- b.onclick=()=>ride(j,i)
- links.append(b)
- }
- updateCrew()
-}
-function updateCrew(){
- let team=crew.filter(w=>hired(L,w.i)),idle=team.filter(w=>w.idle).length
- $('#teamToggle').textContent='Team '+team.length+(idle?' · '+idle+' idle':'')
- if($('#teamPanel').hidden)return
- for(let b of $('#transfer').children)if(b.dataset.taken==='no'){
- b.disabled=!!crew[selected].load.length
- b.textContent=b.disabled?'Finishing delivery…':'Ride together to F'+(+b.dataset.to+1)
- }
- let w=crew[selected],busy=w.load.length&&L.cargo[selected]!==L.roles[selected]
- $('#stationStatus').textContent=[0,1,2].filter(open).map(j=>kitchenNames[j]+' · '+(kitchenActive(j)?'Cooking':'Tray full')).join('  /  ')
- $('#assignTitle').textContent=names[selected]+(busy?' · Finishing delivery first':' · Assign a job')
- $('#recruit').textContent='Hire & train'
- for(let {j,task,flag} of workersUI){
- let m=crew[j]
- task.textContent=m.task
- flag.textContent=m.idle?'Idle':'Working';flag.className=m.idle?'rest':''
- }
-}
-$('#teamToggle').onclick=()=>$('#teamPanel').hidden?openCrew():closeCrew()
-$('#dismiss').onclick=closeCrew
-$('#recruit').onclick=()=>menu('training')
-function tags(){updateCrew();for(let w of crew)w.tag.scale.setScalar(watch===w.i?1.3:1)}
-let rider,invest=false,lastBuild=-1,lesson='',until=0
-function milestone(){
- let [x,z]=blueprint
- for(let i=0;i<14;i++){
- let a=i*2.4,r=.65+Math.random()*.55
- let o=box(world,i%2?gold:cream,x,0,z,.083,.14,.06)
- fx.push({o,start:[x,z],end:[x+Math.cos(a)*r,z+Math.sin(a)*r],born:t,burst:true})
- }
- let info={
- 3:'Diners leave tips. Return their plates to the bin.',
- 4:'Two griddles now cook twice as fast.',
- 6:'Add drinks when a guest requests a combo.',
- 7:'Open Upgrades for speed, stack size and profit.',
- 10:'Hire more helpers under Upgrades. Assign jobs in Team.',
- 11:'Build the second counter to serve the new dish.',
- 12:'Take the new dish to the lower counter.',
- 13:'Use the kitchen bin for a shorter trip.',
- 17:'Stock the main counter for takeaway orders.',
- 19:'Your diners now leave larger tips.',
- 20:floor<2?'Full floor! Tap F'+(floor+1)+' to open '+floorNames[floor+1]+'.':'Your sky lounge is full.',
- 21:'The new sign attracts guests faster.'
- }
- lesson=info[L.k]||'';until=t+5
-}
-function deliveryVan(){
- rider=group(world)
- let p=group(rider)
- for(let x of [-.53,.53]){
- let tire=cyl(p,0x181e1f,x,.27,0,.259,.15);tire.rotation.x=1.57
- cyl(p,steel,x,.27,0,.14,.158).rotation.x=1.57
- }
- box(p,0xac391f,0,.49,0,1.18,.28,.42)
- box(p,dark,-.18,.71,0,.7,.15,.39)
- box(p,gold,-.62,.94,0,.54,.65,.6)
- box(p,cream,-.62,.95,0,.55,.086,.61)
- box(p,0xad391b,.53,.78,0,.18,.71,.38).rotation.z=.22
- oval(p,cream,.62,1.09,0,.125,.128)
- oval(p,0x204a46,0,1.12,0,.197,.427,.215).rotation.z=-.21
- oval(p,0xd69553,.094,1.56,0,.17,.196)
- oval(p,dark,.123,1.542,0,.18,.083,.183)
- for(let v of [-1,1]){
- oval(p,0x233040,.085,.682,.222*v,.15,.337,.084).rotation.z=.35
- oval(p,0x204a46,.285,1.185,.174*v,.264,.083,.081).rotation.z=-.39
- }
- bake(p);rider.visible=false
-}
-function riderMotion(){
- if(L.k<17)return
- rider.visible=delivery<4||delivery>41&&rider.userData.depart
- if(!rider.visible)return
- let x=delivery>41?-.96+(45-delivery)*2.75:-.96-Math.max(0,delivery)*2.75
- rider.position.set(x,0,7.99)
-}
-function iconFor(name){
- const icons=[
- [/table|terrace/i,'M3 9h18v4H3z M6 13v7m12-7v7M6 6h12'],
- [/speed|runner|delivery/i,'M2 7h11M1 11h7M5 15h4M13 4l7 8-7 8M9 20l7-8-7-8'],
- [/profit|desk|cash|bonus/i,'M2 6h20v12H2z M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0M5 12h.1M19 12h.1'],
- [/stack|counter|bin/i,'M2 7l10-5 10 5-10 5zM2 12l10 5 10-5M2 17l10 5 10-5'],
- [/staff|cook|clean/i,'M16 7a4 4 0 1 0-8 0 4 4 0 1 0 8 0M4 21a8 8 0 0 1 16 0z'],
- [/travel|tour/i,'M4 21V4l5-2 7 3 5-2v15l-5 3-7-3zM9 2v16M16 5v16'],
- [/.*/,'M2 17h20M4 14a8 8 0 0 1 16 0zM12 6V3m-2 0h4M6 20h12']
- ]
- let svg=document.createElementNS('http://www.w3.org/2000/svg','svg')
- svg.setAttribute('viewBox','0 0 24 24')
- let path=document.createElementNS(svg.namespaceURI,'path')
- path.setAttribute('d',icons.find(([r])=>r.test(name))[1]);svg.append(path);return svg
-}
+  // src/ui/components.js
+  var paths = {
+    pause: "M8 5v14m8-14v14M9 5v14m8-14v14",
+    close: "M6 6l12 12M6 18 18 6",
+    plus: "M12 4v16M4 12h16",
+    minus: "M4 12h16",
+    plot: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
+    focus: "M3 9V4h5m8 0h5v5m0 6v5h-5m-8 0H3v-5M15 12a3 3 0 1 0-6 0 3 3 0 1 0 6 0",
+    chart: "M4 20V9m7 11V4m7 16v-6M3 20h18",
+    cash: "M3 5h16v15H3zM3 9h17m-6 4h7v4h-7z",
+    build: "M3 21l7-8m3-3 4-4 3 3 2-2-5-5-6 1 2 2-4 4M3 3l18 18-4 .5L2.5 6z",
+    team: "M11 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M1 20c0-8 13-8 13 0m1-16a4 4 0 0 1 0 8m1 2q6 0 6 6",
+    hr: "M2 8l10-5 10 5-10 5zM6 11v6q6 5 12 0v-6M22 8v8",
+    open: "M3 20V9h18v11H3m-1-11 3-6h14l3 6M8 3 7 9m9-6 1 6m-8 11v-6h6v6",
+    table: "M3 9h18v4H3zM6 13v7m12-7v7M7 6h10",
+    kitchen: "M2 13h18l-3 7H6zM6 10q3-2 0-4m6 3q3-3 0-6m6 7q3-2 0-4",
+    next: "M5 12h14m-6-6 6 6-6 6",
+    check: "M4 12l5 6L21 5"
+  };
+  var icon = (id) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[id] + '"/></svg>';
+  var money = (n) => "\u20B9" + Math.round(n).toLocaleString("en-IN");
+  var compact = (n) => n < 1e5 ? money(n) : "\u20B9" + (n / 1e5).toFixed(1) + "L";
+  function text(id, s) {
+    const el = $("#" + id);
+    if (el.textContent !== s) el.textContent = s;
+  }
+  function html(id, s) {
+    const el = $("#" + id);
+    if (el.dataset.html !== s) {
+      el.dataset.html = s;
+      el.innerHTML = s;
+    }
+  }
+  var timeout;
+  function notify(s) {
+    text("notice", s);
+    clearTimeout(timeout);
+    timeout = setTimeout(() => text("notice", ""), 2600);
+  }
+  function element(parent, tag, css, html2) {
+    const e = document.createElement(tag);
+    e.className = css;
+    e.innerHTML = html2;
+    parent.append(e);
+    return e;
+  }
+  function button(parent, title, click, css = "wide") {
+    const el = element(parent, "button", css, title);
+    el.onclick = click;
+    return el;
+  }
+  function card(host, title, copy2, value, click, ic = "next", ready = false) {
+    const e = element(
+      host,
+      click ? "button" : "div",
+      "card",
+      (ic ? icon(ic) : "") + '<div class="left"><b>' + title + "</b><p>" + copy2 + "</p></div>" + (value ? '<em class="' + (ready ? "ready" : "") + '">' + value + "</em>" : "")
+    );
+    if (click) e.onclick = click;
+    return e;
+  }
+  var copy = (host, msg) => element(host, "p", "", msg);
+  function bar(host, label, n, max, currency = false) {
+    const show = currency ? money : (x) => x;
+    element(host, "div", "line", label + "<span>" + show(n) + " / " + show(max) + "</span>");
+    element(host, "div", "bar", '<i style="width:' + Math.min(100, n / max * 100) + '%"></i>');
+  }
+  function picker(host, p, id, fn) {
+    const sel = element(host, "select", "", "");
+    sel.setAttribute("aria-label", "Restaurant");
+    p.forEach((v, i) => sel.add(new Option(v.name + " \xB7 " + v.type, i, false, i === id)));
+    sel.onchange = () => fn(Number(sel.value));
+  }
 
-function runShift(dt){
+  // src/ui/items.js
+  function canPlace(s, i) {
+    if (!s || s.work || s.tables[i]) return false;
+    if (isOpen(s)) return true;
+    const job = openingStep(s);
+    return job.key === "table" && (!s.payments[job.token] || job.index === i);
+  }
+  function pickFixture(p, s, x, z) {
+    const v = venues[s.id], u = x - v.x, t = z - v.z;
+    if (clearing(s)) return null;
+    for (let i = 0; i < s.tables.length; i++)
+      if (s.tables[i]) {
+        const [a, b] = seatAt(v, i);
+        if (Math.abs(u - a) < 1.14 && Math.abs(t - b) < 0.88) return { key: "table", index: i };
+      }
+    for (const key2 of ["kitchen", "counter"]) {
+      if (fixturesAt(s, key2).some(([a, b]) => Math.abs(u - a) < 1.8 && Math.abs(t - b) < 0.82))
+        return { key: key2 };
+    }
+    if (s.wash && Math.abs(u + 8) < 0.94 && Math.abs(t + 2.85) < 0.93) return { key: "wash" };
+    if (dispatchOpen(p, s) && Math.abs(u - 8) < 1.12 && Math.abs(t + 6.4) < 1.1)
+      return { key: "delivery" };
+    if (s.counter && Math.abs(u - 8) < 0.97 && Math.abs(t + 2.85) < 0.86) return { key: "till" };
+    return null;
+  }
+  function itemPanel(m, item) {
+    const { p, s, host, free } = m, { key: key2, index } = item, v = venues[s.id];
+    if (key2 === "till") {
+      card(host, "Shared till", "Sales from all restaurants", money(p.till), null, "cash");
+      button(host, "Collect sales", m.collect, "wide hot");
+      return;
+    }
+    const r = rank(s, key2, index), table2 = key2 === "table", lot = key2 === "style";
+    const name = table2 ? "Table " + (index + 1) : lot ? v.name : fixtureInfo[key2][0];
+    element(host, "small", "", r ? "Level " + r + " of " + maxRank(key2) : "Empty position");
+    element(host, "h2", "", name);
+    if (lot) {
+      copy(
+        host,
+        "Restaurant reputation " + reputation(s) + " / 5 \xB7 " + s.orders + " orders served. Regular meal " + money(orderValue(p, s)) + "."
+      );
+      button(host, "View restaurant", () => m.watch("room"));
+      button(host, "Walk here", () => m.visit(s.id));
+    }
+    if (table2 && r) copy(host, "Current table bonus \xB7 " + 18 * (r - 1) + "% per meal");
+    if (r >= maxRank(key2)) {
+      copy(host, "Fully upgraded.");
+      button(host, "Back to game", m.close);
+      return;
+    }
+    const job = project(p, s, key2, index);
+    const q = quote(p, !isOpen(s) && r ? { ...s, step: openingPlan(s).length } : s, key2, index);
+    const can = !!job && (!table2 || r || canPlace(s, index));
+    const amount = job ? balanceDue(s, job) : q.cost;
+    const seconds = free ? 0 : secondsFor(job || { id: s.id, key: key2, index }, level(p));
+    const next = materialName(v, key2, r + 1) || name;
+    if (can || isOpen(s) || r) {
+      const label = table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : "Build " + name.toLowerCase();
+      card(
+        host,
+        next,
+        (table2 ? r ? "Adds 18% per order" : "Seats one more guest" : fixtureInfo[key2][1]) + " \xB7 " + durationText(seconds),
+        free ? "Free" : money(amount),
+        null,
+        table2 ? "table" : "build",
+        can
+      );
+      if (can && !free && amount > p.cash && !s.manager && isOpen(s)) {
+        copy(host, "Earn or collect " + money(amount - p.cash) + " more. Serve guests to fill the till.");
+        if (p.till) button(host, "Collect " + money(p.till), m.collect, "wide hot");
+      } else if (can) {
+        copy(host, "Tap below to walk to this spot. Stay on the gold grid to pay.");
+        button(host, label + " \xB7 " + (free ? "Free" : money(amount)), () => m.walk(job), "wide hot").id = "confirmJob";
+      }
+    }
+    if (!can)
+      copy(
+        host,
+        s.work ? "Finish the current work here first." : isOpen(s) ? q.lock : "Finish opening this restaurant to upgrade it."
+      );
+    if (isOpen(s) && ["kitchen", "counter"].includes(key2))
+      button(
+        host,
+        key2 === "kitchen" ? "Pick up food" : "Stock the counter",
+        () => m.route(firstAt2(v, key2, key2 === "kitchen" ? 1.26 : -1.26))
+      );
+    if (key2 === "kitchen") button(host, "Watch the cook", () => m.watch("kitchen"));
+    button(host, "Back to game", m.close);
+  }
 
- for(let i=0;i<food.length;i++)if(open(i)){
- let factor=i===0?1+(L.k>=4)+(L.k>=18):i===2?1+(L.k>=16):1
- cooks[i]+=dt*factor*(1+L.equipment[0]*.2)
- if(cooks[i]>=food[i][1]){cooks[i]=0;L.tray[i]=Math.min(6+L.equipment[1]*2,L.tray[i]+1)}
- let stationIndex=i===3?1:i
- if(!(invest&&near(8))&&near(stationIndex)&&L.tray[i]&&L.hand.length<cap()&&(i!==2||L.k>=12))
- act('take'+i,.08,()=>{chef.reach(station(i));shoot(i,station(i),pos(chef));L.hand.push(i);L.tray[i]--;sound(340+L.hand.length*42)})
- }
- for(let j=0;j<(L.k>=12?2:1);j++){
- if(near(j+3))act('drop',.08,()=>{
- let h=L.hand.findIndex(i=>i===j*2||i===1||i===3)
- if(h!==-1){chef.reach(spots[j+3]);shoot(L.hand[h],pos(chef),spots[j+3]);L.stock[L.hand.splice(h,1)[0]]++;sound(480)}
- })
- }
- staff(dt);customers(dt)
- if(near(5))act('cash',.28,collect)
- for(let i=0;i<seats;i++){
- let a=L.dirty[i];if(!a)continue
- if(a.left>0){a.left-=dt;if(a.left<=0)L.bank+=a.tip}
+  // src/sim/grid.js
+  var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  var gap = 0.71;
+  function fixtures(p, s) {
+    var _a;
+    const blocks = [];
+    function rect(x, z, w, d) {
+      blocks.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
+    }
+    if (s.kitchen) rect(0, -8.46, 17.9, 1.9);
+    if (s.style > 1) for (const side of [-1, 1]) rect(side * 11.25, 0, 0.36, 18.4);
+    for (const [x, z] of fixturesAt(s, "kitchen")) rect(x, z, 3.55, 1.13);
+    for (const [x, z] of fixturesAt(s, "counter")) rect(x, z, 3.39, 1.13);
+    if (s.wash) rect(-8, -2.85, 1.52, 1.24);
+    if (s.counter) rect(8, -2.85, 1.5, 1.24);
+    if (hasLead(p, s)) rect(-8, -6.8, 2, 3.6);
+    if (dispatchOpen(p, s)) rect(8, -6.8, 1.62, 2);
+    s.tables.forEach((rank2, i) => {
+      if (!rank2) return;
+      const [x, z] = seatAt(venues[s.id], i);
+      rect(x, z, tableWidth(venues[s.id], rank2), 1.23);
+      rect(x, z - 0.96, rank2 === 3 ? 1.8 : 1.32, 0.72);
+    });
+    const job = (_a = s.work) == null ? void 0 : _a.job;
+    if (job && ["kitchen", "counter", "table", "wash"].includes(job.key)) {
+      const v = venues[s.id], at = siteFor(job).at;
+      rect(at.x - v.x, at.z - v.z, job.key === "table" ? 1.8 : job.key === "wash" ? 1.52 : 3.5, 1.22);
+    }
+    return blocks;
+  }
+  function clearFloor(shop, x, z) {
+    for (const b of shop.blocks) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return false;
+    return true;
+  }
+  function walkable(sim, x, z) {
+    if (Math.abs(x) > 38.45 || z < -8 || z > 40.3) return false;
+    const v = originOf(x, z);
+    if (!v) return true;
+    const shop = sim.shifts[v.id];
+    return !!shop && !clearing(shop.s) && clearFloor(shop, x - v.x, z - v.z);
+  }
+  var dirs = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+    [1, 1],
+    [-1, 1],
+    [1, -1],
+    [-1, -1]
+  ];
+  function makeGrid(test, left, top, w, h) {
+    const cells = new Uint8Array(w * h);
+    const coord = (i) => ({ x: left + i % w * 0.5, z: top + Math.floor(i / w) * 0.5 });
+    const index = (a) => Math.round((a.x - left) * 2) + w * Math.round((a.z - top) * 2);
+    for (let i = 0; i < cells.length; i++) {
+      const p = coord(i);
+      if (i % w > 0 && i % w < w - 1 && i >= w && i < cells.length - w && test(p.x, p.z)) cells[i] = 1;
+    }
+    const queue = new Int32Array(w * h), parent = new Int32Array(w * h);
+    function closest(a) {
+      let id = index(a);
+      if (cells[id] && distance(a, coord(id)) <= 0.36) return id;
+      let best = Infinity;
+      for (let i = 0; i < cells.length; i++)
+        if (cells[i]) {
+          const r = distance(a, coord(i));
+          if (r < best) {
+            best = r;
+            id = i;
+          }
+        }
+      return id;
+    }
+    function find(a, b, others = []) {
+      let start = closest(a), end = closest(b);
+      if (start === end) return [coord(start)];
+      parent.fill(-1);
+      for (const o of others)
+        if (o !== a) {
+          const mid = index(o);
+          for (let i = -2; i <= 2; i++)
+            for (let j = -2; j <= 2; j++) {
+              let k = mid + i * w + j;
+              if (cells[k] && distance(o, coord(k)) < gap + 0.085) parent[k] = -2;
+            }
+        }
+      parent[start] = start;
+      queue[0] = start;
+      let last2 = 1, nearest = start, d = Infinity;
+      for (let t = 0; t < last2; t++) {
+        let i = queue[t];
+        const delta = (i % w - end % w) ** 2 + (Math.floor(i / w) - Math.floor(end / w)) ** 2;
+        if (delta < d) {
+          nearest = i;
+          d = delta;
+        }
+        if (i === end) break;
+        for (const [dx, dz] of dirs) {
+          const j = i + dx + dz * w;
+          if (!cells[j] || parent[j] !== -1) continue;
+          if (dx && dz && (!cells[i + dx] || !cells[i + dz * w] || parent[i + dx] === -2 || parent[i + dz * w] === -2))
+            continue;
+          parent[j] = i;
+          queue[last2++] = j;
+        }
+      }
+      const out = [];
+      for (let i = nearest, step = 0; i !== start; i = parent[i]) {
+        if (i - parent[i] !== step) out.push(coord(i));
+        step = i - parent[i];
+      }
+      return out.reverse();
+    }
+    return { find, closest: (a) => coord(closest(a)) };
+  }
+  function resetGrid(sim) {
+    for (const sh of sim.shifts) {
+      const v = sh.v;
+      sh.blocks = fixtures(sim.p, sh.s);
+      sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
+      for (const w of sh.workers) w.path = null;
+    }
+    sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -9, 159, 102);
+    sim.player.path = null;
+  }
 
- else if(!offscreen&&!inLift&&dist(tables[i])<1.17&&L.hand.length<cap()){chef.reach(tables[i]);shoot(-1,tables[i],pos(chef));L.hand.push(-1);L.dirty[i]=null}
- }
- if((near(6)&&seats<=6)||(near(7)&&L.k>=13))L.hand=L.hand.filter(i=>i!==-1)
+  // src/sim/construction.js
+  function currentJob(sim) {
+    if (sim.selected) return sim.selected;
+    const site = plotInProgress(sim.p);
+    return site ? cleanupJob(site) : null;
+  }
+  var onSite = (sim, job) => distance(sim.player, siteFor(job).pad) <= 1.05;
+  function finishDue(sim) {
+    let changed = false;
+    for (const s of sim.p.shops) {
+      if (!s.work || !sim.unlimited && remaining(s.work, sim.now) > 0) continue;
+      const job = s.work.job;
+      if (job.key === "land") sim.cleaning = null;
+      if (job.key === "land" && !sim.selected) {
+        sim.dwell = null;
+        const task = cleanupJob(s);
+        if (task && sim.goal && distance(sim.goal, siteFor(task).pad) < 0.5) sim.goal = null;
+      }
+      const opened = finishWork(s);
+      sim.effect("built", job, opened);
+      changed = true;
+    }
+    return changed;
+  }
+  function workAtSite(sim, dt) {
+    var _a, _b;
+    if (sim.cleaning) {
+      const task = sim.cleaning, s = sim.p.shops[task.job.id];
+      task.elapsed += dt;
+      if (task.elapsed >= 1.6) {
+        if (((_a = cleanupJob(s)) == null ? void 0 : _a.token) === task.job.token) {
+          s.work.until -= cleanBonus;
+          s.work.helped++;
+          sim.effect("helped", task.job, cleanBonus);
+        }
+        sim.cleaning = null;
+      }
+    }
+    const job = currentJob(sim);
+    if (!job || job.key === "clean" || sim.goal || Math.hypot(...sim.stick) > 0.01 || !onSite(sim, job)) {
+      sim.dwell = null;
+      return false;
+    }
+    if (((_b = sim.dwell) == null ? void 0 : _b.token) !== job.token) sim.dwell = { token: job.token, elapsed: 0, next: 0.32 };
+    const timer = sim.dwell;
+    timer.elapsed += dt;
+    if (timer.elapsed < timer.next) return false;
+    timer.next += 0.12;
+    const result = contribute(sim.p, job, Math.ceil(job.cost / 7), sim.unlimited, sim.now);
+    if (!result) return false;
+    if (result.done) {
+      sim.selected = null;
+      sim.dwell = null;
+      sim.nextAction = sim.time + 0.45;
+    }
+    sim.effect(result.started ? "started" : result.done ? "built" : "fund", job, result.opened);
+    return result.done;
+  }
 
- if(L.k>=17){
- delivery-=dt
- if(delivery<=0&&!orders)orders=4+Math.floor(Math.random()*5)
- if(orders&&near(9)&&L.stock[0]>=orders){L.cash+=Math.round(1.5*orders*food[0][2]*mult*profit());orders=0;rider.userData.depart=true;delivery=45;notify('Delivery complete')}
- }
- let next=plan[L.k-2]
- arrival=invest&&lastBuild!==L.k&&near(8)&&velocity.length()<1?arrival+dt:0
- if(next&&arrival>.28&&L.cash>0)act('pad',.05,()=>{
- let cost=next[1]*mult,pay=Math.min(L.cash,cost-L.paid,Math.ceil(cost/38))
- if(Math.random()<.26)shoot(-2,pos(chef),spots[8]);L.cash-=pay;L.paid+=pay
- if(L.paid===cost){
- blueprint=spots[8].slice();focus=t+1.1;goal=null;arrival=0;L.k++;invest=false;lastBuild=L.k;milestone();L.paid=0;sound(1150)
- if(L.k===plan.length+2){
- L.stars=1+(L.time<[5400,10800,14400][n])+(L.time<[3600,7200,10800][n])
- if(n<2){state.places[n+1]??=fresh();menu('map')}else menu('map')
- }else{notify(next[0]+' unlocked');build();settle()}
- save()
- }
- })
-}
-let goal=null
-const seatLevels=[3,5,8,9,14,15,20],stageNames=['First service','Dining room','Kitchen team','Second counter','Takeaway','Grand court']
-function phase(){return [3,7,12,17,21].filter(v=>L.k>=v).length}
-function padSite(){
- let k=L.k+1,i=seatLevels.indexOf(k)
- if(i>=0)return tables[i].slice()
- return ({4:[spots[0][0],-3.4],6:[spots[1][0],-3.4],7:[-5.25,1],10:[-5.25,3.5],11:[spots[2][0],-3.4],12:[2.35,1.3],13:[-4,-3.3],16:[spots[2][0],-3.4],17:[-.84,5.65],18:[spots[0][0],-3.4],19:[.5,-2.25],21:[.75,1]})[k]||[.85,3.8]
-}
-function floorPlan(){
- spots[9]=[-.96,5.48];grid();spots[8]=cell(snap(padSite()))
- let [x,z]=spots[8];board=group(building,x,.037,z)
- let pale=mats.gridLine??=new T.MeshBasicMaterial({color:0xffefbd,transparent:true,opacity:.82})
- let tint=mats.gridFill??=new T.MeshBasicMaterial({color:0xe59422,transparent:true,opacity:.39})
- box(board,tint,0,0,0,1.8,.008,1.8)
- for(let j=-2;j<=2;j++)for(let dir of [0,1])box(board,pale,dir?j*.45:0,.011,dir?0:j*.45,dir?.023:1.82,.012,dir?1.82:.023)
- ring=box(board,0xfcc450,-.9,.032,.96,.01,.05,.09)
- board.visible=!!plan[L.k-2]
-}
-function teach(){
- let next=plan[L.k-2],need=next?next[1]*mult-L.paid:0
- let set=(id,msg,at=spots[id])=>({id,msg,at})
- if(invest&&next&&(goal||near(8))&&L.cash>0)return set(8,'Building '+next[0]+' · '+fmt(need))
- if(L.hand.includes(-1))return set(seats>6||L.k>=13?7:6,'Return the used plates')
- if(L.hand.length)return set(L.hand.includes(2)?4:3,'Place food on the counter')
- if(next&&L.cash>=need)return set(8,'Build '+next[0]+' · '+fmt(need))
- if(orders&&L.stock[0]>=orders)return set(9,'Dispatch '+orders+' portions')
- if(L.bank&&!assigned(L,3))return set(5,'Collect '+fmt(L.bank)+' from the till')
- for(let j=0;j<2;j++){
- let a=queues[j][0];if(!a)continue
- if(L.stock[j*2]<a.count)return set(j*2,'Pick up '+food[j*2][0])
- if(a.extra>=0&&!L.stock[a.extra])return set(1,'Add '+food[a.extra][0]+' to the order')
- if(!cashier&&!assigned(L,1))return set(5,'Take payment at the till')
- }
- let dirty=L.dirty.findIndex(a=>a&&a.left<=0)
- if(dirty>=0&&!assigned(L,2))return set(10,'Clear the table for tips',tables[dirty])
- if(orders&&L.stock[0]>=orders)return set(9,'Send the delivery')
- if(next&&assigned(L,0)&&assigned(L,1)&&L.cash)return set(8,'Invest in '+next[0])
- if(L.stock[0]>2&&L.k>=12)return set(2,'Restock '+food[2][0])
- return set(0,'Pick up '+food[0][0])
-}
-function guideInit(){
- trail=Array.from({length:17},()=>{let g=group(world);for(let side of [-1,1])box(g,arrowMat,side*.086,0,0,.095,.035,.265).rotation.y=-side*.8;return g})
- let halo=shape(chef,geo.halo??=new T.RingGeometry(.44,.495,40),arrowMat,0,.051,0,1,1,1);halo.rotation.x=-Math.PI/2
-}
-const arrowMat=new T.MeshBasicMaterial({color:0x028376})
-let yaw=-.215,pitch=.63,radius=0
-const picker=new T.Raycaster(),floorPlane=new T.Plane(new T.Vector3(0,1,0),0)
-function floorAt(x,y){
- picker.setFromCamera(new T.Vector2(2*x/innerWidth-1,1-2*y/innerHeight),camera)
- return picker.ray.intersectPlane(floorPlane,new T.Vector3())
-}
-function follow(dt){
- if(inLift){liftFollow(dt);return}
- if(kitchenView>=0){focusChef(dt);return}
- let wide=state.wide&&watch<0,r=innerWidth/innerHeight,p=watch<0?chef.position:crew[watch].o.position
- let k=1-Math.exp(-5*dt)
- yaw+=((wide?0:floor?.36:-.215)-yaw)*k;pitch+=((wide?1.075:floor?.615:.68)-pitch)*k
- let zoom=wide?Math.max(floor?20.6:29.6,16.65/r):Math.max(floor?12.45:15.6,11.72/r)+(watch<0?velocity.length()*.24:0)
- let dist=zoom/(2*Math.tan(camera.fov*Math.PI/360))
- if(!radius)radius=dist
- radius+=(dist-radius)*k
- let x=wide?0:watch>=0?p.x:p.x*.67+velocity.x*.14+.66
- let z=wide?(floor?.92:-2.4):watch>=0?p.z:p.z*.74+velocity.y*.15-(floor?0:1.78)
- if(focus>t&&!wide&&watch<0){x=blueprint[0]*.7;z=blueprint[1]*.7}
- eyeY+=((wide?0:1.02)-eyeY)*k;let y=eyeY
- if(watch>=0&&innerWidth<innerHeight){let ahead=crew.filter(w=>w.o.visible).length>2?3.45:2.35;x+=Math.sin(yaw)*ahead;z+=Math.cos(yaw)*ahead}
- if(watch>=0&&innerWidth>=innerHeight){x+=Math.cos(yaw)*2.25;z-=Math.sin(yaw)*2.25}
- cam.x+=(x-cam.x)*k;cam.y+=(z-cam.y)*k
- let flat=Math.cos(pitch)*radius
- camera.position.set(cam.x+flat*Math.sin(yaw),y+Math.sin(pitch)*radius,cam.y+flat*Math.cos(yaw))
- camera.lookAt(cam.x,y,cam.y);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-}
+  // src/sim/navigation.js
+  function actor(point, kind, id) {
+    return { ...point, kind, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: "Ready" };
+  }
+  function face(o, a, dt) {
+    let d = a - o.angle;
+    o.angle += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 15));
+  }
+  function startMotion(o) {
+    o.lastX = o.x;
+    o.lastZ = o.z;
+  }
+  function endMotion(o, dt) {
+    const dx = o.x - o.lastX, dz = o.z - o.lastZ, d = Math.hypot(dx, dz);
+    o.gait += (Math.min(1, d / dt / 2.25) - o.gait) * (1 - Math.exp(-dt * 19));
+    o.phase += d * 4.03;
+    if (d > 1e-3) face(o, Math.atan2(dx, dz), dt);
+  }
+  function obstacle(group2, o, x, z, margin = gap) {
+    for (const a of group2) if (o !== a && (a.x - x) ** 2 + (a.z - z) ** 2 < margin * margin) return a;
+  }
+  var angles = [0, 0.39, -0.39, 0.85, -0.85, 1.22, -1.22, 1.52, -1.52];
+  function move(sim, o, dx, dz, others, slip = true) {
+    for (const r of angles) {
+      const u = o.x + dx * Math.cos(r) + dz * Math.sin(r), v = o.z + dz * Math.cos(r) - dx * Math.sin(r);
+      if (walkable(sim, u, v) && !obstacle(others, o, u, v)) {
+        o.x = u;
+        o.z = v;
+        return true;
+      }
+      if (!slip) break;
+    }
+    return false;
+  }
+  function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
+    var _a;
+    if (o.yieldUntil > sim.time) return false;
+    if (o.kind === "staff" && sim.goal && (o.backUntil > sim.time || o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09)) {
+      if (!(o.backUntil > sim.time)) {
+        o.backUntil = sim.time + 0.67;
+        o.backSign = o.z > sim.player.z ? 1 : -1;
+      }
+      move(sim, o, 0, o.backSign * speed * dt, others);
+      o.path = null;
+      return false;
+    }
+    const d = distance(o, to);
+    if (d < range) {
+      o.path = null;
+      return true;
+    }
+    const retry = (o.retry || 0) <= sim.time && (o.stall > 0.29 || !((_a = o.path) == null ? void 0 : _a.length));
+    if (o.to !== to || retry || !o.path) {
+      o.to = to;
+      o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
+      o.retry = sim.time + 0.46;
+      o.stall = 0;
+    }
+    while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
+    const next = o.path[0] || to;
+    let before = distance(o, next);
+    const k = Math.min(1, speed * dt / Math.max(1e-3, before));
+    move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
+    if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
+    else o.stall = 0;
+    const owner2 = sim.player;
+    if (o.kind === "staff" && o.job && o.stall > 0.14 && !sim.goal && !sim.selected && !sim.stick[0] && !sim.stick[1] && distance(owner2, o) < 1.05) {
+      const r = distance(owner2, o) || 1;
+      move(sim, owner2, (owner2.x - o.x) * dt * 2.6 / r, (owner2.z - o.z) * dt * 2.6 / r, others);
+    }
+    return distance(o, to) < range;
+  }
+  function giveWay(sim, blocker, g, dx, dz, people, dt, depth = 0) {
+    if (blocker.movedAt === sim.time || depth > 3) return;
+    const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
+    const ahead = obstacle(people, blocker, advancePoint.x, advancePoint.z);
+    if (ahead && ahead !== g && ahead.kind !== "guest" && (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0) {
+      giveWay(sim, ahead, blocker, dx, dz, people, dt, depth + 1);
+    }
+    const cross = (blocker.x - g.x) * dz - (blocker.z - g.z) * dx;
+    const side = cross < 0 ? -1 : 1;
+    const step = dt * 3.4;
+    for (const sign2 of [side, -side]) {
+      for (const advance of [0.45, 1.2, 2, 0, 12, 1e4]) {
+        let f = step / Math.hypot(advance, 1);
+        const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
+        if (!walkable(sim, x, z) || obstacle(people, blocker, x, z)) continue;
+        blocker.movedAt = sim.time;
+        blocker.x = x;
+        blocker.z = z;
+        blocker.yieldUntil = sim.time + 0.38;
+        blocker.path = null;
+        return;
+      }
+    }
+  }
+  function lane(sim, g, people, dt) {
+    const a = g.path[0];
+    if (!a) return true;
+    const d = distance(a, g), len = Math.min(d, dt * (g.stage === "leave" ? 2.95 : 2.57));
+    if (d < 1e-4) {
+      g.path.shift();
+      return !g.path.length;
+    }
+    if (g.stage === "leave" && (g.path.length === 4 || g.path.length === 3)) {
+      const joinsRow = g.path.length === 4;
+      const stopAt = joinsRow ? 1.08 : 1.28;
+      if (d >= stopAt && d - len < stopAt) {
+        const conflict = people.some(
+          (o) => o !== g && o.kind === "guest" && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
+        );
+        if (conflict) {
+          g.blocked += dt;
+          return false;
+        }
+      }
+    }
+    const dx = (a.x - g.x) / d, dz = (a.z - g.z) / d;
+    const x = g.x + dx * len, z = g.z + dz * len;
+    for (const other of people) {
+      if (other === g || other.stage !== "leave") continue;
+      const n = other.path.length;
+      if (n !== 3 && n !== 4) continue;
+      const merge = other.path[0];
+      if (distance(other, merge) >= (n === 4 ? 1.08 : 1.28)) continue;
+      const crossing = n === 3 ? Math.abs(g.x - merge.x) < 0.01 : Math.abs(g.z - merge.z) < 0.01;
+      if (crossing && distance({ x, z }, merge) < 0.8 && distance(g, merge) > distance({ x, z }, merge)) {
+        g.blocked += dt;
+        return false;
+      }
+    }
+    if (dx < -0.99 && people.some(
+      (other) => {
+        var _a;
+        return other.kind === "guest" && other.stage === "arrive" && ((_a = other.path) == null ? void 0 : _a.length) === 1 && other !== g && other.x < g.x && g.x - other.x < 2.06 && Math.abs(other.z - g.z) < 0.94;
+      }
+    )) {
+      g.blocked += dt;
+      return false;
+    }
+    const block2 = obstacle(people, g, x, z);
+    if (block2) {
+      if (block2.kind !== "guest") giveWay(sim, block2, g, dx, dz, people, dt);
+      g.blocked += dt;
+      return false;
+    }
+    g.blocked = 0;
+    g.x = x;
+    g.z = z;
+    if (d <= len + 1e-5) g.path.shift();
+    return !g.path.length;
+  }
+  function settle(sim) {
+    const group2 = [];
+    for (const sh of sim.shifts) group2.push(...sh.guests);
+    for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
+      if (!walkable(sim, o.x, o.z) || obstacle(group2, o, o.x, o.z)) {
+        search: for (let n = 1; n < 22; n++)
+          for (let i = 0; i < 18; i++) {
+            let x = o.x + n * 0.25 * Math.sin(i * 0.35), z = o.z + n * 0.25 * Math.cos(i * 0.35);
+            if (walkable(sim, x, z) && !obstacle(group2, o, x, z)) {
+              o.x = x;
+              o.z = z;
+              break search;
+            }
+          }
+        o.path = null;
+      }
+      group2.push(o);
+    }
+  }
 
-function showGuide(){
- guide=teach()
- let {at}=guide,id=snap(pos(chef)),lastCell=snap(at)
- for(let j=0;j<trail.length;j++){
- let o=trail[j],a=cell(id);id=nextCell(id,lastCell);let b=cell(id);id=nextCell(id,lastCell)
- o.visible=sq(a,pos(chef))>.45&&sq(a,cell(lastCell))>.35
- if(o.visible){o.position.set(b[0],.08,b[1]);o.rotation.y=Math.atan2(cell(id)[0]-a[0],cell(id)[1]-a[1]);o.scale.setScalar(.86+.19*Math.sin(6*t-j))}
- }
- let [x,z]=spots[8],next=plan[L.k-2]
- mark.visible=!!next;mark.position.set(x,.083,z);mark.scale.setScalar(.89+.035*Math.sin(t*4))
- if(next){
- let progress=L.paid/(next[1]*mult)
- ring.scale.x=.01+1.8*progress;ring.position.x=-.9+.9*progress
- }
- $('#hint').textContent=kitchenView>=0?'Collect '+food[kitchenView][0]:guide.msg
- $('#lesson').textContent=t<until?lesson:!L.served&&t<10?'Mina runs the till. Tap Team to change her job.':''
- $('#coming').textContent=next?'Next · Lv '+(L.k+1)+'  /  '+next[0]+'  ·  '+fmt(next[1]*mult-L.paid):'District complete · View islands'
- let front=queues[0][0],info='Stack '+L.hand.length+'/'+cap()+' · '+L.served+' served'+(L.bank?' · Till '+fmt(L.bank):'')
- if(front&&L.hand.length)info='Stack '+L.hand.length+'/'+cap()+' · Order '+front.count+'×'+(front.extra<0?'':' + '+food[front.extra][0])
- if(orders&&L.hand.length===0)info+=' · Delivery ×'+orders
- if(kitchenView>=0)info=kitchenNames[kitchenView]+' · '+(kitchenActive(kitchenView)?'Cooking':'Tray full')+' · '+L.tray[kitchenView]+' ready'
- $('#carry').textContent=$('#toast').textContent||info
- $('#place').textContent=cities[n][1]+'  /  LV '+L.k
- $('#money').textContent=fmt(L.cash)
- $('#progress').style.width=100*L.k/(plan.length+2)+'%'
- $('#phaseText').textContent=stageNames[phase()]+'   '+L.k+' / '+(plan.length+2)
- $('#floors').textContent='F'+(floor+1)+(floor<2&&L.k>=20&&!floorStore(n,floor+1)?' ↑':'')
- $('#zoom').textContent=kitchenView>=0?'Back':state.wide?'Follow':'Overview'
-}
-function go(at){
- kitchenView=-1
- invest=at===spots[8]||sq(at,spots[8])<.17;lastBuild=-1
- let [x,z]=at
- goal=cell(snap([Math.max(-6,Math.min(6,x)),Math.max(-4,Math.min(7.75,z))]))
-}
-let kitchenView=-1
-function viewKitchen(id){
- if(paused)resume()
- closeCrew();goal=null;stop();kitchenView=id
-}
-function focusChef(dt){
- let x=spots[kitchenView][0],k=1-Math.exp(-dt*5)
- cam.x+=(x-cam.x)*k;cam.y+=(-5.33-cam.y)*k
- eyeY+=(1.36-eyeY)*k;yaw+=(-.13-yaw)*k;pitch+=(.31-pitch)*k
- radius+=(Math.max(4.05,3.85/camera.aspect)/(2*Math.tan(camera.fov*Math.PI/360))-radius)*k
- let flat=Math.cos(pitch)*radius
- camera.position.set(cam.x+flat*Math.sin(yaw),eyeY+Math.sin(pitch)*radius,cam.y+flat*Math.cos(yaw))
- camera.lookAt(cam.x,eyeY,cam.y);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-}
-function tapScene(px,py){
- if(kitchenView>=0){kitchenView=-1;return}
- let hit=floorAt(px,py)
- if(!hit)return
- let candidate=null,depth=Infinity
- function check(x,z,w,h,d,fn){
- let box=new T.Box3(new T.Vector3(x-w/2,0,z-d/2),new T.Vector3(x+w/2,h,z+d/2))
- let v=picker.ray.intersectBox(box,new T.Vector3)
- if(!v)return
- let range=v.distanceTo(camera.position)
- if(range<depth){depth=range;candidate=fn}
- }
- check(liftX,liftZ,2.55,2.8,2.08,()=>menu('floors'))
- for(let w of crew)if(w.o.visible)check(w.o.position.x,w.o.position.z,.7,1.85,.62,()=>openCrew(w.i))
- for(let i=0;i<3;i++)if(open(i)){
- let x=spots[i][0]
- check(x,-5,2.85,1.35,1.55,()=>go([x,-3.75]))
- check(x-.28,-5.97,.92,2.28,.66,()=>viewKitchen(i))
- }
- for(let j of [3,4,5])if(j!==4||L.k>=12)check(4,spots[j][1],1.42,1.72,2.21,()=>go([2.75,spots[j][1]]))
- for(let j=0;j<seats;j++)check(tables[j][0],tables[j][1],1.27,1.22,1.26,()=>go(tables[j]))
- for(let j of [6,7])if(j===6?seats<=6:L.k>=13)check(...spots[j],.9,1,.9,()=>go(spots[j]))
- if(L.k>=17)check(-.96,7.25,2.2,1.36,.77,()=>go(spots[9]))
- if(candidate){candidate();return}
- if(watch>=0){closeCrew();return}
- go(sq([hit.x,hit.z],spots[8])<.96?spots[8]:[hit.x,hit.z])
-}
+  // src/sim/guests.js
+  function demand(p, s) {
+    const count = tables(s), lv = level(p);
+    return {
+      line: Math.min(3, 1 + Math.floor(count / 3) + Number(lv >= 4)),
+      interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv),
+      vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
+    };
+  }
+  function arrivals(sim, sh, people, dt) {
+    const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge = 11.55 * side;
+    sh.spawn -= dt;
+    const line = guests.filter((g) => g.stage === "queue");
+    const settings = demand(sim.p, s);
+    if (sh.spawn <= 0 && line.length < settings.line) {
+      const start = spot(v, 12.5, edge);
+      if (!obstacle(people, null, start.x, start.z, 1.27)) {
+        sh.arrivals = (sh.arrivals || 0) + 1;
+        const g = actor(start, "guest", sim.seq++);
+        const vip = !!settings.vipEvery && (s.untilVip ?? 0) === 0;
+        if (settings.vipEvery) s.untilVip = vip ? settings.vipEvery - 1 : Math.max(0, s.untilVip - 1);
+        Object.assign(g, {
+          stage: "queue",
+          vip,
+          angle: -Math.PI / 2,
+          path: [spot(v, 9.95, edge)],
+          joined: sim.time
+        });
+        line.push(g);
+        guests.push(g);
+        people.push(g);
+        sh.spawn = settings.interval;
+      }
+    }
+    for (const [n, g] of line.entries()) {
+      const goal = spot(v, 9.95, side * (8.08 + n * 1.09));
+      if (g.path.length && g.path[0].x === goal.x && g.path[0].z !== v.z + edge) g.path[0] = goal;
+      if (!g.path.length && Math.abs(g.z - goal.z) > 0.01) g.path.push(goal);
+      if (g.path.length) {
+        lane(sim, g, people, dt);
+        continue;
+      }
+      face(g, side === 1 ? Math.PI : 0, dt);
+      if (n !== 0 || sim.time < (sh.admitAt || 0)) continue;
+      for (let k = 0; k < 6; k++) {
+        const i = (sh.cursor + k) % 6;
+        if (!s.tables[i] || s.dirty[i] || guests.some((o) => o.seat === i)) continue;
+        const [x, z] = seatAt(v, i);
+        g.stage = "arrive";
+        g.seat = i;
+        g.path = [spot(v, 9.95, aisle(v, i)), spot(v, x, aisle(v, i)), spot(v, x, z - 0.96)];
+        sh.cursor = (i + 1) % 6;
+        sh.admitAt = sim.time + 3.8 - 0.37 * s.counter;
+        break;
+      }
+    }
+  }
+  function depart(sim, sh, g) {
+    const { v, s } = sh, i = g.seat;
+    const [x] = seatAt(v, i);
+    if (g.stage === "eat") s.dirty[i] = true;
+    g.stage = "leave";
+    g.left = sim.time;
+    g.sitting = false;
+    g.blocked = 0;
+    const edge = (v.z < 10 ? -1 : 1) * 11.4;
+    g.path = [
+      spot(v, x, aisle(v, i)),
+      spot(v, -9.9, aisle(v, i)),
+      spot(v, -9.9, edge),
+      spot(v, -12.55, edge)
+    ];
+  }
+  function serve(sim, sh, g, o) {
+    if (g.stage !== "wait") return false;
+    g.stage = "eat";
+    g.finish = sim.time + 5.8;
+    g.received = sim.time;
+    o.reach = sim.time;
+    const personal = o === sim.player;
+    const amount = bill(sim.p, sh.s, g, personal);
+    if (personal) sh.s.selfServed = (sh.s.selfServed || 0) + 1;
+    credit(sim.p, sh.s, amount);
+    if (g.vip) sh.s.vipOrders = (sh.s.vipOrders || 0) + 1;
+    g.paid = amount;
+    sim.effect("sale", g, amount);
+    return true;
+  }
+  function diners(sim, sh, people, dt) {
+    arrivals(sim, sh, people, dt);
+    for (const g of sh.guests) {
+      if (g.stage === "queue") continue;
+      if (g.stage === "arrive") {
+        if (lane(sim, g, people, dt)) {
+          g.sitting = true;
+          g.stage = "wait";
+          g.since = sim.time;
+        }
+      } else if (g.stage === "leave") {
+        if (sh.s.server === false && g.path.length < 4) delete g.seat;
+        if (lane(sim, g, people, dt)) {
+          g.stage = "gone";
+          sh.departures++;
+          sh.longest = Math.max(sh.longest, sim.time - g.left);
+        }
+      } else {
+        face(g, 0, dt);
+        if (g.stage === "eat" && sim.time >= g.finish || g.stage === "wait" && sim.time - g.since > 42) {
+          if (g.stage === "wait") sh.lost++;
+          depart(sim, sh, g);
+        }
+      }
+    }
+    sh.guests = sh.guests.filter((g) => g.stage !== "gone");
+  }
 
-let lastPose=0
-function draw(){
- let elapsed=Math.min(.1,Math.max(.001,t-lastPose));lastPose=t;chef.pose(elapsed,L.hand.length);for(let w of crew)if(w.o.visible)w.o.pose(elapsed,w.load.length)
- if(inLift){
- inLift.o.pose(elapsed,false)
- mark.visible=false;trail.forEach(o=>o.visible=false)
- if(inLift.stage==='ride'){renderer.render(scene,camera);return}
- }else{showGuide();showLift()}
- animateFX();riderMotion();traffic();cookMotion(elapsed)
- let p=chef.position,target=guide.id,counts=[0,0,0,0],plates=0
- function dish(id,x,y,z){
- let o=id<0?plateMeshes[plates++]:meals[id][counts[id]++]
- if(o){o.visible=true;o.position.set(x,y,z)}
- }
- function carry(o,load){
- let a=o.rotation.y
- load.forEach((id,i)=>dish(id,o.position.x+Math.sin(a)*.48+.046*Math.sin(t*6+i*.32),o.trayY+i*(id<0?.075:.29),o.position.z+Math.cos(a)*.48))
- }
- for(let j=0;j<3;j++){
- if(!open(j))continue
- let [x,z]=spots[j],extra=j===1&&open(3)
- for(let i=0;i<L.tray[j];i++)dish(j,x+.35+i%2*.49,1.15+Math.floor(i/4)*.35,z-.25+Math.floor(i%4/2)*.54)
- }
- for(let j=0;j<(L.k>=12?2:1);j++){
- let [x,z]=spots[j+3],id=j*2,q=queues[j],front=q[0]
- for(let i=0;i<Math.min(6,L.stock[id]);i++)dish(id,x,1.15+.34*Math.floor(i/3),z-.53+i%3*.53)
- }
- for(let i=0;i<seats;i++)if(L.dirty[i]){
- let [x,z]=tables[i];dish(-1,x,1,z)
- }
- for(let g of guests){
- let holding=g.stage==='dine'||g.stage==='seat'||(g.stage==='exit'||g.stage==='depart')&&g.paid&&g.tip===undefined;g.o.pose(elapsed,holding);if(holding)carry(g.o,[2*g.j])
- if(g.stage==='eat'&&L.dirty[g.seat]?.left>.65) dish(2*g.j,tables[g.seat][0],1.025,tables[g.seat][1]-.16)
- }
- for(let [i,w] of crew.entries())if(w.o.visible){
- if(w.job!==3)carry(w.o,w.load)
- }
- piles.forEach((o,i)=>{o.visible=L.bank>i*5*mult;o.position.set(3.55,1.21+i*.094,4.55)})
- carry(chef,L.hand);if(!inLift)tags()
- meals.forEach((arr,j)=>arr.forEach((o,i)=>o.visible=i<counts[j]))
- plateMeshes.forEach((o,i)=>o.visible=i<plates)
- renderer.render(scene,camera)
-}
+  // src/sim/team.js
+  function staff(sim, sh) {
+    while (sh.workers.length < workerCount(sim.p, sh.s)) {
+      const id = sh.workers.length, home = spot(sh.v, [-2.5, 2.5, -7.5, 7.5, 0][id], sh.v.id >= 3 ? -1.08 : -0.25);
+      const o = actor(home, "staff", id);
+      Object.assign(o, { home, name: crew[sh.s.id * 5 + id], job: null, available: 0, completed: 0 });
+      sh.workers.push(o);
+    }
+  }
+  var nearSeat = (v, i) => {
+    const [x, z] = seatAt(v, i);
+    return spot(v, x + Math.max(1.54, tableWidth(v, 3) / 2 + 0.61), z - 0.53);
+  };
+  function serviceSide(sim, v, i) {
+    const right = nearSeat(v, i);
+    if (distance(sim.player, right) > 1.1) return right;
+    const [x] = seatAt(v, i);
+    return { x: 2 * (v.x + x) - right.x, z: right.z };
+  }
+  var jobNames = {
+    supply: "Stocking the pass",
+    serve: "Serving table ",
+    clean: "Clearing table ",
+    pack: "Packing courier order",
+    wash: "Returning plates",
+    put: "Placing meals"
+  };
+  function assign(sim, sh, w) {
+    const { s, v, workers } = sh;
+    const auto = hasLead(sim.p, s);
+    const count = (kind) => workers.filter((a) => {
+      var _a;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind;
+    }).length;
+    const reserved = (kind, i) => workers.some((a) => {
+      var _a;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind && a.job.i === i;
+    });
+    const can = (role) => auto || s.role === role || s.role === "Service";
+    const waiting = sh.guests.filter((g) => g.stage === "wait").sort((a, b) => a.since - b.since);
+    const pending = waiting.find((g) => !reserved("serve", g.seat));
+    const needStock = s.stock < Math.max(2, waiting.length + 1);
+    const canStock = auto || s.role === "Stock";
+    const deliverable = dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
+    function job(kind, to, i, extra) {
+      w.job = { kind, to, i, ...extra };
+      w.task = jobNames[kind] + (kind === "serve" || kind === "clean" ? i + 1 : "");
+      w.idle = false;
+      w.path = null;
+      w.stall = 0;
+      w.since = sim.time;
+      if (auto) {
+        sh.decisions++;
+        sh.lastOrder = w.name + " \xB7 " + w.task;
+      }
+    }
+    function station(n) {
+      const slots = fixturesAt(s, n).slice(0, n === "kitchen" ? s.cooks : s.counter).map(([x, z]) => spot(v, x, z + 1.26));
+      const score = (a) => distance(w, a) + 10 * workers.filter((b) => b.job && distance(b.job.to, a) < 0.9).length;
+      return slots.sort((a, b) => score(a) - score(b))[0];
+    }
+    const supply = () => {
+      if (!canStock || !s.ready || s.stock >= passCap(s) || count("supply") + count("put") >= s.counter)
+        return false;
+      job("supply", station("kitchen"));
+      return true;
+    };
+    if (pending && s.stock > count("serve") && can("Wait tables")) {
+      job("serve", station("counter"), pending.seat, { guest: pending });
+      return;
+    }
+    if (needStock && supply()) return;
+    if (deliverable && (!pending || s.stock > 0)) {
+      job("pack", station("kitchen"));
+      return;
+    }
+    const dirty = s.dirty.findIndex((d, i) => d && !reserved("clean", i));
+    if (dirty !== -1 && can("Clean")) {
+      job("clean", serviceSide(sim, v, dirty), dirty);
+      return;
+    }
+    if (supply()) return;
+    w.idle = true;
+    w.task = s.role === "Break" && !auto ? "On break" : waiting.length && !s.stock ? "Waiting for food" : "Available";
+  }
+  function finish(sim, sh, w) {
+    const j = w.job, s = sh.s, v = sh.v;
+    function onward(kind, to) {
+      w.job = { ...j, kind, to, carrying: true };
+      w.path = null;
+      w.since = sim.time;
+      w.available = sim.time + 0.18;
+      w.task = jobNames[kind] + (kind === "serve" ? j.i + 1 : "");
+    }
+    w.reach = sim.time;
+    if (j.kind === "supply" && s.ready) {
+      w.load = Math.min(s.ready, passCap(s) - s.stock, 2 + Math.floor(s.training / 2));
+      if (w.load > 0) {
+        s.ready -= w.load;
+        const options = fixturesAt(s, "counter").map(([x, z]) => spot(v, x, z - 1.26));
+        return onward("put", options.sort((a, b) => distance(w, a) - distance(w, b))[0]);
+      }
+    }
+    if (j.kind === "put") s.stock += w.load;
+    if (j.kind === "serve") {
+      if (j.carrying) {
+        if (!serve(sim, sh, j.guest, w)) s.stock++;
+      } else if (s.stock && j.guest.stage === "wait") {
+        w.load = 1;
+        s.stock--;
+        return onward("serve", serviceSide(sim, v, j.i));
+      }
+    }
+    if (j.kind === "clean" && s.dirty[j.i]) {
+      s.dirty[j.i] = false;
+      w.load = -1;
+      return onward("wash", spot(v, -7.96, -1.49));
+    }
+    if (j.kind === "pack") {
+      if (j.carrying) {
+        if (sh.courier.phase === "waiting") sh.courier.packed += w.load;
+        else s.ready += w.load;
+      } else if (s.ready && sh.courier.phase === "waiting") {
+        w.load = Math.min(3 - sh.courier.packed, s.ready);
+        if (w.load > 0) {
+          s.ready -= w.load;
+          return onward("pack", spot(v, 8, -5));
+        }
+      }
+    }
+    w.job = null;
+    w.completed++;
+    w.load = 0;
+    w.available = sim.time + (j.kind === "wash" ? 1.22 / s.wash : 0.3);
+  }
+  function runTeam(sim, sh, people, dt) {
+    for (const w of sh.workers) {
+      if (sim.time < w.available) continue;
+      if (!w.job && (!w.retryJob || sim.time > w.retryJob)) {
+        assign(sim, sh, w);
+        w.retryJob = sim.time + 0.28;
+      }
+      const j = w.job;
+      if (j && sim.time - w.since > 10) {
+        if (w.load > 0) {
+          if (j.kind === "serve") sh.s.stock += w.load;
+          else sh.s.ready += w.load;
+        }
+        w.job = null;
+        w.load = 0;
+        w.path = null;
+        w.task = "Rerouting";
+        sh.replans++;
+        continue;
+      }
+      const speed = 3.25 + 0.24 * sh.s.training + 0.11 * sim.p.skill;
+      if (follow(sim, w, (j == null ? void 0 : j.to) ?? w.home, sh.grid, people, speed, dt, (j == null ? void 0 : j.carrying) ? 0.57 : 0.47)) {
+        if (j) {
+          if (j.kind === "clean" || j.kind === "serve" && j.carrying)
+            w.angle = (j.to.x > sh.v.x + seatAt(sh.v, j.i)[0] ? -1 : 1) * Math.PI / 2;
+          else w.angle = j.kind === "put" ? 0 : Math.PI;
+          finish(sim, sh, w);
+        } else face(w, 0, dt);
+      }
+    }
+  }
 
-let keys={},joyX=0,joyZ=0,origin=null
-function key(a,b){return +(!!keys[a]||!!keys[b])}
-function stop(){keys={};joyX=joyZ=0;origin=null;$('#joy').style.display='none'}
-function audioOn(){if(state.sound){try{ac??=new AudioContext();if(ac.state==='suspended')ac.resume()}catch{}}}
-onkeydown=e=>{if(inLift)return;if(e.key==='Escape'){if(kitchenView>=0){kitchenView=-1;return}if(watch>=0)closeCrew();else paused?resume():menu();return}audioOn();keys[e.key.toLowerCase()]=true}
-onkeyup=e=>keys[e.key.toLowerCase()]=false
-$('canvas').onpointerdown=e=>{
- audioOn();if(paused||inLift)return
- origin=[e.clientX,e.clientY];$('#joy').style.cssText='display:block;left:'+origin[0]+'px;top:'+origin[1]+'px';$('#joy div').style.transform='none'
-}
-onpointermove=e=>{if(!origin)return
- let x=e.clientX-origin[0],z=e.clientY-origin[1],d=Math.max(35,Math.hypot(x,z));if(watch>=0&&Math.hypot(x,z)>10)closeCrew()
- joyX=x/d;joyZ=z/d;$('#joy div').style.transform='translate('+joyX*30+'px,'+joyZ*30+'px)'
-}
-onpointerup=e=>{
- if(origin&&Math.hypot(e.clientX-origin[0],e.clientY-origin[1])<9){
- tapScene(e.clientX,e.clientY)
+  // src/sim/shift.js
+  function initialize(p, effect2 = () => {
+  }) {
+    const sim = {
+      time: 0,
+      now: clock(),
+      p,
+      player: actor({ x: -2.5, z: -0.8 }, "owner", 0),
+      shifts: [],
+      seq: 1,
+      goal: null,
+      stick: [0, 0],
+      effect: effect2,
+      nextAction: 0
+    };
+    refresh(sim);
+    return sim;
+  }
+  function refresh(sim) {
+    var _a;
+    const p = sim.p;
+    for (const s of p.shops) {
+      const sh = sim.shifts[s.id] ??= {
+        v: venues[s.id],
+        s,
+        workers: [],
+        guests: [],
+        cursor: 0,
+        spawn: 0.35,
+        departures: 0,
+        lost: 0,
+        longest: 0,
+        replans: 0,
+        decisions: 0,
+        lastOrder: "Preparing the shift",
+        production: 0,
+        courier: { phase: "away", time: 6, x: 50, packed: 0 }
+      };
+      staff(sim, sh);
+    }
+    if (!p.shops.length) {
+      sim.lv = 1;
+      return;
+    }
+    if (clearing(p.shops[0])) {
+      Object.assign(sim.player, spot(venues[0], 0, 10.75));
+      sim.goal = null;
+    }
+    if (p.plated !== void 0 && ((_a = p.shops[p.plated]) == null ? void 0 : _a.server) !== false) delete p.plated;
+    resetGrid(sim);
+    settle(sim);
+    sim.lv = level(p);
+  }
+  function routeTo(sim, to) {
+    if (clearing(sim.p.shops[0])) return;
+    sim.goal = sim.grid.closest(to);
+    sim.manualUntil = sim.time + 12;
+    sim.player.path = null;
+    sim.player.until = sim.time + 38;
+  }
+  function walkToGrid(sim, job) {
+    var _a;
+    if (job.key === "clean") {
+      if (((_a = cleanupJob(sim.p.shops[job.id])) == null ? void 0 : _a.token) === job.token && !sim.cleaning) {
+        sim.selected = null;
+        sim.cleaning = { job, elapsed: 0 };
+      }
+      return;
+    }
+    {
+      const s = sim.p.shops[job.id];
+      s.prices ??= {};
+      s.prices[job.token] = job.cost;
+      sim.selected = job;
+    }
+    routeTo(sim, siteFor(job).pad);
+    sim.manualUntil = 0;
+  }
+  function collect(sim) {
+    const p = sim.p;
+    if (!p.till) return;
+    const amount = p.till;
+    p.cash += amount;
+    p.till = 0;
+    sim.effect("collect", sim.player, amount);
+  }
+  function owner(sim, all, dt) {
+    const { player: o, stick, p } = sim, speed = 5.4 + p.skill * 0.3;
+    if (clearing(p.shops[0]) || o.yieldUntil > sim.time) return;
+    if (stick[0] || stick[1]) {
+      sim.manualUntil = sim.time + 1;
+      sim.goal = null;
+      move(sim, o, stick[0] * dt * speed, stick[1] * dt * speed, all);
+    } else if (sim.goal && (follow(sim, o, sim.goal, sim.grid, all, speed, dt, 0.45) || sim.time > o.until))
+      sim.goal = null;
+    const job = currentJob(sim);
+    if (job && job.key !== "clean" && onSite(sim, job)) {
+      if (sim.goal && distance(sim.goal, siteFor(job).pad) < 0.5 && o.stall > 0.17) sim.goal = null;
+      return;
+    }
+    if (sim.time < sim.nextAction) return;
+    for (const sh of sim.shifts) {
+      const { v, s } = sh;
+      if (!isOpen(s)) continue;
+      if (Math.abs(v.x - o.x) > 11.8 || Math.abs(v.z - o.z) > 10) continue;
+      const close2 = (x, z, d = 1.9) => distance(o, spot(v, x, z)) < d;
+      const kitchen2 = fixturesAt(s, "kitchen").slice(0, s.cooks).some(([x, z]) => close2(x, z, 1.85));
+      const counter2 = fixturesAt(s, "counter").some(([x, z]) => close2(x, z, 1.85));
+      const solo = s.server === false;
+      const plated = p.plated === s.id;
+      if (sim.selected && (sim.goal || sim.manualUntil <= sim.time) || !solo && sim.goal || hasLead(p, s) && !(sim.manualUntil > sim.time))
+        continue;
+      const waiting = sh.guests.find((g) => g.stage === "wait" && distance(g, o) < 2.45);
+      const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.42);
+      const index = p.bag.indexOf(s.id);
+      const trigger = () => {
+        sim.nextAction = sim.time + 0.24;
+        o.reach = sim.time;
+      };
+      if (close2(8, -2.85) || counter2) collect(sim);
+      if (close2(-8, -2.85) && p.bag.includes(-1)) {
+        p.bag.splice(p.bag.indexOf(-1), 1);
+        trigger();
+      } else if (index >= 0 && waiting && (!solo || plated)) {
+        if (plated) delete p.plated;
+        p.bag.splice(index, 1);
+        serve(sim, sh, waiting, o);
+        trigger();
+      } else if (!solo && !plated && index >= 0 && close2(8, -6.8, 2.24) && sh.courier.phase === "waiting") {
+        sh.courier.packed++;
+        p.bag.splice(index, 1);
+        trigger();
+      } else if (index >= 0 && !plated && counter2 && s.stock < passCap(s)) {
+        p.bag.splice(index, 1);
+        s.stock++;
+        trigger();
+        if (solo) sim.nextAction = sim.time + 0.7;
+      } else if (solo && counter2 && s.stock && !p.bag.length && sh.guests.some((g) => g.stage === "wait")) {
+        s.stock--;
+        p.bag.push(s.id);
+        p.plated = s.id;
+        trigger();
+      } else if (dirty >= 0 && p.bag.length < bagCap(p)) {
+        p.bag.push(-1);
+        s.dirty[dirty] = false;
+        trigger();
+      } else if (kitchen2 && (!solo || !p.bag.length && !s.stock && !s.dirty.some(Boolean)) && s.ready > 0 && p.bag.length < bagCap(p) && !p.bag.includes(-1) && s.stock + p.bag.filter((x) => x === s.id).length < passCap(s)) {
+        s.ready--;
+        p.bag.push(s.id);
+        trigger();
+      }
+    }
+  }
+  function delivery(sim, sh, dt) {
+    const c = sh.courier, s = sh.s;
+    if (!dispatchOpen(sim.p, s)) return;
+    if (c.phase === "away") {
+      c.time -= dt;
+      if (c.time <= 0) {
+        c.phase = "arrive";
+        c.x = 37;
+      }
+    } else if (c.phase === "arrive") {
+      c.x = Math.max(8, c.x - 6.25 * dt);
+      if (c.x === 8) c.phase = "waiting";
+    } else if (c.phase === "waiting" && c.packed >= 3) {
+      c.packed = 0;
+      c.phase = "load";
+      c.time = 1.15;
+      const value = Math.round(orderValue(sim.p, s) * (3.5 + s.delivery * 0.75));
+      credit(sim.p, s, value, true);
+      sim.effect("delivery", sh.v, value);
+    } else if (c.phase === "load") {
+      c.time -= dt;
+      if (c.time <= 0) c.phase = "leave";
+    } else if (c.phase === "leave") {
+      c.x -= 6.25 * dt;
+      if (c.x < -39) {
+        c.phase = "away";
+        c.time = 31 - s.delivery * 5;
+      }
+    }
+  }
+  function tick(sim, dt) {
+    sim.time += dt;
+    sim.now += dt;
+    if (finishDue(sim)) refresh(sim);
+    if (!sim.p.shops.length) return;
+    const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
+    for (const actor2 of all) startMotion(actor2);
+    owner(sim, all, dt);
+    if (workAtSite(sim, dt)) refresh(sim);
+    for (const sh of sim.shifts) {
+      const { s, v } = sh;
+      const people = [...sh.guests, ...sh.workers];
+      if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
+        people.push(sim.player);
+      if (s.ready < kitchenCap(s)) {
+        sh.production += dt * s.cooks * (1 + 0.06 * sim.p.skill) / 2.9;
+        if (sh.production >= 1) {
+          s.ready++;
+          sh.production--;
+        }
+      }
+      if (!isOpen(s)) continue;
+      diners(sim, sh, people, dt);
+      runTeam(sim, sh, people, dt);
+      delivery(sim, sh, dt);
+    }
+    for (const o of all) endMotion(o, dt);
+    if (level(sim.p) !== sim.lv) {
+      const lv = level(sim.p);
+      refresh(sim);
+      sim.effect("level", sim.player, lv);
+    }
+  }
 
- }
- stop()
-}
-onpointercancel=stop
-$('#floors').onclick=()=>menu('floors')
-$('#zoom').onclick=()=>{if(kitchenView>=0){kitchenView=-1;return}closeCrew();state.wide=!state.wide;save()}
-$('#guide').onclick=()=>{audioOn();go(kitchenView>=0?spots[kitchenView]:guide.at)}
-$('#coming').onclick=()=>menu(plan[L.k-2]?'road':'map');$('#phase').onclick=()=>menu('road')
-function resume(){paused=false;$('#modal').style.display='none';stop();save()}
-// Fictional district illustrations, drawn entirely in local SVG coordinates.
-function drawMap(host,atlas){
- const ns='http://www.w3.org/2000/svg'
- let list=atlas?cities.map(c=>[c[0],0]):[['First stove',0],['Cash desk',0],...plan]
- let total=list.length,active=atlas?n:Math.min(L.k,total-1)
- let rows=Math.ceil(total/4),h=atlas?368:rows*100+90,w=360
- host.className='mapWindow'
- let paper=document.createElement('div');paper.className='paper';paper.style.aspectRatio=w+'/'+h;host.append(paper)
- function svg(tag,obj,p=paper){
- let el=document.createElementNS(ns,tag)
- for(let k in obj)el.setAttribute(k,obj[k]);p.append(el);return el
- }
- let base=svg('svg',{viewBox:'0 0 '+w+' '+h,width:'100%',height:'100%'})
- function path(d,stroke,width,fill='none',extra={}){return svg('path',{d,stroke,'stroke-width':width,fill,'stroke-linecap':'round','stroke-linejoin':'round',...extra},base)}
- function rect(x,y,a,b,c,r=0){return svg('rect',{x,y,width:a,height:b,rx:r,fill:c},base)}
- function text(s,x,y,size=9,c='#456250'){
- let el=svg('text',{x,y,fill:c,'font-size':size,'font-weight':800,'text-anchor':'middle','letter-spacing':1.4},base);el.textContent=s
- }
- let seed=97+(atlas?8:n*719),rnd=()=>((seed=seed*16807%2147483647)/2147483647)
- let grass=atlas?'#bcd6a0':['#b8d599','#ddc493','#bdd59d'][n]
- rect(0,0,w,h,grass)
- function river(d,width){
- path(d,'#e4d4a7',width+10);path(d,'#fff1ce',width+5);path(d,'#63acb4',width);path(d,'#89cbd0',width-7)
- path(d,'#c6efea',1.8,'none',{'stroke-dasharray':'8 14 2 7'})
- }
- if(atlas)river('M-24 84 Q130 64 140 145 T320 274 L390 241',47)
- else if(n===0)river('M-12 -15 Q42 95 12 189 T18 382 T-4 580 L0 800',56)
- else if(n===1)river('M15 -10 L15 116 Q15 150 84 150 L290 150 Q335 150 335 187 L335 870',36)
- else river('M354 -20 C285 196 412 270 331 410 S367 660 298 910',48)
- function tree(x,y){
- let c=['#48865f','#639952','#397657'][Math.floor(rnd()*3)]
- svg('ellipse',{cx:x+3,cy:y+4,rx:7,ry:5,fill:'#294e4138'},base)
- rect(x-1,y,2,7,'#734d31')
- svg('circle',{cx:x,cy:y,r:6.3,fill:c},base)
- svg('circle',{cx:x-1.6,cy:y-2,r:4.1,fill:'#91b865'},base)
- }
- function house(x,y,r){
- let c=['#b85b3e','#bf8149','#56807c','#a05a4b','#466967'][Math.floor(rnd()*5)]
- rect(x+3,y+4,r,14,'#284c442c',2);rect(x,y+2,r,12,'#ffe1a7',1)
- rect(x+3,y+8,3,6,'#734937');rect(x+r-6,y+8,4,3,'#53757a')
- rect(x-1,y-3,r+2,10,c,1.6);rect(x-1,y-3,r+2,4,'#ffffff39',1)
- }
- for(let y=33;y<h;y+=100){
- let d='M-8 '+y+' Q170 '+(y+18)+' 370 '+(y-7)
- path(d,'#baab87',13);path(d,'#f5e6c5',10)
- for(let j=0;j<14;j++){
- let x=42+j*20+rnd()*8
- if(!atlas&&n>0&&x>310)continue
- let yy=y+12+rnd()*19
- if(rnd()<.43)tree(x,yy);else house(x,yy,13+rnd()*7)
- }
- }
- for(let x=95;x<355;x+=85){
- let d='M'+x+' -4 l-6 '+(h+10);path(d,'#f0e4c1',6)
- }
- if(atlas){
- rect(0,0,w,h,'#78bbc3')
- for(let i=0;i<94;i++){
- let x=rnd()*w,y=rnd()*h
- path('M'+x+' '+y+'q3 2 6 0t6 0','#a0d5d4',1.3)
- }
- for(let [x,y,color] of [[78,78,'#abc978'],[266,173,'#deb577'],[100,288,'#99c280']]){
- let coast='M'+(x-79)+' '+(y+14)+'q-4 -38 28 -49t44 -31q30 -12 56 23t18 61q-16 39 -55 43t-70 -8q-19 -5 -21 -39Z'
- path(coast,'#9ed9d8',18);path(coast,'#f6e3b2',8,color)
- for(let a of [-1,1]){
- for(let i=0;i<4;i++)tree(x+a*(42+13*rnd()),y+19-i*12)
- house(x+a*36-8,y-20,16);house(x+a*55-8,y+7,14)
- }
- }
- }
- let pts=list.map((_,i)=>{
- if(atlas)return [[78,78],[266,173],[100,288]][i]
- let row=Math.floor(i/4),col=row%2?3-i%4:i%4
- return [[60,141,218,299][col]+Math.sin(row*3.7+n)*13,83+100*row+Math.sin(i*1.74+n)*12]
- })
- function lineTo(i){
- let [x,y]=pts[i-1],[a,b]=pts[i]
- return 'M'+x+' '+y+' C'+(x+(a-x)*.55)+' '+y+' '+(a-(a-x)*.55)+' '+b+' '+a+' '+b
- }
- for(let i=1;i<pts.length;i++){
- let d=lineTo(i)
- if(atlas){path(d,'#fff6d7',5,'none',{'stroke-dasharray':'3 9'});continue}
- path(d,'#998c71',18);path(d,'#fff1cd',15)
- if(i<=(atlas?state.places.length-1:L.k-1))path(d,'#1c735f',5)
- else path(d,'#967851',3,'none',{'stroke-dasharray':'4 6'})
- }
- if(atlas){
- for(let i=0;i<3;i++){
- let [x,y]=pts[i]
- rect(x-60,y+24,120,25,'#173d36',7);text(cities[i][0].toUpperCase(),x,y+40,10,'#fff3d2')
- }
- }else{
- for(let j=0;j<rows;j+=2){
- let y=(j?31:18)+100*j
- rect(99,y-12,162,20,'#fff5d9',9)
- text([['ORCHARD GATE','SPICE LANE','LANTERN GREEN'],['FIRELIGHT','CINNAMON ROW','KETTLE PARK','SILK STEPS'],['PALM GATE','LIME WALK','REED MARKET','CORAL END']][n][j/2],180,y+2)
- }
- }
- let info=document.createElement('div');info.className='mapInfo';host.after(info)
- let pins=[]
- function select(i){
- pins.forEach((p,k)=>p.classList.toggle('selected',k===i))
- let [name,cost]=list[i],can=atlas?!!state.places[i]:i===L.k
- let detail=document.createElement('div'),heading=document.createElement('strong'),sub=document.createElement('small')
- heading.textContent=name
- sub.textContent=atlas?(can?cities[i][1]+' · '+state.places[i].stars+' stars':'Finish '+cities[i-1][0]):'Lv '+(i+1)+' · '+(i<L.k?'Built':fmt(cost*mult-(can?L.paid:0))+(can?' remaining':' · Locked'))
- detail.append(heading,sub)
- let b=document.createElement('button');b.className='hot'
- b.textContent=atlas?(can?i===n?'Here':'Travel':'Locked'):can?'Go build':i<L.k?'Built':'Locked'
- b.disabled=!can;b.onclick=()=>{if(atlas){if(i!==n)loadCity(i);resume()}else{resume();go(spots[8])}}
- info.replaceChildren(detail,b)
- }
- pts.forEach(([x,y],i)=>{
- let b=document.createElement('button')
- b.className='pin '+(atlas?'district ':'')+((atlas?state.places[i]:i<L.k)?'done':i===active?'now':'locked')
- b.setAttribute('aria-label',list[i][0]);b.style.left=x/w*100+'%';b.style.top=y/h*100+'%'
- b.textContent=atlas?['I','II','III'][i]:i+1
- if(i===active&&(!atlas&&L.k<total||atlas))b.classList.add('now')
- b.onclick=()=>select(i);pins.push(b);paper.append(b)
- })
- select(active)
- requestAnimationFrame(()=>{host.scrollTop=pins[active].offsetTop-host.clientHeight*.44})
-}
+  // src/ui/training.js
+  function nextLesson(s) {
+    const job = openingStep(s);
+    const hire = recruiting(job.key);
+    const section = job.key === "table" ? "Dining" : job.key === "wash" ? "Interior" : "Kitchen";
+    return { job, section, tab: hire ? "hr" : "build", label: hire ? "HR & skills" : "Build" };
+  }
+  var instructions = [
+    "Your cook will prepare food here.",
+    "You carry cooked food here for the server.",
+    "This is where your first guest will sit.",
+    "A second table lets two guests eat at once.",
+    "Used plates come here after each meal.",
+    "A cook stays at the stove and prepares food automatically.",
+    "Your server brings food to guests and clears their tables."
+  ];
+  function lesson(m, id) {
+    const { s, host } = m;
+    if (s.work) return workList(m);
+    const { job, section, tab: tab2, label } = nextLesson(s);
+    const hire = tab2 === "hr", table2 = job.key === "table";
+    bar(host, "Opening", s.step, openingPlan(s).length);
+    if (tab2 !== id) {
+      copy(host, "Next, open " + label + " to " + job.title.toLowerCase() + ".");
+      button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
+      return;
+    }
+    element(host, "small", "", hire ? "Recruitment" : section);
+    element(host, "h2", "", job.title);
+    copy(host, s.soloOpening ? job.help : instructions[s.step]);
+    const cost = m.free ? "Free" : money(balanceDue(s, job)), seconds = m.free ? 0 : secondsFor(job, level(m.p));
+    const choose = () => {
+      const walk = button(
+        host,
+        icon(hire ? "team" : "build") + (hire ? job.title : s.soloOpening ? "Build counter" : "Walk to grid") + " \xB7 " + cost,
+        () => m.walk(job),
+        "wide hot"
+      );
+      walk.id = "confirmJob";
+      copy(
+        host,
+        "Your player will walk to the gold grid. Stand still to pay." + (seconds ? " Work takes " + seconds + " seconds." : "")
+      );
+    };
+    if (table2) {
+      copy(host, "Tap a dotted table spot to see the cost and build time.");
+      button(host, "Show table positions", m.showTables, "wide hot");
+    } else {
+      if (hire)
+        card(
+          host,
+          job.key === "cook" ? "Cook \xB7 Kitchen" : "Server \xB7 Dining",
+          job.key === "cook" ? "Cooking only" : "Set duties in Team after hiring",
+          cost,
+          null,
+          job.key === "cook" ? "kitchen" : "team",
+          true
+        );
+      choose();
+    }
+  }
+  function workList(m) {
+    const { p, host } = m;
+    for (const s of p.shops) {
+      const w = s.work;
+      if (!w) continue;
+      const task = cleanupJob(s);
+      card(host, venues[s.id].name, workLabel(w), "View site", () => m.visit(s.id), "build", true);
+      if (task) button(host, "Help clear \xB7 \u221225s", () => m.walk(task), "wide hot");
+    }
+    copy(host, "You can leave the site. Work continues while you play elsewhere or close the game.");
+    if (p.shops.length > 1) button(host, "Visit first restaurant", () => m.visit(0));
+    button(host, "Back to game", m.close);
+  }
+  function roleLesson(m) {
+    const { s, host, sh } = m;
+    const worker = sh.workers[0];
+    const stock2 = s.lesson === "stock";
+    element(host, "small", "", stock2 ? "1 / 2   \xB7   Assign a duty" : "2 / 2   \xB7   Change a duty");
+    element(host, "h2", "", worker.name + " \xB7 Server");
+    copy(
+      host,
+      stock2 ? "Tap Stock. Your server will move food from the kitchen to the counter." : "Now tap Service. Your server will deliver food and clear tables. You will stock the counter."
+    );
+    const tabs = element(host, "div", "tabs", "");
+    for (const role of ["Service", "Stock", "Clean", "Break"]) {
+      const active = role === (stock2 ? "Stock" : "Service");
+      const el = button(
+        tabs,
+        role,
+        () => m.role(role),
+        active ? "hot" : s.role === role ? "selected" : ""
+      );
+      el.disabled = !active;
+    }
+    const status = copy(host, "");
+    m.live(() => {
+      status.textContent = "Current duty \xB7 " + s.role + "  /  " + worker.task;
+    });
+    button(host, "Skip lesson", m.skip);
+  }
 
-function management(tab,a,line,btn){
- function redraw(){
- let y=grid.scrollTop
- menu(tab);let restored=$('.shopList');if(restored)restored.scrollTop=y
- }
- let header=line('','div');header.className='shopHeading'
- header.append(line(['Chef skills','Kitchen equipment','Crew & training','Your building'][['court','kitchen','training','floors'].indexOf(tab)],'h2'))
- header.append(btn('×',resume));header.lastChild.setAttribute('aria-label','Close upgrades')
- let tabs=line('','div');tabs.className='shopTabs'
- for(let [id,text] of [['court','Chef'],['kitchen','Kitchen'],['training','Crew'],['floors','Floors']]){
- let b=btn(text,()=>menu(id));b.className=id===tab?'current':'';tabs.append(b)
- }
- let grid=line('','div');grid.className='shopList'
- function heading(s){grid.append(line(s,'small'))}
- function item(title,detail,action,fn,rank=-1,max=3,color,icon=title){
- let row=btn('',fn);row.disabled=!fn;row.className='card itemRow'
- let stamp=line('','span');stamp.className='symbol'
- if(color){stamp.style.background=color;stamp.textContent=title[0]}else stamp.append(iconFor(icon))
- let info=line('','div');info.append(line(title,'strong'),line(detail,'span'))
- if(rank>=0){
- let track=line('','div');track.className='rank'
- for(let j=0;j<max;j++){let dot=line('','div');if(j<rank)dot.className='lit';track.append(dot)}
- info.append(track)
- }
- row.append(stamp,info,line(action,'em'));grid.append(row)
- return row
- }
- function offer(title,detail,prices,rank,min,fn,color,icon){
- let price=prices[rank]*mult,locked=L.k<min,max=rank>=prices.length,can=!locked&&!max&&L.cash>=price
- let row=item(title,detail,locked?'Lv '+min:max?'Max':fmt(price),can?()=>{
- if(L.cash<price)return
- L.cash-=price;fn();sound(940);save();redraw()
- }:null,rank,prices.length,color,icon)
- if(!can&&!locked&&!max)row.classList.add('costly')
- }
- if(tab==='court'){
- heading('Your chef  /  Floor '+(floor+1))
- upgrades.forEach(([name,...cost],i)=>{
- let r=L.levels[i]
- offer(name,[((4.45+r*.48).toFixed(2))+' m/s  ·  +0.48 per rank',cap()+' items  ·  +2 per rank','+'+20*r+'% sales  ·  +20% per rank'][i],cost,r,7,()=>L.levels[i]++)
- })
- let next=plan[L.k-2]
- if(next){heading('Next construction');item(next[0],fmt(next[1]*mult-L.paid)+' remaining','Go build',()=>{resume();go(spots[8])})}
- item('Expansion map',cities[n][0]+' · '+L.k+' of '+(plan.length+2),'Open',()=>menu('road'),-1,0,null,'Travel')
- }else if(tab==='kitchen'){
- heading('Equipment  /  All stations on this floor')
- let r=L.equipment
- offer('Rapid burners','+'+20*r[0]+'% cooking speed',[65,190,470],r[0],3,()=>r[0]++,null,'speed')
- offer('Holding trays',(6+2*r[1])+' portions  ·  +2 per rank',[85,240,550],r[1],4,()=>r[1]++,null,'stack')
- offer('Table service','+'+5*r[2]+'% extra dining tips',[100,250,630],r[2],5,()=>r[2]++,null,'profit')
- heading('Station cooks  /  Cooking only')
- for(let j=0;j<3;j++)if(open(j))item(kitchenNames[j],food[j][0],kitchenActive(j)?'Watch':'Tray full · View',()=>viewKitchen(j),-1,0,['#ffe4b2','#a6e6ce','#ffc7ae'][j])
- heading('Food servers  /  On duty')
- for(let w of crew.filter(w=>hired(L,w.i)&&L.roles[w.i]===0))item(names[w.i],w.task,'Assign',()=>{resume();openCrew(w.i)},-1,0,colors[w.i])
- item('Staffing',assigned(L,0)+' stocking · '+assigned(L,1)+' at till','Manage',()=>menu('training'),-1,0,null,'staff')
- }else if(tab==='training'){
- heading('On shift  /  '+crew.filter(w=>hired(L,w.i)).length+' of 6')
- for(let i of [5,0,1,2,3,4])if(hired(L,i)){
- let c=hires[i]?.[1]||180,r=L.training[i]
- offer(names[i],jobs[L.roles[i]]+' · Rank '+(r+1),[c,c*2,c*3],r,i===5?3:10,()=>L.training[i]++,colors[i])
- }
- grid.append(line('Each rank increases walking speed by 0.4 m/s, adds one carrying slot for food and speeds up payments at the till.','p'))
- if(L.staff.some(s=>!s))heading('Recruit  /  Opens at level 10')
- hires.forEach(([role,c],i)=>{
- if(hired(L,i))return
- let can=L.k>=10&&L.cash>=c*mult
- item(names[i]+' · '+role,['Stock counters','Take payments','Clear tables','Collect cash','Stock counters'][i],L.k<10?'Lv 10':fmt(c*mult),can?()=>{
- L.cash-=c*mult;L.staff[i]=true;settle();save();sound(975);redraw()
- }:null,-1,0,colors[i])
- })
- }else{
- heading(cities[n][0]+'  /  '+seats+' of 10 tables here')
- for(let j=0;j<3;j++){
- let store=floorStore(n,j),base=floorStore(n,j-1),can=j===0||base?.k>=20
- let row=item((j+1)+'  '+floorNames[j],store?reportRoom(j):can?'Ready for your first shift':'Fill all 10 tables on floor '+j,j===floor?'Here':store?'Ride':can?'Open':'Locked',can&&j!==floor?()=>ride(j):null,-1,0,null,'stack')
- if(floor===j)row.classList.add('here')
- }
- grid.append(line('Open the next floor at 10 tables. Ride the lift with a guest or bring a hired worker via Team. Other floors keep serving during play. Totals include money waiting at the till.','p'))
- }
- let action=btn(tab==='training'?'Assign jobs':'Resume',()=>{resume();if(tab==='training')openCrew()});action.className='hot'
-}
+  // src/ui/guide.js
+  function checklist(m, s) {
+    const { host } = m, job = openingStep(s);
+    bar(host, venues[s.id].name + " \xB7 Opening", s.step, openingPlan(s).length);
+    const { label, tab: tab2 } = nextLesson(s);
+    if (s.work) button(host, "View work in progress", () => m.go("works"), "wide hot");
+    else {
+      copy(
+        host,
+        job.key === "table" ? "Tap a dotted rectangle to choose a table spot." : "Open " + label + " and choose " + job.name.toLowerCase() + ". Stop on the gold grid to pay. Walk away to pause payment."
+      );
+      if (job.key === "table") button(host, "Show table positions", m.showTables, "wide hot");
+      else button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
+    }
+    for (let i = 0; i < openingPlan(s).length; i++) {
+      const item = openingStep(s, i), done = i < s.step, active = i === s.step;
+      const row = element(host, "div", "milestone" + (active ? " now" : ""), "");
+      element(row, "b", "", done ? "\u2713" : i + 1);
+      element(row, "span", "", item.title);
+      element(row, "strong", "", done ? "Done" : active ? "Next" : "");
+    }
+    copy(
+      host,
+      job.help + (s.soloOpening ? " Guests arrive after you hire the cook." : " Guests arrive after you hire a server.")
+    );
+  }
+  function help(m) {
+    var _a;
+    const { host, sim, p } = m, site = plotInProgress(p);
+    if (sim.selected && sim.selected.step === void 0) {
+      const job = sim.selected;
+      card(host, job.title, job.help, "Walk", () => m.walk(job), "build", true);
+      button(host, "Pause this project", m.stop);
+      copy(host, "Select it again in Build or HR & skills to finish paying.");
+    }
+    if (site) checklist(m, site);
+    if ((_a = m.s) == null ? void 0 : _a.lesson) button(host, "Practise assigning duties", () => m.go("team", m.s.id), "wide hot");
+    if (!p.shops.length) {
+      copy(
+        host,
+        "Buy plot 01 for \u20B9350. Use your remaining \u20B9150 to build a kitchen, a counter, two tables and a wash station, then hire a cook and a server."
+      );
+      button(host, "View first plot", () => m.go("expand"), "wide hot");
+    }
+    element(host, "small", "", "What do I do next?");
+    copy(
+      host,
+      "Tap the bottom task to act on it. A gold outline marks the button to use. During clearing, tap \u221225s to direct the crew from the pavement. The clock sits over the work."
+    );
+    copy(
+      host,
+      "Tap a dotted table spot for the table price and time. Tap a built table to inspect it or upgrade it. In Land view, tap your restaurant for its details."
+    );
+    element(host, "small", "", "Movement");
+    copy(
+      host,
+      "Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. Tap Follow to return to your character. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner."
+    );
+    element(host, "small", "", "Your first shift");
+    copy(
+      host,
+      "Tap the arrows or the bottom task. Take food from the stove to the counter. When a guest sits down, pick up the plated order at the counter. Deliver it to the table, tap Collect, then return used plates to the sink."
+    );
+    copy(
+      host,
+      "Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook."
+    );
+    element(host, "small", "", "Growing the team");
+    copy(
+      host,
+      "Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes only, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site."
+    );
+    copy(
+      host,
+      "Open Expand for your checklist. Fill all six table spots, install all three counters, staff three stoves and recruit a manager and HR officer. Existing restaurants keep serving while you build."
+    );
+    element(host, "small", "", "Growing profits");
+    copy(
+      host,
+      "New restaurants earn less per dish. Serving orders builds reputation. VIP guests join the same line and pay a premium. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress."
+    );
+    button(host, "Back to game", m.close);
+  }
 
-function menu(tab='court'){
- kitchenView=-1
- if(inLift)return
- closeCrew();goal=null;paused=true;stop();save();$('#modal').style.display='grid'
- let a=$('article');a.replaceChildren();a.scrollTop=0
- function line(s,tag='p',fn){let e=document.createElement(tag);e.textContent=s;a.append(e);if(fn)e.onclick=fn;return e}
- function btn(s,f){return line(s,'button',f)}
- line('TAWA COURTYARD   /   '+fmt(L.cash),'small')
- if(['court','kitchen','training','floors'].includes(tab)){
- management(tab,a,line,btn);return
- }else if(tab==='road'||tab==='map'){
- line(tab==='road'?cities[n][0]+' map':'The Spice Isles','h2')
- let tabs=line('','div');tabs.className='tabs'
- for(let [id,text] of [['court','Upgrades'],['road','Local map'],['map','Islands']]){let b=btn(text,()=>menu(id));if(id===tab)b.className='hot';tabs.append(b)}
- drawMap(line('','div'),tab==='map')
- }else if(tab==='settings'){
- line('Food court guide','h2')
- line('Mina helps at the till from your first shift. Tap the floor number or the lift to travel. Your current stack stays at its original workstation. Select a hired worker in Team to bring them along. Ten tables open the next floor. Use Upgrades to improve equipment, player skills or staff. Tap Team or a worker to see live tasks, assign jobs or give breaks. Tap the bottom hint to walk to your next task. Tap a cook for a close-up. Station cooks prepare food and wait when their tray is full. Assign servers to stock the counters. Tap Next to see the upgrade route. Choose the gold stop to build, or Islands to travel. Tap a destination, drag anywhere or use WASD or arrows. Take food from a stove to the counter, then collect cash at the till. The first guest wants one portion. Stand on the gold pad to spend cash. Carry dirty plates to a bin. A worker stocking food and a cashier together earn while away for up to two hours.')
- btn('Sound · '+(state.sound?'on':'off'),()=>{state.sound=!state.sound;menu(tab)})
- line(persistent?'Progress and sound settings stay in this browser or app. No accounts, ads, tracking or network requests.':'Storage unavailable. Progress will be lost on exit.')
- btn('Erase local progress',()=>menu('erase'))
- btn('Credits',()=>menu('credits'))
- }else if(tab==='credits'){
- line('Tawa Courtyard','h2');line('Procedural artwork and synthesized audio. Three.js r160 · MIT license · © 2010–2023 three.js authors. The complete notice is included in THREE-LICENSE.txt.')
- }else{
- line('Delete all saved courts?','h2')
- btn('Delete permanently',()=>{state={n:0,places:[fresh()],sound:true};L=state.places[0];loadCity(0);resume()})
- }
- btn('Resume',resume).className='hot'
-}
-$('#pause').onclick=()=>menu('settings');$('#manage').onclick=()=>menu()
-onpagehide=save;onblur=()=>{stop();save()}
-document.onvisibilitychange=()=>{if(document.hidden){stop();save()}else{let v=0;for(let room of rooms)if(room)v+=earned(room.L,n);if(v)notify('Staff earned '+fmt(v)+' across floors')}}
-// The glazed car is on the south promenade, facing the dining room.
-const liftX=4,liftZ=7.48,deckHeight=6.6
-let gates=[],shaft,displayPanel,deckLabel,liftGlow,eyeY=1
-const smooth=v=>{v=Math.max(0,Math.min(1,v));return v*v*(3-2*v)}
-function makeLift(){
- car=group(scene,liftX,0,liftZ)
- const trim=0xf0bb60,navy=0x123243,sea=0x1d716e
- let fixed=group(car)
- box(fixed,navy,0,.023,0,2.55,.066,2.03)
- box(fixed,sea,0,.06,0,2.36,.02,1.86)
- for(let k=-5;k<=5;k++)box(fixed,0x15545b,k*.204,.073,0,.017,.008,1.78)
- for(let side of [-1,1]){
- for(let z of [-.94,.94]){
- box(fixed,navy,1.19*side,1.36,z,.105,2.7,.112)
- box(fixed,trim,1.19*side,1.36,z+.065,.044,2.72,.022)
- }
- box(fixed,navy,1.19*side,.19,0,.09,.32,1.9)
- box(fixed,trim,1.19*side,.94,0,.066,.06,1.94)
- box(fixed,trim,1.19*side,2.68,0,.095,.085,1.96)
- box(fixed,trim,0,.09,side*.96,2.48,.08,.075)
- }
- box(fixed,navy,0,2.57,-.95,2.54,.37,.18)
- box(fixed,trim,0,2.76,-.94,2.6,.06,.19)
- box(fixed,navy,0,2.6,.95,2.52,.33,.085);box(fixed,trim,0,2.79,.95,2.57,.065,.09)
- box(fixed,navy,0,.19,.96,2.47,.23,.066)
- bake(fixed)
- const glass=new T.MeshBasicMaterial({color:0x8ee9ed,opacity:.13,transparent:true,depthWrite:false})
- box(car,glass,0,1.41,.955,2.33,2.38,.016)
- for(let side of [-1,1]){
- box(car,glass,side*1.18,1.41,0,.025,2.36,1.85)
- let gate=group(car,0,0,-.89);gates.push(gate)
- box(gate,0x164952,0,1.24,0,1.155,2.32,.065)
- for(let x of [-.54,.54])box(gate,trim,x,1.24,.04,.041,2.32,.038)
- for(let j=0;j<3;j++)box(gate,sea,0,.48+j*.54,.046,.94,.46,.016)
- }
- liftGlow=new T.MeshBasicMaterial({color:0x6fffe0})
- for(let side of [-1,1])box(car,liftGlow,side*1.08,2.57,-.837,.115,.12,.026)
- deckLabel=group(car)
- shaft=group(car)
- let rail=group(shaft)
- box(rail,0x13273c,0,0,-1.45,30,55,.2)
- for(let side of [-1,1]){
- for(let j=0;j<4;j++)box(rail,j===0?trim:0x1b4654,side*(1.53+j*.56),0,-1.2,.115,54,.1)
- }
- for(let f=-3;f<=3;f++){
- let y=deckHeight*f
- box(rail,0x275261,0,y,-1.23,22,.19,.15)
- for(let side of [-1,1]){
- box(rail,trim,side*2.54,y+.21,-1.09,1.87,.053,.04)
- for(let k=0;k<4;k++)box(rail,0x478387,side*1.76,y+1.18+k*1.28,-1.18,.092,.56,.05)
- }
- }
- bake(rail)
-}
-function setDeck(v){
- if(displayPanel===v)return
- displayPanel=v;deckLabel.clear()
- let s=signLift('L I F T     /     0'+(v+1))
- shape(deckLabel,geo.p,s,0,2.6,1.004,1.72,.278,1)
-}
-function signLift(str){
- return surface(str,512,80,(c,w,h)=>{
- c.fillStyle='#0c2639';c.fillRect(0,0,w,h);c.fillStyle='#ffdc82';c.textAlign='center';c.font='bold 49px Arial';c.fillText(str,w/2,58)
- })
-}
-function doors(closed){
- gates.forEach((g,i)=>{
- let fraction=.08+.92*closed
- g.scale.x=fraction;g.position.x=(i?1:-1)*(1.153-.577*fraction)
- })
-}
-function resetCar(){
- $('#travelFill').style.transform='scaleX(0)'
- if(!car)makeLift()
- car.position.y=0;shaft.visible=false;shaft.position.y=0
- doors(0)
- document.body.classList.remove('riding')
- $('#transit').hidden=true
-}
-function showLift(){
- setDeck(floor)
- let locked=!floor&&L.k<20
- car.visible=true;doors(locked?1:0);liftGlow.color.setHex(locked?0xffb24d:0x6fffe0)
-}
-function ride(to,partner=-1){
- if(inLift||to===floor||to<0||to>2||!floorStore(n,to-1)&&to>0||to>0&&floorStore(n,to-1).k<20)return
- if(partner>=0&&(!hired(L,partner)||partner===5||floorStore(n,to)?.staff[partner]))return
- resume();closeCrew();stop()
- createOther(to);car.visible=true;setDeck(floor);doors(0)
- if(partner<0&&rooms[to].guests.length>=rooms[to].people.length){notify('Destination busy. Try again shortly.');return}
- let o=partner<0?people.find(o=>!guests.some(g=>g.o===o)):workers[partner]
- if(!o){notify('The next lift is full.');return}
- if(partner<0){
- let point=[[4.69,6.18],[4.95,6],[4.12,6.15],[4.5,7.47],[3.98,7.36],[5.42,6],[5.9,6.7],[5.88,7.84],[3.32,6.25],[4.5,6.91],[3.5,7.5],[2.42,6.1]].find(p=>free(...p)&&clearOf(null,...p))
- if(!point){notify('Lift lobby busy. Try again shortly.');return}
- o.street=false;o.visible=true;o.position.set(point[0],0,point[1]);o.sit(false);o.seat=undefined;o.lower=0;o.hold=0;o.via=null
- }
- o.boarding=false;chef.boarding=false;inLift={from:floor,to,partner,o,stage:'walk',age:0,dir:Math.sign(to-floor),distance:Math.abs(to-floor),height:0}
- goal=null;invest=false;arrival=0;velocity.set(0,0);focus=0;watch=-1
- document.body.classList.add('riding');$('#transit').hidden=false
- $('#transit small').textContent='F'+(floor+1)+'   →   F'+(to+1)+'   /   '+floorNames[to]
- $('#transit strong').textContent=partner<0?'Boarding with a guest':'Boarding with '+names[partner]
- clearTimeout(notice);$('#toast').textContent=''
- save()
-}
-function phaseLift(name,text){
- inLift.stage=name;inLift.age=0
- $('#transit strong').textContent=text
-}
-function handOver(){
- let r=inLift,old=remember(),target=rooms[r.to],npc=r.o,part=r.partner
- let oldChef=chef
- if(part<0){
- let spare=target.people.find(o=>!target.guests.some(g=>g.o===o))
- if(!spare)throw Error('No guest slot in destination')
- people[people.indexOf(npc)]=spare;target.people[target.people.indexOf(spare)]=npc
- world.add(spare);spare.visible=false
- }else{
- let spare=target.workers[part],w=crew[part],spareCrew=target.crew[part]
- workers[part]=spare;crew[part]=spareCrew;world.add(spare);spare.visible=false
- target.workers[part]=npc;target.crew[part]=w
- target.L.staff[part]=true;L.staff[part]=false
- for(let key of ['training','roles','loads','cargo']){
- let val=L[key][part];L[key][part]=target.L[key][part];target.L[key][part]=val
- }
- w.load=target.L.loads[part];w.ready=false;w.want=undefined
- }
- let spareChef=target.chef;target.chef=oldChef;old.chef=spareChef
- old.world.add(spareChef);spareChef.visible=false
- old.world.visible=false;bindFloor(target);state.floor=floor;world.visible=true
- world.add(chef);world.add(npc);chef.visible=npc.visible=true;currentLight()
- chef.position.set(liftX-.49,0,liftZ);npc.position.set(liftX+.49,0,liftZ)
- velocity.set(0,0);goal=null;focus=0;invest=false;lastBuild=-1;arrival=0
- r.height=0;car.position.y=0;shaft.position.y=0;shaft.visible=true;shaft.scale.x=1;setDeck(floor)
- if(part<0){
- let guest={o:npc,j:0,stage:'liftExit',age:0,count:1,extra:-1}
- guests.push(guest);r.guest=guest
- }
- selected=part<0?5:part;watch=-1;lesson='';until=0
- settle();remember();save()
-}
-function boardCar(o,x,dt,speed){
- let p=o.position
- if(!o.boarding){
- // Approach from the dining aisle instead of squeezing between the cashier and counter.
- if(p.x<3&&p.z<4.88){walk(o,[1.38,5.22],dt,speed,0,.14);return false}
+  // src/core/persistence.js
+  var key = "tawa.property.3";
+  var legacy = ["tawa.estate.2", "tawa.local.1"];
+  function migrate(old) {
+    const p = fresh(), s = newShop(0);
+    p.cash = 0;
+    p.shops.push(s);
+    p.sound = old.sound ?? true;
+    const oldRooms = [...old.places ?? [], ...(old.upper ?? []).flat()].filter(Boolean);
+    for (const room of oldRooms) {
+      p.cash += room.cash || 0;
+      p.till += room.bank || 0;
+      p.orders += room.served || 0;
+      for (const f of room.fixtures || []) p.cash += f.rank * 100;
+      s.kitchen = Math.max(s.kitchen, room.k >= 11 ? 3 : room.k >= 6 ? 2 : 1);
+      s.counter = Math.max(s.counter, room.k >= 12 ? 2 : 1);
+      s.style = Math.max(s.style, 1 + Math.min(2, Math.floor((room.k || 1) / 10)));
+      s.training = Math.max(s.training, Math.min(4, Math.max(0, ...room.training || [])));
+      s.hires = Math.max(s.hires, Math.min(2, (room.staff || []).filter(Boolean).length));
+      p.skill = Math.max(p.skill, Math.min(6, Math.floor((room.k || 1) / 4)));
+    }
+    s.sales = p.sales = Math.max(p.cash + p.till, p.orders * 24);
+    s.cooks = s.kitchen;
+    s.orders = p.orders;
+    s.manager = level(p) >= 3;
+    s.hr = level(p) >= 4;
+    s.hires += Number(s.manager) + Number(level(p) >= 8);
+    p.imported = true;
+    return p;
+  }
+  function normalize(saved) {
+    const lv = level(saved);
+    for (const s of saved.shops) {
+      if (s.step === void 0) {
+        s.step = openingPlan(s).length;
+        s.manager = lv >= 3;
+        s.hr = lv >= 4;
+        s.cooks = s.kitchen;
+        s.hires += Number(s.manager) + Number(lv >= 8);
+      }
+      if (s.server === void 0) s.server = isOpen(s);
+      s.payments ??= {};
+    }
+    if (saved.owned) saved.shops.push({ ...beginSite(saved.shops.length), soloOpening: false });
+    delete saved.owned;
+    delete saved.boostUntil;
+    return saved;
+  }
+  function load() {
+    var _a;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(saved == null ? void 0 : saved.shops)) return normalize(saved);
+      for (const k of legacy) {
+        const old = JSON.parse(localStorage.getItem(k));
+        if ((_a = old == null ? void 0 : old.places) == null ? void 0 : _a.length) return migrate(old);
+      }
+    } catch {
+    }
+    return fresh();
+  }
+  function store(state) {
+    if (state.sandbox) return;
+    state.progress.stamp = Date.now();
+    try {
+      localStorage.setItem(key, JSON.stringify(state.progress));
+    } catch {
+      state.persistent = false;
+    }
+  }
+  function resetSave() {
+    for (const k of [key, ...legacy]) localStorage.removeItem(k);
+    return fresh();
+  }
+  function away(p) {
+    const seconds = Math.max(0, Math.min(900, (Date.now() - p.stamp) / 1e3));
+    p.stamp = Date.now();
+    if (seconds < 30) return 0;
+    let total = 0;
+    for (const s of p.shops) {
+      if (!isOpen(s) || !hasLead(p, s)) continue;
+      const pay = Math.floor(seconds * orderValue(p, s) * (6e-3 + 15e-4 * s.hires + 1e-3 * s.training));
+      total += pay;
+      s.sales += pay;
+    }
+    p.sales += total;
+    p.till += total;
+    return total;
+  }
 
- if(p.z>6.45&&p.x>3.1&&p.x<4.9)o.boarding=true
- else if(walk(o,[x,6],dt,speed,0,.26))o.boarding=true
- else return false
- }
- return walk(o,[x,7.5],dt,speed,0,.152)
-}
-function advanceLift(dt){
- let r=inLift
- r.age+=dt
- let o=r.o
- if(r.stage==='walk'){
- let a=boardCar(chef,3.5,dt,4.35)
- let b=boardCar(o,4.5,dt,3.65)
- if(a&&b){phaseLift('close','Doors closing');sound(690)}
- else if(r.age>16){
- if(r.partner<0)o.visible=false
- inLift=null;resetCar();notify('The lift entrance is crowded. Please try again.')
- }
- return
- }
- if(r.stage==='leave'){
- let a=walk(chef,[3.13,6.03],dt,2.6,Math.PI,.24)
- let b=walk(o,[4.87,6.04],dt,2.55,Math.PI,.26)
- if(a&&b||r.age>2.2){
- if(r.guest){r.guest.stage='queue';queues[0].push(r.guest)}
- inLift=null;resetCar();notify(floorNames[floor]);save()
- }
- return
- }
- face(chef,0,dt);face(o,0,dt);stride(chef,0,dt);stride(o,0,dt)
- if(r.stage==='close'){
- let f=smooth(r.age/.85)
- doors(f);shaft.visible=r.age>.7;shaft.scale.x=.0001+smooth((r.age-.7)/.42)
- if(r.age>=1.12){
- shaft.visible=true;world.visible=false
- car.attach(chef);car.attach(o)
- chef.position.set(-.48,.08,0);o.position.set(.48,.08,0)
- phaseLift('ride',r.dir>0?'Going up':'Going down')
- }
- }else if(r.stage==='ride'){
- let k=Math.min(1,r.age/(1.85+.56*r.distance)),v=smooth(k)
- r.height=r.dir*r.distance*deckHeight*v
- car.position.y=r.height;shaft.position.y=-r.height
- setDeck(Math.round(r.from+(r.to-r.from)*v))
- $('#travelFill').style.transform='scaleX('+v+')'
- if(k>=1){
- handOver();sound(965);phaseLift('open','Arriving at '+floorNames[floor])
- }
- }else if(r.stage==='open'){
- let f=smooth(r.age/.78)
- doors(1-f);shaft.visible=r.age<.36;shaft.scale.x=1.0001-smooth(r.age/.36)
- if(f>=1)phaseLift('leave','Leaving the lift')
- }
-}
-function liftFollow(dt){
- let r=inLift,approach=r.stage==='walk',depart=r.stage==='leave',k=1-Math.exp(-dt*5.7)
- let factor=approach?1-smooth((Math.hypot(chef.position.x-liftX,chef.position.z-liftZ)-.2)/3.4):depart?1-smooth(r.age/.94):1
- let px=r.stage==='ride'?liftX:chef.position.x,pz=r.stage==='ride'?liftZ:chef.position.z
- let normal=Math.max(floor?12.45:15.6,11.72/camera.aspect),close=Math.max(4.65,3.98/camera.aspect)
- let target=((1-factor)*normal+factor*close)/(2*Math.tan(camera.fov*Math.PI/360))
- radius+=(target-radius)*k;yaw+=(.36-.25*factor-yaw)*k;pitch+=(.615-.405*factor-pitch)*k
- cam.x+=((px*.67+.66)*(1-factor)+liftX*factor-cam.x)*k
- cam.y+=(pz*.78*(1-factor)+liftZ*factor-cam.y)*k
- eyeY+=(1.02+.3*factor-eyeY)*k;let y=eyeY+r.height,flat=Math.cos(pitch)*radius
- camera.position.set(cam.x+flat*Math.sin(yaw),y+Math.sin(pitch)*radius,cam.y+flat*Math.cos(yaw))
- camera.lookAt(cam.x,y,cam.y);camera.updateProjectionMatrix();camera.updateMatrixWorld()
-}
+  // src/ui/business.js
+  function purchase(m, key2, index) {
+    const { p, s, host, free } = m, r = rank(s, key2, index);
+    const q = quote(p, s, key2, index);
+    const job = project(p, s, key2, index), due = job ? balanceDue(s, job) : q.cost;
+    const ready = !q.lock && (free || p.cash >= due);
+    const price = q.lock || (free ? "Free" : (job ? "Walk \xB7 " : "") + money(due));
+    const label = ["cook", "manager", "hr"].includes(key2) ? "Hire " + q.label.toLowerCase() : key2 === "skill" ? q.label : (key2 === "table" ? "Table " + (index + 1) : q.label) + " \xB7 " + (key2 === "hire" ? workerCount(p, s) + " on shift" : r ? "Rank " + r : "New");
+    let detail = key2 === "skill" ? "Skill " + (p.skill + 1) + " improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
+    const model = materialName(venues[s.id], key2, Math.min(3, r + 1));
+    if (model && key2 !== "cook") detail = (r === 3 ? "Installed \xB7 " : "Next \xB7 ") + model + "<br>" + detail;
+    if (job && !free && secondsFor(job, level(p)))
+      detail += " \xB7 " + durationText(secondsFor(job, level(p)));
+    const e = card(
+      host,
+      label,
+      detail,
+      price,
+      () => m.pay(key2, index),
+      { kitchen: "kitchen", table: "table", training: "hr", hire: "team", skill: "hr", counter: "cash" }[key2] || "build",
+      ready
+    );
+    if (q.lock) e.disabled = true;
+  }
+  function venuesPicker(m) {
+    picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
+  }
+  function upgrades(m) {
+    const { host, s, p, tab: tab2, seat: seat2 } = m;
+    venuesPicker(m);
+    copy(host, "Select a project to walk to its grid. Stand still to pay.");
+    const pages = element(host, "div", "tabs", "");
+    for (const name of ["Dining", "Kitchen", "Interior"])
+      button(pages, name, () => m.page(name), name === tab2 ? "selected" : "");
+    if (tab2 === "Dining") {
+      const design = plan(venues[s.id]);
+      element(host, "small", "", design.name);
+      const grid = element(host, "div", "grid layout", "");
+      design.tables.forEach(([x, z], i) => {
+        const r = s.tables[i];
+        const el = button(
+          grid,
+          icon(r ? "table" : "plus") + (r ? "Table " + (i + 1) : "Add"),
+          () => m.choose(i),
+          r ? "built" : ""
+        );
+        el.setAttribute("aria-label", "Table " + (i + 1));
+        el.style.left = 50 + 5.83 * x + "%";
+        el.style.top = 16 + (z - 2.1) * 9.9 + "%";
+      });
+      button(host, "View tables on the floor", m.showTables, "wide hot");
+      copy(host, "These positions keep the dining aisles clear. Upgraded tables earn more per meal.");
+    } else if (tab2 === "Kitchen") {
+      const grid = element(host, "div", "grid layout", "");
+      for (const key2 of ["kitchen", "counter"])
+        plan(venues[s.id])[key2].forEach(([x, z], n) => {
+          const el = button(
+            grid,
+            icon(n < s[key2] ? key2 === "kitchen" ? "kitchen" : "cash" : "plus") + (key2 === "kitchen" ? "Cook " : "Pass ") + (n + 1),
+            () => m.pay(key2),
+            n < s[key2] ? "built" : n === s[key2] ? "selected" : ""
+          );
+          el.disabled = n !== s[key2];
+          el.style.left = 50 + 6.25 * x + "%";
+          el.style.top = 20 + (z + 6.95) * 12.3 + "%";
+        });
+      purchase(m, "kitchen");
+      if (s.kitchen > s.cooks) purchase(m, "cook");
+      purchase(m, "counter");
+      if (dispatchOpen(p, s)) purchase(m, "delivery");
+      button(host, "Watch the kitchen", () => m.watch("kitchen"));
+    } else {
+      purchase(m, "style");
+      purchase(m, "wash");
+      card(
+        host,
+        "Guest spend",
+        venues[s.id].dish + " before table bonuses",
+        money(orderValue(p, s)),
+        null,
+        "cash"
+      );
+    }
+    const actions = element(host, "div", "row", "");
+    button(actions, "Inspect restaurant", () => m.watch("room"));
+    button(actions, "Walk here", () => m.visit(s.id));
+  }
+  function team(m) {
+    const { p, s, host, sh } = m;
+    venuesPicker(m);
+    if (s.server === false) {
+      copy(
+        host,
+        "You are serving this shift. Stock the counter, bring meals to guests and return plates to the sink."
+      );
+      button(host, "Hire a server", () => m.go("hr"), "wide hot");
+    } else if (hasLead(p, s)) {
+      card(
+        host,
+        venues[s.id].manager + " \xB7 Manager",
+        "Assigns service, stocking, dish returns and delivery as demand changes.",
+        "Auto",
+        () => m.watch("office"),
+        "team"
+      );
+      const detail = element(host, "p", "", "");
+      m.live(() => detail.textContent = "Latest assignment \xB7 " + sh.lastOrder);
+    } else {
+      copy(
+        host,
+        "Choose a duty for your server. Service delivers meals and clears tables. Stock moves meals to the counter. Clean returns plates. Break pauses new tasks."
+      );
+      const tasks = element(host, "div", "tabs", "");
+      for (const role of ["Service", "Stock", "Clean", "Break"])
+        button(tasks, role, () => m.role(role), s.role === role ? "selected" : "");
+    }
+    card(
+      host,
+      "Kitchen",
+      s.cooks + " of " + s.kitchen + " stoves staffed",
+      "Watch",
+      () => m.watch("kitchen"),
+      "kitchen"
+    );
+    for (const w of sh.workers) {
+      const el = card(host, w.name, "", "Follow", () => m.watch(w), "team");
+      const label = el.querySelector("p");
+      m.live(() => {
+        label.textContent = w.task + " \xB7 " + w.completed + (w.completed === 1 ? " job" : " jobs");
+      });
+    }
+    button(host, icon("hr") + "Recruit & train", () => m.go("hr"));
+  }
+  function hr(m) {
+    const { p, s, host } = m;
+    venuesPicker(m);
+    copy(host, "Walk to the hiring grid and stand still to recruit one person at a time.");
+    if (s.server === false) {
+      const q = quote(p, s, "server"), job = project(p, s, "server");
+      const amount = job ? balanceDue(s, job) : q.cost;
+      const ready = job && (m.free || p.cash >= amount);
+      bar(host, "Orders you served here", Math.min(s.selfServed, helperOrders), helperOrders);
+      copy(
+        host,
+        "Hire " + crew[s.id * 5] + " to serve and clear tables. You will still stock the counter."
+      );
+      const hire = button(
+        host,
+        "Hire server \xB7 " + (m.free ? "Free" : money(amount)),
+        () => m.pay("server"),
+        "wide hot"
+      );
+      hire.id = "hireServer";
+      hire.disabled = !ready;
+      if (!ready) copy(host, q.lock || "Earn or collect " + money(amount - p.cash) + " more.");
+      if (p.till) button(host, "Collect " + money(p.till), m.collect);
+      button(host, "Return to service", m.close);
+      return;
+    }
+    if (s.cooks < s.kitchen) purchase(m, "cook");
+    if (!hasLead(p, s)) purchase(m, "manager");
+    if (!hasHR(p, s)) purchase(m, "hr");
+    else {
+      card(
+        host,
+        "HR office \xB7 " + venues[s.id].name,
+        "Hiring and training for " + venues[s.id].manager + "\u2019s team.",
+        workerCount(p, s) + " staff",
+        () => m.watch("office"),
+        "team"
+      );
+    }
+    element(host, "small", "", "Company skill " + p.skill + " of " + skillCourses.length);
+    if (p.skill < skillCourses.length) purchase(m, "skill");
+    else copy(host, "All courses completed");
+    purchase(m, "hire");
+    purchase(m, "training");
+    if (hasHR(p, s))
+      copy(
+        host,
+        "HR places new hires with the local manager. A training rank adds walking speed. Ranks 2 and 4 also raise carrying capacity."
+      );
+  }
+  function expansion(m) {
+    const { p, host } = m;
+    const v = venues[p.shops.length];
+    if (!v) {
+      copy(
+        host,
+        "Every restaurant is open. Keep building kitchen lines, improving service and training the team."
+      );
+      button(host, "View property", m.land, "hot wide");
+      return;
+    }
+    const price = landPrice(p, v), lv = level(p);
+    element(host, "small", "", "Plot 0" + (v.id + 1));
+    element(host, "h2", "", v.id ? "Discover a new restaurant" : "Your first plot");
+    copy(
+      host,
+      "Fill every table spot, staff all three stoves and finish the checklist below to unlock the next plot."
+    );
+    if (v.id) {
+      bar(host, "Orders across all restaurants", p.orders, levelOrders[v.level - 1]);
+      bar(host, "Company skill", p.skill, v.skill);
+      bar(host, "Lifetime sales", p.sales, v.sales, true);
+      const prev = venues[v.id - 1];
+      element(host, "small", "", prev.name + " goals");
+      for (const [title, n, target2, section] of goals(p, v.id)) {
+        const done = n >= target2;
+        const go2 = section === "hr" ? () => m.go("hr", prev.id) : section ? () => m.go("build", prev.id, section) : () => m.visit(prev.id);
+        card(
+          host,
+          title,
+          done ? "Complete" : section === "hr" ? "Recruit in HR & skills" : section ? "Open " + section : "Visit restaurant",
+          n + " / " + target2,
+          done ? null : go2,
+          done ? "check" : "next",
+          !done
+        );
+      }
+    }
+    card(
+      host,
+      "Land purchase",
+      m.free ? "Clearing skipped" : "Clearing takes " + durationText(secondsFor({ key: "land" }, lv)),
+      money(price.land),
+      null,
+      "plot"
+    );
+    card(
+      host,
+      "Opening budget",
+      "One counter with stove and sink, one table and a cook. Serve three orders to unlock a server.",
+      money(price.open),
+      null,
+      "open"
+    );
+    const lock = gate(p, v.id);
+    const b = button(
+      host,
+      lock || "Buy land \xB7 " + (m.free ? "Free" : money(price.land)),
+      () => m.pay("land", v.id),
+      "hot wide"
+    );
+    b.disabled = !!lock;
+    if (p.skill < v.skill) button(host, "View courses", () => m.go("hr"));
+    button(host, "Show this plot", () => m.watch("plot"));
+  }
+  function report(m) {
+    const { p, host } = m, lv = level(p);
+    element(host, "div", "line", "<span>Lifetime sales</span><b>" + money(p.sales) + "</b>");
+    copy(
+      host,
+      p.shops.filter(isOpen).length + " open \xB7 " + p.orders + " orders \xB7 Skill " + p.skill + " \xB7 " + p.shops.reduce((a, s) => a + workerCount(p, s), 0) + " floor staff"
+    );
+    if (lv < 30) bar(host, "Next milestone", p.orders, levelOrders[lv]);
+    for (const s of p.shops) {
+      const sh = m.sim.shifts[s.id];
+      card(
+        host,
+        venues[s.id].name,
+        "Reputation " + reputation(s) + "/5 \xB7 " + money(orderValue(p, s)) + " per meal \xB7 " + (s.vipOrders || 0) + " VIPs \xB7 " + sh.guests.filter((g) => g.stage === "queue").length + " in line \xB7 " + s.orders + " orders \xB7 " + sh.guests.filter((g) => g.stage === "wait").length + " waiting" + (dispatchOpen(p, s) ? " \xB7 " + s.deliveries + " deliveries" : ""),
+        money(s.sales),
+        () => m.visit(s.id),
+        "open"
+      );
+    }
+    button(host, "Next plot", () => m.go("expand"), "wide hot");
+  }
 
-function frame(now){let dt=Math.min(.1,(now-last)/1000);last=now
- if(!paused&&!document.hidden){while(dt>0){let d=Math.min(.025,dt);tick(d);dt-=d}draw()}
- requestAnimationFrame(frame)
-}
-loadCity(state.n,state.floor||0);requestAnimationFrame(frame)
+  // src/art/audio.js
+  function sound(f) {
+    if (!runtime.progress.sound || !interfaceState.audioContext) return;
+    let a = interfaceState.audioContext.createOscillator(), g = interfaceState.audioContext.createGain();
+    a.frequency.value = f;
+    g.gain.setValueAtTime(0.045, interfaceState.audioContext.currentTime);
+    g.gain.exponentialRampToValueAtTime(1e-4, interfaceState.audioContext.currentTime + 0.17);
+    a.connect(g).connect(interfaceState.audioContext.destination);
+    a.start();
+    a.stop(interfaceState.audioContext.currentTime + 0.18);
+  }
+  function audioOn() {
+    if (runtime.progress.sound) {
+      try {
+        interfaceState.audioContext ??= new AudioContext();
+        if (interfaceState.audioContext.state === "suspended") interfaceState.audioContext.resume();
+      } catch {
+      }
+    }
+  }
+
+  // src/ui/menus.js
+  var live = [];
+  var tab = "Dining";
+  var seat = 0;
+  var restore = null;
+  var titles = {
+    item: "Site details",
+    works: "Work in progress",
+    help: "Player guide",
+    build: "Restaurant design",
+    team: "On shift",
+    hr: "People & skills",
+    expand: "Expand",
+    progress: "Business report",
+    pause: "Paused",
+    dev: "Developer tests",
+    erase: "Erase progress?"
+  };
+  var updatePanel = () => live.forEach((fn) => fn());
+  function close() {
+    live = [];
+    runtime.paused = false;
+    $("#veil").hidden = true;
+    interfaceState.keys = {};
+    interfaceState.stick = [0, 0];
+    $("#joystick").hidden = true;
+    store(runtime);
+  }
+  function follow2() {
+    interfaceState.mode = "follow";
+    interfaceState.tracked = null;
+    interfaceState.zoom = 1;
+  }
+  function overview() {
+    interfaceState.mode = "land";
+    interfaceState.pan = { x: 0, z: 16 };
+    interfaceState.wideZoom = 1;
+  }
+  function target(pt, mode = "inspect") {
+    interfaceState.mode = mode;
+    interfaceState.tracked = pt;
+    interfaceState.zoom = 1;
+  }
+  function visit(id) {
+    close();
+    follow2();
+    interfaceState.focus = id;
+    if (clearing(runtime.sim.p.shops[id])) {
+      target(venues[id], "survey");
+      return;
+    }
+    routeTo(runtime.sim, spot(venues[id], -2.5, -0.34));
+  }
+  function replace(p) {
+    runtime.restart(p);
+    interfaceState.focus = 0;
+    follow2();
+  }
+  function developer(host) {
+    if (!runtime.sandbox) {
+      copy(
+        host,
+        "Try any level, spend freely and run every restaurant. Tests use a temporary copy and leave your original progress intact."
+      );
+      button(
+        host,
+        "Start test mode",
+        () => {
+          store(runtime);
+          restore = runtime.progress;
+          runtime.unlimited = runtime.sandbox = true;
+          replace(JSON.parse(JSON.stringify(restore)));
+          menu("dev");
+        },
+        "wide hot"
+      );
+      return;
+    }
+    button(host, "Free purchases \xB7 " + (runtime.unlimited ? "On" : "Off"), () => {
+      runtime.unlimited = !runtime.unlimited;
+      menu("dev");
+    });
+    button(host, "Add \u20B9100,000", () => {
+      runtime.progress.cash += 1e5;
+      menu("dev");
+    });
+    const select = element(host, "select", "wide", "");
+    select.setAttribute("aria-label", "Test level");
+    for (let n = 1; n <= 30; n++)
+      select.add(new Option("Level " + n, n, false, n === level(runtime.progress)));
+    button(host, "Load selected level", () => {
+      replace(sample(+select.value));
+      close();
+    });
+    button(
+      host,
+      "Full team and property",
+      () => {
+        replace(sample(30, true));
+        close();
+        overview();
+      },
+      "wide hot"
+    );
+    button(host, "Start on vacant land", () => {
+      replace(fresh());
+      runtime.unlimited = false;
+      close();
+    });
+    button(host, "Test courier pickup", () => {
+      replace(sample(9));
+      runtime.sim.shifts[0].courier.time = 0.05;
+      close();
+      target(spot(venues[0], 8, -6));
+    });
+    button(host, "Return to normal save", () => {
+      runtime.sandbox = runtime.unlimited = false;
+      replace(restore);
+      restore = null;
+      close();
+    });
+  }
+  function walkToJob(job) {
+    const sim = runtime.sim;
+    const valid = job.key === "clean" ? cleanupJob(sim.p.shops[job.id]) : project(sim.p, sim.p.shops[job.id], job.key, job.index);
+    if ((valid == null ? void 0 : valid.token) !== job.token) return;
+    interfaceState.focus = job.id;
+    close();
+    if (job.key === "clean") target(venues[job.id], "survey");
+    else if (interfaceState.mode !== "follow") follow2();
+    walkToGrid(sim, valid);
+  }
+  function startPlot(id) {
+    const sim = runtime.sim;
+    sim.selected = null;
+    refresh(sim);
+    close();
+    follow2();
+    interfaceState.focus = id;
+    if (clearing(sim.p.shops[id])) target(venues[id], "survey");
+    else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
+    sound(640);
+    notify(venues[id].name + " \xB7 Land purchased");
+  }
+  function firstPurchase() {
+    const p = runtime.progress;
+    if (!p.shops.length && buy(p, null, "land", 0, runtime.unlimited)) startPlot(0);
+  }
+  function menu(id, focus, section, item) {
+    if (focus !== void 0) interfaceState.focus = focus;
+    if (section) {
+      tab = section;
+      seat = 0;
+    }
+    interfaceState.keys = {};
+    interfaceState.stick = [0, 0];
+    $("#joystick").hidden = true;
+    const sim = runtime.sim, p = sim.p, s = p.shops[interfaceState.focus] || p.shops[0], sh = sim.shifts[(s == null ? void 0 : s.id) ?? 0], v = (sh == null ? void 0 : sh.v) ?? venues[0];
+    if (id === "expand" && plotInProgress(p)) id = "help";
+    if (s && !isOpen(s) && s.work && ["build", "team", "hr"].includes(id)) id = "works";
+    const opening2 = s && !isOpen(s) && ["build", "hr", "team"].includes(id);
+    const training = (s == null ? void 0 : s.lesson) && !hasLead(p, s) && id === "team";
+    if (!s && !["help", "pause", "dev", "erase", "expand"].includes(id)) id = "expand";
+    const host = $("#content");
+    live = [];
+    host.replaceChildren();
+    $(".panel").scrollTop = 0;
+    text("heading", titles[id]);
+    text(
+      "subtitle",
+      (runtime.sandbox ? "Test \xB7 " : "") + v.name + "  /  " + (runtime.unlimited ? "Free" : money(p.cash))
+    );
+    runtime.paused = opening2 || id !== "team";
+    $("#veil").hidden = false;
+    $("#veil").className = runtime.paused ? "" : "live";
+    $("#veil").classList.toggle("learning", p.orders < 9 && !interfaceState.focus);
+    function pay(key2, i) {
+      var _a;
+      const q = quote(p, s, key2, i);
+      if (q.lock) {
+        notify(q.lock);
+        return;
+      }
+      if (gridKeys.includes(key2)) {
+        const job = project(p, s, key2, i);
+        if (job && !runtime.unlimited && !hasLead(p, s) && p.cash < job.cost - (((_a = s.payments) == null ? void 0 : _a[job.token]) || 0)) {
+          notify(p.till ? "Collect the till first" : "Serve more guests first");
+          return;
+        }
+        if (job) walkToJob(job);
+        return;
+      }
+      if (!buy(p, s, key2, i, runtime.unlimited)) {
+        notify("Need " + money(q.cost - p.cash) + " more" + (p.till ? " \xB7 Collect the till" : ""));
+        return;
+      }
+      if (key2 === "land") return startPlot(i);
+      refresh(sim);
+      store(runtime);
+      sound(875);
+      menu(id);
+      notify(q.label + " upgraded");
+    }
+    const tools = {
+      walk: walkToJob,
+      route: (pt) => {
+        close();
+        follow2();
+        routeTo(sim, pt);
+      },
+      showTables: () => {
+        close();
+        interfaceState.focus = s.id;
+        target(spot(v, 0, 5), "dining");
+      },
+      collect: () => {
+        collect(sim);
+        close();
+      },
+      close,
+      stop: () => {
+        sim.selected = null;
+        sim.goal = null;
+        close();
+      },
+      host,
+      s,
+      p,
+      sim,
+      sh,
+      tab,
+      seat,
+      pay,
+      free: runtime.unlimited,
+      live: (fn) => live.push(fn),
+      go: (key2, focus2, section2) => menu(key2, focus2, section2),
+      page: (name) => {
+        tab = name;
+        menu(id);
+      },
+      choose: (i) => menu("item", s.id, null, { key: "table", index: i }),
+      select: (i) => menu(id, i),
+      land: () => {
+        close();
+        overview();
+      },
+      visit,
+      skip: () => {
+        delete s.lesson;
+        s.role = "Service";
+        close();
+      },
+      role: (r) => {
+        if (!hasLead(p, s)) s.role = r;
+        if (training) {
+          if (r === "Stock") s.lesson = "service";
+          if (r === "Service") {
+            delete s.lesson;
+            close();
+            notify("Service assigned \xB7 Stock the counter");
+            return;
+          }
+          store(runtime);
+        }
+        menu("team");
+      },
+      watch: (what) => {
+        close();
+        if (what === "room") target(spot(v, 0, 0), "restaurant");
+        else if (what === "plot") target(spot(venues[p.shops.length], 0, 0), "restaurant");
+        else if (what === "office") target(spot(v, -8, -6.46));
+        else if (what === "kitchen") target(firstAt(v, "kitchen"), "kitchen");
+        else target(what, "worker");
+      }
+    };
+    if (id === "item") itemPanel(tools, item);
+    else if (opening2) lesson(tools, id);
+    else if (training) roleLesson(tools);
+    else if (id === "works") workList(tools);
+    else if (id === "pause") {
+      card(
+        host,
+        "Sound",
+        p.sound ? "On" : "Off",
+        "Change",
+        () => {
+          p.sound = !p.sound;
+          menu("pause");
+        },
+        "next"
+      );
+      button(host, "Player guide", () => menu("help"));
+      button(host, "Developer \xB7 " + (runtime.sandbox ? "Test controls" : "Test mode"), () => menu("dev"));
+      if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
+      copy(
+        host,
+        "Tawa Courtyard 0.14 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+      );
+      button(host, "Resume", close, "wide hot");
+    } else if (id === "erase") {
+      copy(host, "This permanently clears this property and older local saves on this device.");
+      button(
+        host,
+        "Delete permanently",
+        () => {
+          replace(resetSave());
+          close();
+        },
+        "wide danger"
+      );
+      button(host, "Cancel", close, "wide hot");
+    } else if (id === "dev") developer(host);
+    else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools);
+    updatePanel();
+  }
+
+  // src/ui/markers.js
+  var pins = /* @__PURE__ */ new Map();
+  var vec = new T.Vector3();
+  var frame = 0;
+  function pin(id, css, point, height, label, action2, aria = label) {
+    vec.set(point.x, height, point.z).project(camera);
+    if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
+    let el = pins.get(id);
+    if (!el) {
+      el = document.createElement(action2 ? "button" : "span");
+      el.className = css;
+      el.dataset.marker = id;
+      $("#markers").append(el);
+      pins.set(id, el);
+    }
+    if (el.className !== css) el.className = css;
+    if (el.textContent !== label) el.textContent = label;
+    if (el.getAttribute("aria-label") !== aria) el.setAttribute("aria-label", aria);
+    el.frame = frame;
+    if (action2) el.onclick = action2;
+    el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
+  }
+  function drawMarkers(sim) {
+    var _a;
+    frame++;
+    for (const sh of sim.shifts) {
+      const { s, v } = sh, w = s.work;
+      if (w) {
+        const land = clearing(s), at = siteFor(w.job).at;
+        const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
+        pin(
+          "work-" + s.id,
+          "work-clock",
+          atTimer,
+          land ? 1.87 : 2.52,
+          durationText(remaining(w, Math.max(clock(), sim.now))),
+          null
+        );
+        const job = cleanupJob(s);
+        if (job && interfaceState.mode !== "land" && s.id === interfaceState.focus && !sim.highlight)
+          pin(
+            "clear-" + s.id,
+            "clean-pin",
+            siteFor(job).at,
+            0.64,
+            sim.cleaning ? "\u2026" : "\u221225s",
+            () => walkToJob(job),
+            job.name
+          );
+      }
+      if (sim.highlight) continue;
+      if (s.id === interfaceState.focus && interfaceState.mode === "follow" && ((_a = sim.guide) == null ? void 0 : _a.point) && !sim.goal)
+        pin("action", "action-arrow", sim.guide.point, 2.6, "", sim.guide.action, "Walk to next task");
+      if (s.id === interfaceState.focus && !sim.selected && !s.work && ["follow", "dining", "restaurant"].includes(interfaceState.mode)) {
+        for (let i = 0; i < 6; i++) {
+          if (!canPlace(s, i)) continue;
+          const [x, z] = seatAt(v, i);
+          const at = { x: v.x + x, z: v.z + z };
+          if (interfaceState.mode === "follow" && isOpen(s) && Math.hypot(sim.player.x - at.x, sim.player.z - at.z) < 1.24)
+            continue;
+          pin(
+            "add-" + s.id + "-" + i,
+            !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? "add-pin suggest" : "add-pin",
+            at,
+            0.23,
+            "",
+            () => menu("item", s.id, null, { key: "table", index: i }),
+            "Add table " + (i + 1)
+          );
+        }
+      }
+      for (const g of sh.guests) {
+        if (g.vip) pin("vip-" + g.id, "vip-pin", g, g.sitting ? 1.91 : 2.18, "VIP");
+        if (interfaceState.mode !== "land" && g.paid && sim.time - g.received < 1.45)
+          pin("pay-" + g.id, "pay-pin", g, 2.28 + (sim.time - g.received) * 0.62, "+\u20B9" + g.paid);
+      }
+    }
+    for (const [id, el] of pins)
+      if (el.frame !== frame) {
+        el.remove();
+        pins.delete(id);
+      }
+  }
+
+  // src/ui/completions.js
+  function enqueueCompletion(sim, job, opened) {
+    (sim.completions ??= []).push({ job, opened });
+  }
+  function subject(sim, { job, opened }) {
+    const { id, key: key2, index } = job, v = venues[id], shift = sim.shifts[id];
+    const wide = key2 === "land" || key2 === "style";
+    const hire = recruiting(key2);
+    let point = siteFor(job).at;
+    let title = job.name + " ready";
+    let detail = v.name;
+    if (key2 === "land") {
+      title = "Land cleared";
+      detail += " \xB7 Ready to build";
+    } else if (key2 === "cook") {
+      point = cookPosition(v, index);
+      title = "Cook hired";
+      detail += opened ? " is open!" : " \xB7 Kitchen";
+    } else if (key2 === "server" || key2 === "hire") {
+      const worker = shift.workers[key2 === "server" ? 0 : index + 1];
+      if (worker) point = worker;
+      title = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
+      if (opened) detail += " is open!";
+      else detail += " \xB7 Floor team";
+    } else if (key2 === "manager" || key2 === "hr") {
+      point = officePosition(v, key2 === "hr" ? 1 : 0);
+      title = key2 === "manager" ? v.manager + " hired" : "HR officer hired";
+      detail += key2 === "manager" ? " \xB7 Manager" : " \xB7 Office";
+    } else if (key2 === "table") {
+      const rank2 = shift.s.tables[index];
+      title = job.step !== void 0 ? job.name + " ready" : "Table " + (index + 1) + (rank2 > 1 ? " upgraded" : " ready");
+      if (rank2 > 1) detail += " \xB7 Rank " + rank2;
+    } else if (key2 === "style") title = "Renovation complete";
+    else if (job.step !== void 0) title = job.name + " ready";
+    else if (key2 === "wash") title = "Wash station upgraded";
+    else if (key2 === "delivery") title = "Delivery desk upgraded";
+    return { point, wide, hire, title, detail, key: key2, opened };
+  }
+  var ease = (t) => t * t * (3 - 2 * t);
+  var mix = (a, b, t) => a + (b - a) * t;
+  function travel(a, b, t) {
+    const u = ease(t);
+    const distance2 = Math.hypot(b.x - a.x, b.z - a.z);
+    const lift = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
+    return {
+      x: mix(a.x, b.x, u),
+      z: mix(a.z, b.z, u),
+      radius: mix(a.radius, b.radius, u) + lift,
+      pitch: mix(a.pitch, b.pitch, u) + lift * 4e-3,
+      angle: mix(a.angle, b.angle, u)
+    };
+  }
+  function frameFor(shot, aspect, fov) {
+    const { point, wide, hire, key: key2 } = shot;
+    const span = wide ? Math.max(29, 27.5 / aspect) : hire ? Math.max(7.9, 5.7 / aspect) : Math.max(9.8, 7.3 / aspect);
+    return {
+      x: point.x,
+      z: point.z,
+      radius: span / (2 * Math.tan(fov * Math.PI / 360)),
+      pitch: wide ? 1.03 : key2 === "cook" ? 0.49 : hire ? 0.575 : 0.735,
+      angle: wide ? -0.055 : -0.142
+    };
+  }
+  function dismissCompletion(sim) {
+    if (!sim.highlight) return;
+    sim.highlight = null;
+    sim.upgrade = null;
+    sim.resumeHighlights = sim.time + 0.65;
+  }
+  function completionFrame(sim, normal, previous, aspect, fov, available) {
+    var _a;
+    if (!sim.highlight && ((_a = sim.completions) == null ? void 0 : _a.length) && available && sim.time >= (sim.resumeHighlights || 0)) {
+      const target2 = subject(sim, sim.completions.shift());
+      const from = previous.radius ? previous : normal;
+      const distance2 = Math.hypot(target2.point.x - from.x, target2.point.z - from.z);
+      const duration = 0.58 + Math.min(0.58, distance2 * 0.017);
+      sim.highlight = { ...target2, from, start: sim.time, duration, shown: false };
+    }
+    const shot = sim.highlight;
+    if (!shot) return null;
+    const to = frameFor(shot, aspect, fov), age = sim.time - shot.start;
+    if (age < shot.duration) return travel(shot.from, to, age / shot.duration);
+    shot.shown = true;
+    const back = age - shot.duration - 1.75;
+    if (back <= 0) return to;
+    if (!shot.returning && sim.completions.length) {
+      sim.highlight = null;
+      return to;
+    }
+    shot.returning = true;
+    if (back < shot.duration) return travel(to, normal, back / shot.duration);
+    sim.highlight = null;
+    return normal;
+  }
+
+  // src/art/overgrowth.js
+  var lots = [];
+  function sapling(root, x, z, h) {
+    const tree = group(root, x, 0, z);
+    cyl(tree, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
+    for (const i of [-1, 1])
+      cyl(tree, 6767401, i * h * 0.092, h * 0.449, 0, h * 0.025, h * 0.312).rotation.z = -i * 0.71;
+    for (const [u, y, w, r, color] of [
+      [0, 0.65, -0.11, 0.36, 2117429],
+      [-0.18, 0.69, 0.02, 0.25, 3766604],
+      [0.19, 0.67, 0.05, 0.245, 4753222],
+      [0, 0.88, 0.01, 0.227, 7840333]
+    ]) {
+      oval(tree, color, u * h, y * h, w * h, r * h, r * h * 0.91, r * h * 0.92);
+    }
+    return bake(tree);
+  }
+  function patch(root, i, id) {
+    const x = [-7.15, 7.7, 6.7, -7.7][i], z = [-5.4, -4.5, 5.45, 4.85][i];
+    const g = group(root, x, 0, z);
+    const tree = sapling(g, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
+    const junk = group(g);
+    const dir = x < 0 ? 1 : -1;
+    shadow(junk, 0.21, 0.03, 3.8, 2.42);
+    for (let n = 1; n < 21; n++) {
+      const a = i + n * 7.17 + id;
+      const u = Math.sin(a) * (1 + n * 0.09), w = Math.cos(a) * 1.68;
+      const tall = 0.18 + 0.22 * Math.sin(n) ** 2;
+      oval(junk, n % 2 ? 6914881 : 4613684, u, tall * 0.46, w, 0.088, tall, 0.103).rotation.z = Math.cos(a) * 0.6;
+      if (n % 3 === 0) oval(junk, 8616294, u + 0.18, 0.12, w, 0.24, 0.166, 0.2);
+    }
+    for (let n = 0; n < 5; n++) {
+      const a = (i + id + n) * 2.37;
+      const u = dir * (3.4 + 1.42 * Math.sin(a)), w = 2.14 * Math.cos(a);
+      if (n < 2) {
+        oval(junk, 2504502, u, 0.39, w, 0.48, 0.484, 0.428);
+        cyl(junk, 1780011, u, 0.88, w, 0.079, 0.149, 1.94);
+      } else if (n === 2) {
+        box(junk, 11036469, u, 0.38, w, 1.17, 0.745, 0.82);
+        box(junk, 14068842, u, 0.76, w, 0.245, 0.03, 0.823);
+        for (const sign2 of [-1, 1])
+          box(junk, 11632962, u + 0.55 * sign2, 0.89, w, 0.37, 0.033, 0.8).rotation.z = 0.46 * sign2;
+      } else {
+        cyl(junk, n === 3 ? 13941146 : steel, u, 0.125, w, 0.111, 0.36).rotation.z = 1.49;
+      }
+      box(junk, 15853515, u + 0.62, 0.047, w + 0.34, 0.38, 0.042, 0.27).rotation.y = a;
+    }
+    for (let n = 0; n < 3; n++)
+      box(junk, 8869424, dir * 1.93, 0.112 + n * 0.105, 1.43, 1.8, 0.105, 0.24).rotation.y = 0.49 * n;
+    bake(junk);
+    return { g, tree };
+  }
+  function create(world, v) {
+    const root = group(world, v.x, 0, v.z);
+    const patches = [0, 1, 2, 3].map((i) => patch(root, i, v.id));
+    return { root, patches };
+  }
+  function drawOvergrowth(world, sim) {
+    for (const v of venues) {
+      const s = sim.p.shops[v.id];
+      if (s && !clearing(s)) {
+        if (lots[v.id]) lots[v.id].root.visible = false;
+        continue;
+      }
+      const { root, patches } = lots[v.id] ??= create(world, v);
+      root.visible = true;
+      const progress = s ? 1 - remaining(s.work, sim.now) / s.work.seconds : 0;
+      patches.forEach(({ g, tree }, i) => {
+        const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
+        g.visible = r > 0;
+        if (!r) return;
+        g.scale.setScalar(r);
+        tree.rotation.z = 0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
+        tree.rotation.x = 0.026 * Math.cos(sim.time * 1.4 + i);
+      });
+    }
+  }
+
+  // src/art/crowd.js
+  var pose = new T.Object3D();
+  var tint = new T.Color();
+  var ellipsoid;
+  var block;
+  function startCrowd(world) {
+    if (!ellipsoid) {
+      const mat = new T.MeshStandardMaterial({ roughness: 0.9 });
+      const batch = (geometry) => {
+        const mesh = new T.InstancedMesh(geometry, mat, 3200);
+        mesh.frustumCulled = false;
+        mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+        world.add(mesh);
+        return mesh;
+      };
+      ellipsoid = batch(new T.SphereGeometry(1, 8, 6));
+      block = batch(new T.BoxGeometry(2, 2, 2));
+    }
+    ellipsoid.count = block.count = 0;
+  }
+  function endCrowd() {
+    for (const m of [block, ellipsoid])
+      if (m.count) {
+        m.instanceMatrix.needsUpdate = true;
+        m.instanceColor.needsUpdate = true;
+      }
+  }
+  var skinTones = [9523244, 12284490, 6305568, 15115635, 11561280, 7619377];
+  var colors = [15029563, 4041376, 16759864, 5401805, 13258866, 7774530];
+  function distant(kind, id, x, z, yaw, v, t, a, load2 = 0) {
+    const guest = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office2 = !guest && !crew2 && !chef2;
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    const skin = skinTones[id % 6], hair = id % 4 === 0 ? 7353878 : 2431254;
+    const shirt = guest ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
+    const apron = guest || office2 ? shirt : v.ink;
+    const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
+    const phase = (a == null ? void 0 : a.phase) || 0, swing = Math.sin(phase) * walking2;
+    const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
+    const reach = (a == null ? void 0 : a.reach) ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
+    const eat = sit && a.stage === "eat" ? 0.5 + 0.5 * Math.sin(t * 3.5) : 0;
+    const scale2 = crew2 || chef2 ? 1.18 : 1.1;
+    function part(mesh, c, u, y, f, w, h, d, ax = 0) {
+      const i = mesh.count++;
+      pose.position.set(x + scale2 * (u * cos + f * sin), y * scale2, z + scale2 * (f * cos - u * sin));
+      pose.rotation.set(ax, yaw, 0, "YXZ");
+      pose.scale.set(scale2 * w, scale2 * h, scale2 * d);
+      pose.updateMatrix();
+      mesh.setMatrixAt(i, pose.matrix);
+      mesh.setColorAt(i, tint.setHex(c));
+    }
+    const lean = sit ? 0.1 + eat * 0.06 : 0.056 * walking2;
+    part(ellipsoid, shirt, 0, hip + 0.27, lean, 0.282, 0.373, 0.207);
+    if (crew2 || chef2) part(ellipsoid, apron, 0, hip + 0.125, lean, 0.278, 0.252, 0.226);
+    for (const side of [-1, 1]) {
+      const sideStep = side * swing, leg = sit ? -1.33 : sideStep * 0.56;
+      const knee = -0.35 * Math.sin(leg), foot = knee + (sit ? 0 : -0.32 * Math.sin(leg + 0.24 * Math.abs(swing)));
+      part(
+        ellipsoid,
+        2306882,
+        side * 0.133,
+        hip - 0.166 * Math.cos(leg),
+        knee / 2,
+        0.117,
+        0.238,
+        0.118,
+        leg
+      );
+      part(
+        ellipsoid,
+        2700352,
+        side * 0.133,
+        sit ? 0.274 : 0.234,
+        (foot + knee) * 0.5,
+        0.089,
+        0.238,
+        0.097,
+        sit ? 0 : leg
+      );
+      part(
+        ellipsoid,
+        3154459,
+        side * 0.13,
+        0.082 + 0.091 * Math.max(0, sideStep),
+        foot + 0.045,
+        0.105,
+        0.075,
+        0.163
+      );
+      const use2 = chef2 || office2 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach * 0.43;
+      part(
+        ellipsoid,
+        shirt,
+        side * 0.293,
+        hip + 0.3,
+        lean + 0.15 * Math.sin(use2),
+        0.107,
+        0.195,
+        0.119,
+        -use2
+      );
+      part(
+        ellipsoid,
+        skin,
+        side * 0.303,
+        hip + 0.389 - 0.42 * Math.cos(use2) + reach * 0.15,
+        lean + 0.49 * Math.sin(use2),
+        0.087,
+        0.195,
+        0.096,
+        -use2 - 0.28
+      );
+    }
+    part(ellipsoid, skin, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
+    part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
+    if (guest && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
+    if (office2) part(block, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
+    if (chef2 || crew2) {
+      const cap = chef2 ? 16776169 : apron;
+      part(ellipsoid, cap, 0, hip + (chef2 ? 1.014 : 0.921), lean, 0.241, chef2 ? 0.167 : 0.097, 0.242);
+      if (crew2) part(ellipsoid, 1328452, 0, hip + 0.875, lean + 0.188, 0.19, 0.04, 0.168);
+    }
+    if (load2) {
+      part(ellipsoid, 16777195, 0, hip + 0.328, 0.515, 0.341, 0.054, 0.314);
+      if (a.load > 0) part(ellipsoid, 15635255, 0, hip + 0.412, 0.515, 0.206, 0.107, 0.19);
+    }
+  }
+
+  // src/art/work.js
+  var sites = [];
+  var yellow = 15770926;
+  var rubber = 2307386;
+  function sweeper(root) {
+    const vehicle = group(root);
+    const frame3 = group(vehicle);
+    box(frame3, rubber, 0, 0.31, 0, 1.28, 0.31, 1.64);
+    box(frame3, yellow, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
+    box(frame3, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
+    box(frame3, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
+    box(frame3, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
+    for (let side of [-1, 1]) {
+      for (let z of [-0.5, 0.46]) {
+        cyl(frame3, rubber, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
+        cyl(frame3, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
+      }
+      box(frame3, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
+    }
+    bake(frame3);
+    const brushes = [-1, 1].map((sign2) => {
+      const brush = group(vehicle, 0.506 * sign2, 0, 0.94);
+      cyl(brush, 1660753, 0, 0.163, 0, 0.514, 0.185, 0.75);
+      cyl(brush, gold, 0, 0.297, 0, 0.334, 0.123);
+      for (let n = 0; n < 6; n++)
+        box(brush, 6603697, 0, 0.142, 0, 1.12, 0.12, 0.059).rotation.y = n * Math.PI / 6;
+      return bake(brush);
+    });
+    const beacon = cyl(vehicle, 16735524, 0, 1.446, -0.33, 0.136, 0.214);
+    const patches = Array.from({ length: 4 }, (_, i) => {
+      const patch2 = group(root);
+      for (let j = 0; j < 16; j++) {
+        const x = Math.sin(j * 41) * 0.89, z = Math.cos(j * 12) * 0.54;
+        box(
+          patch2,
+          [12751687, 9856066, 6584180, 11178605][i],
+          x,
+          0.07 + j * 3e-3,
+          z,
+          0.26,
+          0.09,
+          0.16
+        ).rotation.y = j * 4;
+      }
+      return bake(patch2);
+    });
+    return (t, r, work) => {
+      vehicle.position.set(7.6 * Math.sin(t * 0.44), 0, -6.85 + 1.08 * Math.sin(t * 0.88));
+      vehicle.rotation.y = Math.atan2(Math.cos(t * 0.44), 0.28 * Math.cos(t * 0.88));
+      brushes[0].rotation.y = t * 10;
+      brushes[1].rotation.y = -t * 10;
+      beacon.visible = Math.sin(9 * t) > 0.05;
+      patches.forEach((o, index) => {
+        const point = siteFor({ key: "clean", index, id: work.job.id }).pad;
+        o.position.set(point.x - root.parent.position.x, 0, point.z - root.parent.position.z - 1.45);
+        o.visible = index >= work.helped && r < 0.96;
+      });
+    };
+  }
+  function fitters(root) {
+    const surface2 = group(root);
+    for (const side of [-1, 1]) {
+      for (let h of [0.24, 0.59]) box(surface2, yellow, 0, h, side * 0.72, 2.16, 0.141, 0.078);
+      for (let i = -3; i <= 3; i++)
+        box(surface2, rubber, i * 0.299, 0.59, side * 0.72, 0.146, 0.148, 0.089).rotation.z = -0.49;
+      for (let x of [-1, 1]) cyl(surface2, steel, x, 0.4, side * 0.72, 0.056, 0.82);
+    }
+    bake(surface2);
+    const stack = Array.from(
+      { length: 6 },
+      (_, n) => box(root, n % 2 ? wood : gold, 0, 0.13 + n * 0.176, 0, 1.76, 0.169, 1.18)
+    );
+    const hammer = group(root);
+    cyl(hammer, wood, 0, 0.45, 0, 0.067, 0.94);
+    box(hammer, steel, 0, 0.94, 0, 0.53, 0.24, 0.232);
+    box(hammer, rubber, -0.26, 0.94, 0, 0.124, 0.28, 0.27);
+    bake(hammer);
+    const pipe = group(root);
+    cyl(pipe, steel, 0, 0.25, 0, 0.074, 0.5);
+    cyl(pipe, 2988181, 0, 0.5, 0, 0.421, 0.102);
+    box(pipe, cream, 0, 0.6, 0, 0.83, 0.09, 0.119);
+    bake(pipe);
+    const sparks = Array.from({ length: 7 }, () => oval(root, 16763473, 0, 0, 0, 0.067, 0.061));
+    return (t, r, work) => {
+      const key2 = work.job.key, plumbing = key2 === "wash";
+      const lift = key2 === "table" && work.job.token.endsWith("-0") || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
+      const height = lift + 0.18 + 0.176 * Math.floor(r * 6);
+      stack.forEach((o, n) => {
+        o.visible = n < 1 + r * 6;
+        o.position.y = lift + 0.112 + n * 0.176;
+      });
+      pipe.visible = plumbing;
+      hammer.visible = !plumbing;
+      pipe.position.y = height;
+      pipe.rotation.y = t * 5.6;
+      hammer.position.set(0.66, height + 0.158, 0);
+      hammer.rotation.z = 0.86 + 0.55 * Math.sin(6.6 * t);
+      sparks.forEach((o, i) => {
+        const f = (t * 1.05 + i / 7) % 1;
+        o.position.set(
+          Math.cos(17 * i) * f * 0.8,
+          height + f * (1 - f) * 2.6,
+          Math.sin(17 * i) * f * 0.82
+        );
+        o.scale.setScalar((1 - f) * 0.091);
+      });
+    };
+  }
+  function create2(world) {
+    const base = group(world), clear = group(base), build = group(base);
+    return { base, clear, build, sweep: sweeper(clear), fit: fitters(build) };
+  }
+  function drawWork(world, sim) {
+    let count = 0;
+    for (const s of sim.p.shops) {
+      const w = s.work;
+      if (!w) continue;
+      const fx2 = sites[count] ??= create2(world);
+      count++;
+      const { at } = siteFor(w.job), land = w.job.key === "land";
+      fx2.base.visible = true;
+      fx2.base.position.set(at.x, 0, at.z);
+      fx2.clear.visible = land;
+      fx2.build.visible = !land;
+      const t = sim.time + s.id, r = 1 - remaining(w, sim.now) / w.seconds;
+      if (land) fx2.sweep(t, r, w);
+      else fx2.fit(t, r, w);
+    }
+    for (; count < sites.length; count++) sites[count].base.visible = false;
+  }
+
+  // src/art/floors.js
+  var hex = (n) => "#" + n.toString(16).padStart(6, "0");
+  function decal(p, mat, x, z, w, d, h = 6e-3) {
+    shape(p, geo.p, mat, x, h, z, w, d, 1).rotation.x = -Math.PI / 2;
+  }
+  function polygon(c, x, y, r, n, color, tilt = 0) {
+    c.beginPath();
+    for (let k = 0; k < n; k++) {
+      const t = k * 2 * Math.PI / n + tilt;
+      c.lineTo(x + Math.cos(t) * r, y + Math.sin(t) * r);
+    }
+    c.closePath();
+    c.fillStyle = color;
+    c.fill();
+  }
+  function ornate(c, x, y, r, base, accent, petals) {
+    for (const [size, color] of [
+      [1, base],
+      [0.946, "#efbd64"],
+      [0.906, base],
+      [0.742, accent],
+      [0.694, base]
+    ])
+      polygon(c, x, y, r * size, 64, color);
+    c.save();
+    c.translate(x, y);
+    for (let i = 0; i < petals; i++) {
+      c.rotate(2 * Math.PI / petals);
+      c.fillStyle = i % 2 ? "#ffeab2" : accent;
+      c.beginPath();
+      c.ellipse(0, -r * 0.421, r * 0.081, r * 0.257, 0, 0, Math.PI * 2);
+      c.fill();
+      polygon(c, 0, -r * 0.82, r * 0.055, 4, "#ffd07a");
+    }
+    polygon(c, 0, 0, r * 0.235, 32, "#eeb365");
+    polygon(c, 0, 0, r * 0.149, 12, base);
+    c.restore();
+  }
+  function tiles(c, colors2, span = 64) {
+    for (let y = 0; y < 1024; y += span)
+      for (let x = 0; x < 1024; x += span) {
+        c.fillStyle = colors2[(x / span + y / span) % 2];
+        c.fillRect(x + 1, y + 1, span - 2, span - 2);
+      }
+  }
+  function board(c, w, h, r) {
+    c.fillStyle = "#674126";
+    c.fillRect(0, 0, w, h);
+    for (let j = 0; j < 36; j++) {
+      for (let i = -1; i < 7; i++) {
+        c.fillStyle = (r === 1 ? ["#c18c58", "#d5a979", "#b77a49"] : ["#623829", "#774835", "#8b5641"])[(i + j * 2 + 3) % 3];
+        c.fillRect(i * 168 + j % 3 * 56, j * 30, 167, 29);
+      }
+    }
+  }
+  function finish2(c, w, h) {
+    c.globalAlpha = 0.092;
+    for (let i = 0; i < 16e3; i++) {
+      c.fillStyle = i % 2 ? "#401907" : "#fff5eb";
+      c.fillRect(i * 57.873 % w, i * 37.37 % h, 3 + Math.sin(i) * 3, 1.45);
+    }
+    c.globalAlpha = 1;
+  }
+  function floor(v, s) {
+    const r = s.style, base = hex(v.ink), accent = hex(v.accent);
+    return surface("hall" + v.id + r, 1024, 1024, (c, w, h) => {
+      c.fillStyle = "#b9a384";
+      c.fillRect(0, 0, w, h);
+      switch (v.id) {
+        case 0:
+          tiles(
+            c,
+            r === 1 ? ["#ffe4b6", "#f8d9a8"] : r === 2 ? ["#ffddb3", "#d57749"] : ["#edf7e6", "#78aa98"]
+          );
+          for (const a of [0, w - 34]) {
+            c.fillStyle = base;
+            c.fillRect(a, 0, 34, h);
+            for (let y = 0; y < h; y += 32) polygon(c, a + 17, y + 16, 11, 4, "#f7c467");
+          }
+          break;
+        case 1:
+          tiles(c, r === 1 ? ["#c66d3b", "#d98a4d"] : ["#c6814f", "#bf6131"], 128);
+          ornate(c, w / 2, h * 0.435, 152 + r * 17, "#872620", r === 3 ? "#ffbf37" : "#eb8736", 16);
+          if (r > 1)
+            for (let i = 0; i < 24; i++)
+              for (const y of [19, 1004]) ornate(c, 22 + i * 42.6, y, 18, "#773715", accent, 6);
+          break;
+        case 2:
+          c.fillStyle = "#efdeb5";
+          c.fillRect(0, 0, w, h);
+          for (let x = 0; x < 1024; x += 64)
+            for (let y = 0; y < 1024; y += 64) {
+              polygon(c, x + 32, y + 32, 30, 4, r === 1 ? "#c6ddc0" : "#9fc4b0");
+              if (r > 1) polygon(c, x, y, 10, 4, "#257272");
+            }
+          if (r > 1) ornate(c, 512, 790, 139, "#114650", "#58bd86", 12);
+          break;
+        case 3:
+          board(c, w, h, r);
+          for (let x = 0; x < 96; x += 32)
+            for (let y = 0; y < h; y += 32) {
+              c.fillStyle = (x + y) % 64 ? r === 1 ? "#ab5a42" : "#b2425b" : "#fff4dc";
+              c.fillRect(x, y, 32, 32);
+              c.fillRect(1024 - x - 32, y, 32, 32);
+            }
+          break;
+        case 4:
+          board(c, w, h, 2);
+          c.fillStyle = "#d2a04f";
+          c.fillRect(386, 0, 252, h);
+          c.fillStyle = r === 3 ? "#672137" : "#3f2841";
+          c.fillRect(393, 0, 238, h);
+          for (let y = 64; y < 1024; y += 128) {
+            for (const n of [52, 44, 33, 14])
+              polygon(
+                c,
+                512,
+                y,
+                n,
+                4,
+                [52, 14].includes(n) ? "#e0ac6e" : n === 33 ? "#a45753" : "#57213c"
+              );
+            for (let x of [410, 614]) polygon(c, x, y, 9, 4, "#ffcca1");
+          }
+          break;
+        case 5:
+          c.fillStyle = "#cd9b44";
+          c.fillRect(0, 0, w, h);
+          for (let x = 0; x < 1100; x += 63)
+            for (let y = -73; y < 1100; y += 73) {
+              const k = x / 63, l = y / 73;
+              polygon(
+                c,
+                x,
+                y + k % 2 * 36.5,
+                41,
+                6,
+                (r === 1 ? ["#ffd97b", "#ffeda1", "#ffe5a1"] : ["#a5dfcc", "#f6f3d8", "#d0efdb"])[(k + l + 3) % 3]
+              );
+            }
+          break;
+      }
+      if (r >= 2)
+        for (let i = 0; i < 6; i++) {
+          const [x, z] = plan(v).tables[i];
+          const X = 512 + x * 64, Y = (z + 0.25) / 10.5 * 1024;
+          if (v.id === 1 || v.id === 3) {
+            ornate(c, X, Y, v.id === 1 ? 111 : 106, r === 3 ? base : "#ac7352", accent, 12);
+          } else if (v.id === 5) {
+            for (const [a, col] of [
+              [126, "#0e534d"],
+              [118, "#eaae3a"],
+              [107, r === 3 ? "#187769" : "#ffd977"]
+            ])
+              polygon(c, X, Y, a, 6, col);
+          } else {
+            const width = [227, 202, 231, 200, 311, 200][v.id], height = v.id === 4 ? 227 : 260;
+            for (const [d, col] of [
+              [0, base],
+              [6, "#f5ba61"],
+              [13, r === 3 ? base : accent]
+            ]) {
+              c.fillStyle = col;
+              c.fillRect(X - width / 2 + d, Y - height / 2 + d, width - d * 2, height - d * 2);
+            }
+            if (r === 3)
+              for (const a of [-1, 1])
+                for (const b of [-1, 1])
+                  polygon(c, X + a * (width / 2 - 26), Y + b * (height / 2 - 26), 10, 4, "#edc587");
+          }
+        }
+      finish2(c, w, h);
+    });
+  }
+  function finishFloor(p, v, s) {
+    box(p, v.ink, 0, -0.173, 0, 23, 0.338, 20);
+    const tiles2 = surface("prep" + v.id, 512, 320, (c, w, h) => {
+      c.fillStyle = "#86796d";
+      c.fillRect(0, 0, w, h);
+      for (let x = 0; x < 512; x += 32)
+        for (let y = 0; y < 320; y += 32) {
+          c.fillStyle = (x + y) % 64 ? "#dcd8c9" : "#eee8db";
+          c.fillRect(x, y, 31, 31);
+        }
+      c.fillStyle = hex(v.ink);
+      c.fillRect(0, 165, w, 19);
+      c.fillStyle = "#e5b76d";
+      c.fillRect(0, 171, w, 3);
+    });
+    decal(p, tiles2, 0, -5.27, 16, 9.03);
+    decal(p, floor(v, s), 0, 4.5, 16, 10.5);
+    for (let x of [-9.65, 9.65]) {
+      decal(p, [timber, stone, timber, stone, timber, stone][v.id], x, 0, 3.24, 19.68);
+      for (let j of [-1, 1]) box(p, gold, x + j * 1.56, 0.022, 0, 0.066, 0.038, 19.6);
+    }
+    for (let z of [-0.75, 9.75, -9.77]) box(p, v.ink, 0, 0.02, z, 16, 0.017, 0.116);
+  }
+
+  // src/art/sites.js
+  function foundation(parent) {
+    const mat = surface("survey", 1024, 896, (c, w, h) => {
+      c.fillStyle = "#65998a";
+      c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 18e3; i++) {
+        c.fillStyle = i % 2 ? "#2340380c" : "#fff5cb17";
+        c.fillRect(i * 67.477 % w, i * 143.53 % h, 4, 3);
+      }
+      c.fillStyle = "#dfffee4d";
+      for (let n = 0; n < 24; n++) {
+        c.fillRect(n * w / 23, 0, 2, h);
+        c.fillRect(0, n * h / 20, w, 2);
+      }
+      c.strokeStyle = "#ffebaf";
+      c.setLineDash([22, 10]);
+      c.lineWidth = 5;
+      c.strokeRect(16, 16, w - 32, h - 32);
+    });
+    decal(parent, mat, 0, 0, 23, 20);
+  }
+  function outlines(parent, s) {
+    const v = venues[s.id];
+    const line = surface("blueprint", 256, 156, (c, w, h) => {
+      c.fillStyle = "#0c474465";
+      c.fillRect(0, 0, w, h);
+      c.strokeStyle = "#fffbe4";
+      c.lineWidth = 5;
+      c.setLineDash([17, 10]);
+      c.strokeRect(4, 4, w - 8, h - 8);
+      c.fillStyle = "#fffbe4";
+      c.fillRect(125, 59, 6, 38);
+      c.fillRect(109, 75, 38, 6);
+    });
+    line.transparent = true;
+    line.depthWrite = false;
+    for (let n = s.step; n < openingPlan(s).length; n++) {
+      const job = openingStep(s, n);
+      if (recruiting(job.key) || job.key === "table") continue;
+      const { at } = siteFor(job);
+      const w = job.key === "table" ? 2 : job.key === "wash" ? 1.55 : 3.5;
+      decal(parent, line, at.x - v.x, at.z - v.z, w, w === 2 ? 1.8 : 1.25, 0.052);
+    }
+  }
+  var marker;
+  function createMarker(world) {
+    const root = group(world), arrow = group(root);
+    const canvas = document.createElement("canvas");
+    canvas.width = 384;
+    canvas.height = 288;
+    const map = new T.CanvasTexture(canvas);
+    map.colorSpace = T.SRGBColorSpace;
+    decal(
+      root,
+      new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
+      0,
+      0,
+      2.97,
+      2.34,
+      0.083
+    );
+    const gold2 = new T.MeshBasicMaterial({ color: 16758045 });
+    for (const side of [-1, 1]) {
+      box(arrow, gold2, 0.187 * side, 0, 0, 0.613, 0.195, 0.203).rotation.z = side * 0.68;
+    }
+    return { root, arrow, map };
+  }
+  function paint(map, job, label, fraction) {
+    const c = map.image.getContext("2d");
+    c.clearRect(0, 0, 384, 288);
+    for (const [offset, fill] of [
+      [5, "#263732"],
+      [11, "#fffcce"],
+      [19, "#ffb735"],
+      [33, "#103e39"]
+    ]) {
+      c.fillStyle = fill;
+      c.beginPath();
+      if (c.roundRect) c.roundRect(offset, offset, 384 - 2 * offset, 288 - 2 * offset, 40 - offset);
+      else c.rect(offset, offset, 384 - 2 * offset, 288 - 2 * offset);
+      c.fill();
+    }
+    c.fillStyle = "#fece6a";
+    c.textAlign = "center";
+    c.font = "bold 49px Arial";
+    c.fillText(job.name.toUpperCase(), 192, 102, 267);
+    c.fillStyle = "#fffbe2";
+    c.font = "bold 96px Arial";
+    c.fillText(label, 192, 201, 270);
+    c.fillStyle = "#527972";
+    c.fillRect(65, 222, 254, 12);
+    c.fillStyle = "#ffca55";
+    c.fillRect(65, 222, 254 * fraction, 12);
+    map.needsUpdate = true;
+  }
+  function drawSite(world, sim) {
+    const job = currentJob(sim);
+    if (!job || job.key === "clean") {
+      if (marker) marker.root.visible = false;
+      return;
+    }
+    marker ??= createMarker(world);
+    const { root, map, arrow } = marker;
+    const { pad } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
+    const label = sim.unlimited ? "FREE" : "\u20B9" + due;
+    const stamp = job.id + "-" + job.token + "-" + label;
+    if (marker.stamp !== stamp) {
+      paint(map, job, label, 1 - due / job.cost);
+      marker.stamp = stamp;
+    }
+    root.visible = true;
+    root.position.set(pad.x, 0, pad.z);
+    arrow.visible = !onSite(sim, job);
+    arrow.position.set(0, 1.18 + 0.155 * Math.sin(sim.time * 5), -0.94);
+    return pad;
+  }
+
+  // src/art/upgrade.js
+  var fx;
+  function celebrate(sim, point, wide = false, hire = false) {
+    sim.upgrade = { point, wide, hire, start: sim.time };
+  }
+  function drawUpgrade(world, sim) {
+    if (!fx) {
+      const root = group(world);
+      const glow = new T.MeshBasicMaterial({
+        color: 16764247,
+        transparent: true,
+        depthWrite: false,
+        side: T.DoubleSide
+      });
+      const ring2 = new T.Mesh(new T.RingGeometry(0.962, 1, 56), glow);
+      root.add(ring2);
+      ring2.rotation.x = -Math.PI / 2;
+      ring2.position.y = 0.131;
+      const flakes = Array.from(
+        { length: 28 },
+        (_, i) => box(root, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
+      );
+      fx = { root, ring: ring2, glow, flakes };
+    }
+    const event = sim.upgrade;
+    const age = event ? sim.time - event.start : 10;
+    fx.root.visible = age < 1.86;
+    if (!fx.root.visible) return;
+    const t = Math.max(0, (age - 0.25) / 1.61);
+    const radius = event.wide ? 10.45 : event.hire ? 1.14 : 2.09;
+    fx.root.position.set(event.point.x, 0, event.point.z);
+    fx.ring.scale.setScalar(radius * (0.5 + 0.56 * Math.sqrt(t)));
+    fx.glow.opacity = Math.sin(Math.PI * t);
+    fx.flakes.forEach((m, i) => {
+      const u = Math.max(0, (t - i % 5 * 0.034) * 1.1), r = radius * (0.49 + 0.53 * u);
+      m.position.set(
+        Math.cos(i * 2.4) * r,
+        (event.wide ? 6 : 3.5) * Math.sin(Math.PI * u) + 0.2,
+        Math.sin(i * 2.4) * r
+      );
+      m.rotation.set(u * 7, i * 2 + u * 14, i + u * 8);
+      const size = Math.max(0, Math.sin(Math.PI * u)) * (event.wide ? 2 : 1);
+      m.scale.set(size * 0.089, size * 0.208, size * 0.056);
+    });
+  }
+
+  // src/art/details.js
+  var brass = 12416567;
+  var copper = 13328438;
+  function ring(p, c, x, y, z, r, t, vertical = false) {
+    const o = shape(p, geo["ring" + t] ??= new T.TorusGeometry(1, t, 5, 24), c, x, y, z, r, r, r);
+    if (!vertical) o.rotation.x = Math.PI / 2;
+    return o;
+  }
+  function hexagon(p, c, x, y, z, r, h) {
+    return shape(p, geo.hex ??= new T.CylinderGeometry(1, 1, 1, 6), c, x, y, z, r, h, r);
+  }
+  function pot(p, x, y, z, r, liquid, c = copper) {
+    cyl(p, c, x, y + 0.41 * r, z, 0.8 * r, r * 0.84, 1.21);
+    ring(p, gold, x, y + 0.83 * r, z, r * 0.97, 0.08);
+    cyl(p, liquid, x, y + 0.855 * r, z, r * 0.882, 0.015);
+    for (const k of [-1, 1]) ring(p, brass, x + k * 0.975 * r, y + r * 0.59, z, r * 0.261, 0.22, true);
+  }
+  function loaf(p, x, y, z, r) {
+    oval(p, 11886632, x, y, z, r, 0.54 * r, 0.76 * r);
+    for (let i = -1; i <= 1; i++)
+      oval(p, 16758115, x + i * 0.53 * r, y + 0.22 * r, z, r * 0.408, r * 0.44, r * 0.716);
+  }
+  function chai(p, x, y, z, r) {
+    cyl(p, cream, x, y + 0.58 * r, z, 0.77 * r, 1.16 * r, 1.22);
+    cyl(p, 11426337, x, y + 1.18 * r, z, 0.831 * r, 0.014);
+    ring(p, cream, x + 0.89 * r, y + 0.68 * r, z, r * 0.383, 0.24, true);
+  }
+  function jalebi(p, x, y, z, r) {
+    for (let k = 0; k < 5; k++)
+      ring(
+        p,
+        k % 2 ? 16093969 : 16755475,
+        x + 0.42 * r * Math.sin(k * 1.257),
+        y + 0.018 * (k % 2),
+        z + 0.42 * r * Math.cos(k * 1.257),
+        r * 0.501,
+        0.274
+      );
+  }
+  function leaf(p, x, y, z, r) {
+    oval(p, 4488249, x, y, z, 0.71 * r, 0.023, 0.414 * r);
+    box(p, 10140240, x, y + 0.025, z, r * 1.32, 0.019, 0.03);
+    for (let side of [-1, 1])
+      for (let k = -2; k <= 2; k++)
+        box(
+          p,
+          8234304,
+          x + k * r * 0.212,
+          y + 0.021,
+          z + side * r * 0.159,
+          0.018,
+          0.012,
+          r * 0.294
+        ).rotation.y = 0.43 * side;
+  }
+  function shade(p, x, y, z, color, r) {
+    cyl(p, brass, x, y + 0.025, z, 0.121, 0.059);
+    cyl(p, gold, x, y + 0.207, z, 0.024, 0.348);
+    oval(p, bulb, x, y + 0.426, z, r * 0.671, r * 0.83);
+    cyl(p, color, x, y + 0.52, z, r, r * 1.32, 0.597);
+    ring(p, gold, x, y + 0.521 - r * 0.66, z, r, 0.068);
+  }
+
+  // src/art/furniture.js
+  function terminal(p, x, z, rank2) {
+    box(p, dark, x, 1.18, z, 0.54, 0.07, 0.39);
+    box(p, steel, x, 1.3, z, 0.14, 0.29, 0.1);
+    box(p, dark, x, 1.53, z, 0.58 + rank2 * 0.061, 0.43, 0.1).rotation.x = -0.3;
+    box(p, 8903376, x, 1.54, z + 0.063, 0.48 + rank2 * 0.061, 0.325, 0.02).rotation.x = -0.3;
+    for (let i = 0; i < rank2; i++) box(p, cream, x - 0.13 + i * 0.14, 1.55, z + 0.085, 0.07, 0.14, 0.026);
+  }
+  function cabinets(p, x, z, w, ink, r = 1) {
+    shadow(p, x, z, w * 1.5, 2.2);
+    box(p, wood, x, 0.52, z, w, 0.98, 1.01);
+    box(p, ink, x, 0.56, z + 0.04, w - 0.07, 0.84, 1.04);
+    for (let a = -w * 0.5 + 0.23; a < w * 0.49; a += 0.29)
+      box(p, r >= 2 ? gold : wood, x + a, 0.54, z + 0.57, 0.044, 0.78, 0.043);
+    box(p, r === 3 ? gold : wood, x, 1, z, w + 0.1, 0.105, 1.14);
+    box(p, r === 3 ? stone : cream, x, 1.096, z, w + 0.18, 0.124, 1.19);
+  }
+  function office(p, v, s, hr2, dispatch) {
+    cabinets(p, -8, -5.49, 1.86, 3426407, s.style);
+    terminal(p, -7.65, -5.52, 2);
+    if (hr2) {
+      box(p, wood, -8, 1.2, -8.39, 1.91, 2.4, 0.463);
+      for (let j = 0; j < 3; j++) {
+        box(p, gold, -8, 0.517 + j * 0.64, -8.153, 1.88, 0.04, 0.254);
+        for (let i = 0; i < 7; i++)
+          box(
+            p,
+            [cream, v.ink, v.accent][(i + j) % 3],
+            -8.79 + i * 0.243,
+            0.795 + j * 0.64,
+            -8.171,
+            0.211,
+            0.5,
+            0.244
+          );
+      }
+      for (let i = 0; i < s.training + 1; i++)
+        box(p, i % 2 ? cream : v.accent, -8.47, 1.198 + i * 0.081, -5.42, 0.595, 0.069, 0.427);
+    }
+    if (dispatch) {
+      cabinets(p, 8, -6.4, 1.62, v.ink, s.delivery);
+      for (let i = 0; i < s.delivery; i++) {
+        box(p, 14259028, 8, 1.336 + i * 0.44, -6.38, 1.03, 0.428, 0.717);
+        box(p, cream, 8, 1.336 + i * 0.44, -6.38, 0.198, 0.432, 0.728);
+      }
+    }
+  }
+
+  // src/art/stations.js
+  var cookHeight = [1.34, 1.58, 1.26, 1.216, 1.573, 1.44];
+  var body = [1064512, 7744790, 1656424, 13197935, 3416373, 553578];
+  function stove(root, v, s, x, z) {
+    const r = s.kitchen, g = group(root, x, 0, z);
+    cabinets(g, 0, 0, 3.36, r === 1 ? wood : body[v.id], r);
+    const p = group(g, -0.61, 0, 0);
+    if (v.id === 0) {
+      box(p, steel, 0, 1.19, 0, 1.658, 0.07, 1.031);
+      cyl(p, dark, 0, 1.265, 0, 0.503, 0.128);
+      box(p, wood, 0.56, 1.31, 0, 0.52, 0.081, 0.109);
+      for (let i = 0; i < r; i++) loaf(p, -0.85, 1.369, i * 0.31 - 0.32, 0.144);
+    } else if (v.id === 1) {
+      pot(p, 0, 1.16, 0, 0.483, 11363625, brass);
+      const h = 0.67 + r * 0.19;
+      cyl(p, brass, -0.796, 1.16 + h / 2, 0, 0.264, h, 1.13);
+      oval(p, gold, -0.796, 1.158 + h, 0, 0.33, 0.206);
+      for (let dy of [0.1, h - 0.074]) ring(p, copper, -0.796, 1.16 + dy, 0, 0.292, 0.091);
+      box(p, brass, -0.796, 1.396, 0.319, 0.113, 0.116, 0.228);
+      if (r > 1) for (let i = 0; i < r; i++) chai(p, 1.073 + i * 0.31, 1.16, -0.361, 0.118);
+    } else if (v.id === 2) {
+      box(p, steel, 0, 1.19, 0, 1.994, 0.069, 1.031);
+      box(p, 2633524, 0, 1.229, 0, 1.925, 0.049, 0.984);
+      cyl(p, cream, -0.621, 1.263, 0, 0.267, 0.025);
+      for (let j = 0; j < r; j++)
+        pot(p, 1.26 + 0.314 * j, 1.16, -0.36, 0.132, [11355432, 15963705, 16447454][j], steel);
+    } else if (v.id === 3) {
+      box(p, timber, 0, 1.189, 0, 1.824, 0.054, 0.876);
+      const h = 1.073 + r * 0.213;
+      box(g, richClay(r), 1.446, 1.16 + h * 0.408, -0.251, 0.651, h * 0.811, 0.689);
+      oval(g, richClay(r), 1.446, 1.16 + h * 0.766, -0.251, 0.33, 0.343, 0.353);
+      box(g, dark, 1.446, 1.16 + h * 0.51, 0.111, 0.566, h * 0.585, 0.043);
+      for (let i = 0; i < r; i++) {
+        box(g, bulb, 1.446, 1.516 + i * 0.282, 0.15, 0.51, 0.045, 0.083);
+        loaf(g, 1.446, 1.607 + i * 0.282, 0.153, 0.17);
+      }
+      cyl(p, timber, -0.67, 1.33, 0.023, 0.092, 0.861).rotation.x = 1.571;
+    } else if (v.id === 4) {
+      pot(p, 0, 1.16, 0, 0.479, 11155730);
+      for (const a of [-1, 1]) pot(p, a * 0.738, 1.16, 0.045, 0.219, a > 0 ? 15254072 : 6722109);
+    } else {
+      cyl(p, dark, 0, 1.198, 0, 0.47, 0.09);
+      cyl(p, steel, 0, 1.302, 0, 0.431, 0.204, 1.162);
+      cyl(p, 15110673, 0, 1.408, 0, 0.461, 0.018);
+      pot(p, -0.802, 1.16, 0.03, 0.256, 16558625, steel);
+    }
+    if (r > 1) {
+      const back = group(g, 0, 0, -8.645 - z);
+      if (v.id === 4 || v.id === 2) {
+        cyl(back, v.id === 4 ? copper : brass, -0.48, 2.986, 0, 1.085, 0.54, 0.371).scale.z = 0.628;
+        cyl(back, dark, -0.48, 3.387, 0, 0.327, 0.423);
+        box(back, gold, -0.48, 2.723, 0.395, 1.542, 0.061, 0.125);
+      } else {
+        box(back, body[v.id], 0, 2.613, 0, 3.255, 0.44, 0.461);
+        box(back, bulb, 0, 2.387, 0.228, 3.19, 0.076, 0.128);
+        for (let i = -3; i <= 3; i++) {
+          cyl(back, i % 2 ? cream : v.accent, i * 0.397, 3.019, 0, 0.125, 0.381);
+          cyl(back, brass, i * 0.397, 3.236, 0, 0.142, 0.063);
+        }
+      }
+      for (let i = 0; i < r + 1; i++)
+        cyl(g, i % 2 ? gold : dark, -1.31 + 0.315 * i, 0.905, 0.585, 0.087, 0.105).rotation.x = 1.57;
+    }
+    if (r === 3) {
+      box(g, bulb, 0, 0.158, 0.598, 3.36, 0.067, 0.071);
+      for (const a of [-1, 1]) box(g, brass, 1.613 * a, 0.592, 0.591, 0.132, 0.896, 0.087);
+    }
+  }
+  function richClay(r) {
+    return [0, 12016698, 8731956, 9053e3][r];
+  }
+  function counter(root, v, r, x, z) {
+    const g = group(root, x, 0, z);
+    const w = 2.75 + r * 0.209;
+    cabinets(g, 0, 0, w - 0.16, r > 1 ? body[v.id] : v.ink, r);
+    terminal(g, 1.013, 0, r);
+    if (v.id === 0) {
+      for (const a of [-1, 1]) {
+        cyl(g, dark, a * 1.05, 0.344, 0.522, 0.324, 0.193).rotation.x = 1.571;
+        cyl(g, steel, a * 1.05, 0.344, 0.645, 0.18, 0.048).rotation.x = 1.571;
+      }
+    } else if (v.id === 1) {
+      for (let k = 0; k < r + 1; k++) chai(g, -1.34 + 0.364 * k, 1.164, 0.427, 0.132);
+      ring(g, gold, 0, 0.624, 0.603, 0.306, 0.154, true);
+    } else if (v.id === 2) {
+      leaf(g, 0.329, 1.161, 0.329, 0.58);
+      for (let i = 0; i < r + 1; i++)
+        pot(g, -1.323 + i * 0.365, 1.16, 0.411, 0.151, [15104801, 15526572, 5343808, 11950371][i], steel);
+    } else if (v.id === 3 || v.id === 5) {
+      box(g, v.id === 3 ? 14392676 : 16761980, -0.13, 0.634, 0.602, 2.731, 0.685, 0.231);
+      for (let j = 0; j < r; j++) {
+        const y = 0.326 + j * 0.221;
+        box(g, wood, -0.13, y, 0.632, 2.75, 0.035, 0.318);
+        for (let k = 0; k < 7; k++) {
+          if (v.id === 3) loaf(g, -1.303 + 0.381 * k, y + 0.098, 0.77, 0.16);
+          else jalebi(g, -1.303 + 0.38 * k, y + 0.11, 0.789, 0.141);
+        }
+      }
+      if (v.id === 5)
+        for (const a of [-1, 1]) {
+          const o = hexagon(g, gold, 1.49 * a, 0.676, 0.611, 0.166, 0.087);
+          o.rotation.x = 1.57;
+        }
+    } else {
+      for (let j = 0; j < r; j++) {
+        oval(g, copper, -1.217 + j * 0.509, 1.175, 0.38, 0.228, 0.168, 0.197);
+        cyl(g, gold, -1.217 + j * 0.509, 1.354, 0.38, 0.058, 0.099);
+      }
+    }
+    if (r > 1) {
+      const h = r === 3 ? 2.22 : 2.081;
+      for (let side of [-1, 1])
+        cyl(g, r === 3 ? gold : wood, -0.537 + side * 1.01, (h + 1.16) / 2, -0.379, 0.049, h - 1.16);
+      box(g, body[v.id], -0.536, h, -0.144, 2.204, 0.128, 0.653);
+      box(g, bulb, -0.536, h - 0.076, 0.195, 2.19, 0.081, 0.074);
+      if (r === 3) {
+        for (let k = -3; k <= 3; k++) {
+          const x2 = -0.536 + k * 0.322;
+          if (v.id === 1 || v.id === 3)
+            oval(g, k % 2 ? cream : v.accent, x2, h + 0.086, 0.081, 0.169, 0.139, 0.331);
+          else box(g, k % 2 ? v.accent : gold, x2, h + 0.083, 0, 0.321, 0.103, 0.805).rotation.x = 0.128;
+        }
+        box(g, gold, 0, 0.106, 0.593, w, 0.102, 0.087);
+      }
+    }
+  }
+  function kitchen(p, v, s) {
+    for (const [x, z] of fixturesAt(s, "kitchen")) stove(p, v, s, x, z);
+    for (const [x, z] of fixturesAt(s, "counter")) counter(p, v, s.counter, x, z);
+    if (s.wash) {
+      cabinets(p, -8, -2.85, 1.46, steel, s.wash);
+      box(p, dark, -8, 1.17, -2.85, 1.074, 0.049, 0.72);
+      for (let i = 0; i < s.wash; i++) {
+        cyl(p, steel, -8.42 + i * 0.39, 1.44, -3.21, 0.039, 0.55);
+        box(p, steel, -8.42 + i * 0.39, 1.71, -3.046, 0.088, 0.088, 0.39);
+      }
+      if (s.wash > 1) {
+        for (const side of [-1, 1]) box(p, steel, -8 + side * 0.658, 1.641, -3.26, 0.082, 1.057, 0.1);
+        box(p, steel, -8, 2.19, -3.11, 1.425, 0.086, 0.571);
+        for (let a = 0; a < s.wash; a++)
+          for (let i = 0; i < s.wash; i++)
+            cyl(p, cream, -8.451 + a * 0.443, 2.256 + i * 0.063, -3.12, 0.208, 0.057);
+      }
+    }
+    if (!s.counter) return;
+    cabinets(p, 8, -2.85, 1.44, v.ink, s.style);
+    terminal(p, 7.85, -2.8, s.style);
+  }
+
+  // src/art/dining.js
+  function table(root, v, i, r) {
+    const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, r), rich = r === 3;
+    shadow(p, 0, -0.27, w * 1.59, 2.74);
+    const top = [timber, timber, stone, 1651768][r];
+    const trim = rich ? gold : wood;
+    const chair = r === 1 ? 0.7 : r === 2 ? 1.18 : 1.68;
+    const fabric = [v.ink, wood, v.accent, v.ink][r];
+    const legs = v.id === 2 || v.id === 4 || v.id === 0;
+    if (legs)
+      for (const a of [-1, 1]) {
+        box(p, trim, a * w * 0.367, 0.504, 0, 0.117, 0.934, 0.742);
+        box(p, v.ink, a * w * 0.367, 0.36, 0, 0.137, 0.179, 0.786);
+      }
+    else {
+      cyl(p, trim, 0, 0.104, 0, 0.409, 0.157);
+      cyl(p, rich ? brass : dark, 0, 0.555, 0, 0.086 + r * 0.023, 0.92);
+      if (rich) oval(p, gold, 0, 0.255, 0, 0.239, 0.2);
+    }
+    if (v.id === 0) {
+      box(p, steel, 0, 1, 0, w, 0.143, 1.152);
+      box(p, rich ? v.ink : r === 2 ? 15289894 : timber, 0, 1.074, 0, w - 0.08, 0.035, 1.09);
+      if (r > 1) for (let k = -1; k <= 1; k++) box(p, cream, k * 0.101, 1.095, 0, 0.063, 0.012, 1.08);
+      for (let j = 0; j < r; j++) {
+        cyl(p, [11479063, 15185192, 4225090][j], -0.438 + j * 0.178, 1.223, 0.34, 0.072, 0.244);
+        cyl(p, cream, -0.438 + j * 0.178, 1.382, 0.34, 0.041, 0.094, 0.42);
+      }
+    } else if (v.id === 1) {
+      cyl(p, trim, 0, 1.007, 0, w / 2, 0.15);
+      cyl(p, rich ? 16772046 : top, 0, 1.083, 0, w * 0.476, 0.027);
+      if (rich)
+        for (let k = 0; k < 10; k++) {
+          const a = k * Math.PI / 5;
+          oval(
+            p,
+            13398325,
+            0.57 * Math.sin(a),
+            1.101,
+            0.57 * Math.cos(a),
+            0.068,
+            0.014,
+            0.145
+          ).rotation.y = a;
+        }
+      chai(p, -0.37, 1.109, 0.111, 0.124);
+      if (r > 1) {
+        oval(p, v.accent, 0.34, 1.31, 0.202, 0.206, 0.205);
+        cyl(p, brass, 0.34, 1.519, 0.202, 0.15, 0.051);
+        cyl(p, copper, 0.556, 1.392, 0.202, 0.083, 0.296, 0.61).rotation.z = -0.8;
+        ring(p, brass, 0.143, 1.361, 0.2, 0.109, 0.222, true);
+      }
+    } else if (v.id === 2) {
+      for (let j = -2; j <= 2; j++) box(p, rich ? 6894366 : timber, 0, 1, j * 0.215, w, 0.168, 0.202);
+      leaf(p, 0, 1.091, 0, w * 0.56);
+      for (const side of [-1, 1]) {
+        box(p, rich ? gold : wood, w * 0.458 * side, 1.093, 0, 0.061, 0.024, 1.064);
+        for (let j = 0; j < r; j++) {
+          cyl(p, steel, side * w * 0.374, 1.165, 0.29 - j * 0.248, 0.106, 0.141, 1.12);
+          cyl(
+            p,
+            [16094504, 15199684, 4749111][j],
+            side * w * 0.374,
+            1.242,
+            0.29 - j * 0.248,
+            0.094,
+            0.015
+          );
+        }
+      }
+    } else if (v.id === 3) {
+      cyl(p, trim, 0, 0.988, 0, w * 0.5, 0.147).scale.z = 0.78;
+      cyl(p, r === 1 ? timber : stone, 0, 1.069, 0, w * 0.483, 0.056).scale.z = 0.77;
+      if (r > 1) box(p, rich ? 13453153 : 16234657, 0, 1.103, 0, 0.38, 0.01, 1.008);
+      oval(p, wood, -0.32, 1.14, 0.26, 0.214, 0.071, 0.183);
+      loaf(p, -0.32, 1.258, 0.26, 0.184);
+    } else if (v.id === 4) {
+      box(p, wood, 0, 1.006, 0, w, 0.135, 1.166);
+      box(p, rich ? 5055562 : 4269892, 0, 1.085, 0, w + 0.027, 0.033, 1.186);
+      if (r > 1) box(p, 12285003, 0, 1.107, 0, w, 0.015, 0.46);
+      for (let side of [-1, 1]) {
+        box(p, cream, 0.518 * side, 1.13, -0.18, 0.207, 0.037, 0.34);
+        cyl(p, brass, 0.678 * side, 1.23, 0.154, 0.031, 0.255);
+        cyl(p, gold, 0.678 * side, 1.382, 0.154, 0.052, 0.15, 1.78);
+      }
+    } else {
+      hexagon(p, trim, 0, 0.99, 0, w * 0.55, 0.142).scale.z = w * 0.437;
+      hexagon(p, r === 1 ? timber : r === 2 ? 16759603 : 1146484, 0, 1.072, 0, w * 0.524, 0.059).scale.z = w * 0.419;
+      if (r > 1) hexagon(p, cream, 0, 1.11, 0, 0.405, 0.031);
+      jalebi(p, -0.34, 1.171, 0.187, 0.157);
+    }
+    if (r === 1) {
+      cyl(p, dark, 0, 0.252, -0.96, 0.108, 0.48);
+      cyl(p, wood, 0, 0.487, -0.96, 0.359, 0.148);
+      if (v.id === 2 || v.id === 4) box(p, wood, 0, 0.821, -1.263, 0.712, 0.663, 0.109);
+    } else {
+      const curved = [1, 3, 5].includes(v.id);
+      box(p, trim, 0, 0.255, -0.96, chair, 0.415, 0.6);
+      box(p, fabric, 0, 0.497, -0.96, chair + 0.062, 0.171, 0.66);
+      for (let j = -2; j <= 2; j++) {
+        const a = curved ? j * 0.29 : 0;
+        const panel = group(p, j * chair * 0.197, 0.842, -1.287 + (curved ? j * j * 0.045 : 0));
+        panel.rotation.y = -a;
+        const h = rich ? 1.072 : 0.79;
+        box(panel, fabric, 0, 0, 0, 0.212 * chair, h, 0.114);
+        box(panel, trim, 0, h * 0.5, 0, 0.214 * chair, 0.055, 0.151);
+        if (rich) {
+          box(panel, v.id === 0 ? cream : v.accent, 0, 0.146, 0.069, chair * 0.126, 0.389, 0.027);
+          oval(panel, gold, 0, 0.149, -0.074, 0.033, 0.039, 0.024);
+        }
+      }
+      if (rich)
+        for (const a of [-1, 1]) box(p, v.accent, a * chair * 0.47, 0.65, -0.95, 0.147, 0.38, 0.619);
+    }
+    if (rich && v.id !== 1) shade(p, w * 0.36, 1.112, 0.31, v.id === 4 ? 16562540 : cream, 0.156);
+  }
+
+  // src/art/frontage.js
+  function marque(p, v, r) {
+    const m = surface("logo" + v.id + r, 1024, 202, (c, w2, h) => {
+      c.fillStyle = hex(v.ink);
+      c.fillRect(0, 0, w2, h);
+      c.fillStyle = "#fff0c8";
+      c.textAlign = "center";
+      c.font = v.id === 0 || v.id === 5 ? "900 92px Arial" : v.id === 3 ? "italic bold 108px Georgia" : "bold 102px Georgia";
+      c.fillText(v.id === 3 ? v.name : v.name.toUpperCase(), 512, 116, 928);
+      c.font = "bold 30px Arial";
+      c.fillStyle = "#ffcf83";
+      c.fillText(v.dish.toUpperCase().split("").join(" "), 512, 173);
+      c.strokeStyle = "#ecc77c";
+      c.lineWidth = 5;
+      c.strokeRect(6, 6, w2 - 12, h - 12);
+      if (r === 3) {
+        c.lineWidth = 1.5;
+        c.strokeRect(15, 15, w2 - 30, h - 30);
+      }
+    });
+    const w = 6.7 + r * 0.655;
+    const point = group(p, 0, 3.654 + r * 0.178, -8.079);
+    point.rotation.x = -0.498;
+    box(point, wood, 0, 0, -0.127, w + 0.13, w * 0.206, 0.198);
+    shape(point, geo.p, m, 0, 0, 0.012, w, w * 0.196, 1);
+    if (r === 3) for (let k = -6; k <= 6; k++) oval(point, bulb, k * 0.66, 1.01, 0, 0.066, 0.066);
+  }
+  function emblem(parent, v) {
+    const p = group(parent, 0, 3.367, -8.27);
+    switch (v.id) {
+      case 0:
+        for (const [c, y, h] of [
+          [13795370, 0, 0.17],
+          [6722360, 0.16, 0.109],
+          [12536341, 0.308, 0.176],
+          [16760399, 0.498, 0.292]
+        ])
+          oval(p, c, 0, y, 0, 0.707, h, 0.483);
+        break;
+      case 1:
+        chai(p, 0, 0, 0, 0.64);
+        break;
+      case 2:
+        for (let i = -1; i <= 1; i++)
+          cyl(p, 16756814, 0.133 * i, 0.43 + i * 0.172, 0.132 * i, 0.196, 1.566, 0.742).rotation.z = 1.388;
+        break;
+      case 3:
+        loaf(p, 0, 0.322, 0, 0.812);
+        break;
+      case 4:
+        pot(p, 0, 0, 0, 0.782, 12605222);
+        break;
+      case 5: {
+        const g = group(p, 0, 0.354, 0);
+        g.rotation.x = 1.101;
+        jalebi(g, 0, 0, 0, 0.765);
+        break;
+      }
+    }
+  }
+  function facade(p, v, s, lv) {
+    const r = s.style;
+    box(p, v.ink, 0, 1.53, -9.341, 17.96, 3.154, 0.49);
+    const c = [wood, 10306598, 1263684, 14187120, 3676975, 29541][v.id];
+    for (let j = -12; j <= 12; j++) {
+      const x = j * 0.708;
+      box(p, j % 2 ? c : v.ink, x, 1.56, -9.015, 0.661, 3.08, 0.107);
+      if (v.id === 0 || v.id === 3) {
+        const cloth = j % 2 ? v.accent : cream;
+        box(p, cloth, x, 3.066, -8.331, 0.709, 0.17, 1.686).rotation.x = 0.196;
+        if (v.id === 3) oval(p, cloth, x, 2.781, -7.512, 0.352, 0.312, 0.128);
+        else box(p, cloth, x, 2.798, -7.498, 0.709, 0.307, 0.104);
+      }
+      if ((v.id === 2 || v.id === 4) && r >= 2) {
+        const col = v.id === 2 ? 10377521 : copper;
+        box(p, col, x, 3.24, -8.72, 0.698, 0.185, 1.244).rotation.x = 0.193;
+        box(p, col, x, 3.379, -8.72, 0.098, 0.194, 1.272).rotation.x = 0.193;
+      }
+      if (v.id === 5)
+        hexagon(
+          p,
+          j % 2 ? gold : v.accent,
+          x,
+          3.044 + (j % 2 ? 0.378 : 0),
+          -8.568,
+          0.455,
+          0.231
+        ).rotation.x = 1.571;
+    }
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 3.42;
+      if (v.id === 1 || v.id === 4) {
+        const arch = group(p, x, 2.263, -8.727);
+        ring(arch, v.id === 1 ? 16758068 : copper, 0, 0, 0, 1.605, 0.093, true);
+        for (const side of [-1, 1]) box(arch, brass, side * 1.605, -1.075, 0, 0.151, 2.24, 0.181);
+        if (v.id === 1) {
+          oval(p, copper, x, 3.367, -8.763, 1.65, 0.771, 0.856);
+          cyl(p, gold, x, 4.144, -8.762, 0.152, 0.683, 0.12);
+        }
+      }
+    }
+    for (let side of [-1, 1]) {
+      if (v.id === 2) {
+        for (let a of [-1, 1]) {
+          box(p, 7550750, side * 6.61 + a * 0.982, 3.722, -8.63, 2.363, 0.325, 1.048).rotation.z = -a * 0.406;
+          box(p, gold, side * 6.61 + a * 0.982, 3.692, -8.056, 2.363, 0.129, 0.081).rotation.z = -a * 0.406;
+        }
+      }
+      if (r === 3) {
+        const sign2 = group(p, side * 6.53, 0, 0);
+        if (v.id === 1) sign2.position.y = 0.674;
+        emblem(sign2, v);
+      }
+      for (const x of [4.74, 8.74]) {
+        box(p, wood, side * x, 1.717, -8.89, 0.216, 3.62, 0.236);
+        box(p, gold, side * x, 2.135, -8.89, 0.282, 0.149, 0.291);
+      }
+      if (r >= 2)
+        for (let j = 0; j < 4; j++) {
+          const z = j * 4.63 - 6.96;
+          box(p, c, side * 11.263, 0.388, z, 0.324, 0.781, 4.047);
+          box(p, gold, side * 11.263, 0.826, z, 0.35, 0.098, 4.073);
+          if (r === 3) {
+            const x = side * 11.263;
+            cyl(p, brass, x, 1.102, z, 0.052, 0.613);
+            if (v.id === 1 || v.id === 5) {
+              oval(p, v.accent, x, 1.612, z, 0.256, 0.379);
+              ring(p, gold, x, 1.391, z, 0.222, 0.083);
+            } else {
+              oval(p, bulb, x, 1.543, z, 0.184, 0.255);
+              cyl(p, v.ink, x, 1.81, z, 0.284, 0.187, 0.101);
+            }
+          }
+        }
+      for (let k = 0; k < Math.floor(lv / 5); k++) {
+        const x = side * (4.747 + k * 0.73);
+        cyl(p, gold, x, 2.874, -7.716, 0.024, 0.489);
+        oval(p, bulb, x, 2.602, -7.716, 0.109, 0.133);
+      }
+    }
+    marque(p, v, r);
+  }
+
+  // src/art/land.js
+  function vacant(parent, v, next) {
+    const mat = surface("grass-" + next, 1024, 896, (c, w, h) => {
+      c.fillStyle = next ? "#7eab68" : "#789877";
+      c.fillRect(0, 0, w, h);
+      for (let j = 0; j < 14; j++) {
+        c.fillStyle = j % 2 ? "#fbfec40a" : "#36532b0d";
+        c.fillRect(0, j * 64, w, 64);
+      }
+      for (let j = 0; j < 18e3; j++) {
+        c.fillStyle = j % 3 ? "#a7ca7b3b" : "#27492324";
+        c.fillRect(j * 136.627 % w, j * 79.321 % h, 4, 6);
+      }
+      c.strokeStyle = next ? "#f3d792" : "#c5d6ad";
+      c.lineWidth = 5;
+      c.setLineDash([24, 15]);
+      c.strokeRect(16, 16, w - 32, h - 32);
+    });
+    decal(parent, mat, 0, 0, 23, 20, 0.015);
+  }
+
+  // src/art/street.js
+  function carModel(parent, index) {
+    let g = group(parent), p = group(g), van = index % 5 === 2, taxi = index % 4 === 0;
+    let enamel = taxi ? 16035111 : [3237513, 11813424, 15787991, 3499357, 15525597, 3424089][index % 6], glass = 2506576;
+    shadow(p, 0.12, 0.06, 5.6, 2.68);
+    box(p, 1583153, 0, 0.37, 0, 3.92, 0.18, 1.67);
+    box(p, enamel, 0, 0.642, 0, 4.08, 0.49, 1.74);
+    box(p, enamel, 0.91, 0.914, 0, 1.95, 0.075, 1.64);
+    let roof = van ? 1.97 : 1.49;
+    if (van) {
+      box(p, enamel, -0.724, 1.36, 0, 2.56, 1.14, 1.737);
+      box(p, glass, 0.94, 1.252, 0, 0.83, 0.664, 1.694);
+      box(p, glass, 1.53, 1.244, 0, 0.1, 0.82, 1.69).rotation.z = 0.446;
+      box(p, enamel, -0.294, 1.729, 0, 3.4, 0.18, 1.76);
+    } else {
+      box(p, glass, -0.21, 1.126, 0, 1.95, 0.58, 1.605);
+      box(p, glass, 0.947, 1.15, 0, 0.77, 0.125, 1.586).rotation.z = -0.802;
+      box(p, glass, -1.36, 1.166, 0, 0.7, 0.13, 1.59).rotation.z = 0.868;
+      box(p, enamel, -0.214, roof - 0.048, 0, 2.05, 0.116, 1.645);
+    }
+    for (let v of [-1, 1]) {
+      box(p, steel, 0, 0.46, v * 0.877, 3.88, 0.05, 0.027);
+      box(p, enamel, 0.697, 1.011, v * 0.907, 0.205, 0.121, 0.16);
+      if (!van) {
+        box(p, enamel, -0.192, 1.15, v * 0.81, 0.082, 0.55, 0.034);
+        box(p, dark, -0.944, 0.82, v * 0.875, 0.137, 0.035, 0.023);
+        box(p, dark, 0.022, 0.82, v * 0.875, 0.137, 0.035, 0.023);
+      } else box(p, 1341295, -0.734, 1.437, v * 0.884, 2.5, 0.16, 0.02);
+      box(p, bulb, 2.049, 0.713, v * 0.576, 0.04, 0.175, 0.417);
+      box(p, 13250584, -2.052, 0.689, v * 0.616, 0.043, 0.198, 0.35);
+      for (let x of [-1.29, 1.29]) {
+        cyl(p, dark, x, 0.334, v * 0.832, 0.343, 0.191).rotation.x = 1.571;
+        cyl(p, steel, x, 0.334, v * 0.942, 0.191, 0.059).rotation.x = 1.571;
+        cyl(p, dark, x, 0.334, v * 0.98, 0.087, 0.024).rotation.x = 1.571;
+      }
+    }
+    if (taxi) {
+      box(p, dark, 0, 1.54, 0, 0.32, 0.085, 0.634);
+      box(p, bulb, 0, 1.664, 0, 0.23, 0.169, 0.55);
+    }
+    box(p, 1517107, 2.048, 0.588, 0, 0.035, 0.23, 0.65);
+    box(p, cream, 2.084, 0.432, 0, 0.022, 0.121, 0.431);
+    bake(p);
+    return g;
+  }
+  function highStreet(p) {
+    const asphalt = grain("asphalt", "#384452", "#0c1623", 0);
+    box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
+    for (let side of [-1, 1]) {
+      let z = -13.25 + side * 3.44;
+      box(p, 12371389, 0, -0.133, z + side * 1.29, 150, 0.22, 2.88);
+      for (let j = -54; j <= 54; j++) {
+        box(p, j % 2 ? 15905342 : 2569280, j * 1.2, -0.084, z, 1.19, 0.164, 0.228);
+        box(p, 16379091, j * 2.5, -0.133, z - side * 0.38, 2.49, 0.014, 0.069);
+        box(p, 10334121, j * 1.2, -0.017, z + side * 1.4, 0.02, 0.013, 2.62);
+      }
+    }
+    for (let j = -31; j < 32; j++) box(p, cream, j * 2.2, -0.129, -13.25, 1.14, 0.018, 0.103);
+    for (let x of [-9.85, 10.42]) {
+      for (let k = -4; k <= 4; k++) box(p, 16250078, x, -0.122, -13.25 + k * 0.666, 2.21, 0.016, 0.307);
+      for (let j of [-1, 1]) box(p, cream, x + j * 1.55, -0.123, -13.25, 0.119, 0.017, 6.17);
+    }
+    for (let j = -14; j <= 16; j++) {
+      let x = j * 4.3, c = [1799036, 12806968, 9719121, 4679305][(j + 16) % 4];
+      let h = 4.8 + Math.cos(j * 3.36) * 1.6;
+      box(p, c, x, h / 2, -20, 4.25, h, 2.5);
+      box(p, 2113360, x, 1.05, -18.7, 3.85, 2.08, 0.121);
+      for (let k = -2; k <= 2; k++) box(p, cream, x + k * 0.889, 1.05, -18.6, 0.062, 2.1, 0.12);
+      box(p, c, x, 2.3, -18.34, 4.3, 0.29, 1.11).rotation.x = 0.17;
+      box(p, cream, x, 2.13, -17.82, 4.26, 0.112, 0.08);
+      for (let k = -1; k <= 1; k++) box(p, 2376786, x + k * 1.18, 3.28, -18.69, 0.794, 0.88, 0.13);
+    }
+    for (let x of [-14, -7.2, 1.2, 8.3, 15]) {
+      cyl(p, dark, x, 1.76, -17.41, 0.07, 3.55);
+      box(p, dark, x, 3.55, -16.77, 0.11, 0.131, 1.42);
+      box(p, bulb, x, 3.45, -16.26, 0.367, 0.06, 0.635);
+    }
+  }
+  function setupTraffic() {
+    visuals.world.cars = [];
+    for (let lane2 = 0; lane2 < 2; lane2++)
+      for (let i = 0; i < 12; i++) {
+        let g = carModel(visuals.world, i + lane2 * 7);
+        g.rotation.y = lane2 ? Math.PI : 0;
+        visuals.world.cars.push({
+          g,
+          dir: lane2 ? -1 : 1,
+          offset: i * 10.2 + lane2 * 4 + i % 3 * 1.1,
+          lane: lane2
+        });
+      }
+  }
+  function traffic() {
+    for (let { g, dir, lane: lane2, offset } of visuals.world.cars) {
+      let x = dir * ((offset + runtime.time * (lane2 ? 6.1 : 7.4)) % 122.4 - 52);
+      g.visible = Math.abs(x - visuals.cameraTarget.x) < Math.max(20, visuals.radius * camera.aspect * 0.57);
+      g.position.set(x, -0.135, -11.72 - lane2 * 3.02);
+    }
+  }
+  function deliveryVan() {
+    visuals.rider = group(visuals.world);
+    let p = group(visuals.rider);
+    for (let x of [-0.53, 0.53]) {
+      let tire = cyl(p, 1580575, x, 0.27, 0, 0.259, 0.15);
+      tire.rotation.x = 1.57;
+      cyl(p, steel, x, 0.27, 0, 0.14, 0.158).rotation.x = 1.57;
+    }
+    box(p, 11286815, 0, 0.49, 0, 1.18, 0.28, 0.42);
+    box(p, dark, -0.18, 0.71, 0, 0.7, 0.15, 0.39);
+    box(p, gold, -0.62, 0.94, 0, 0.54, 0.65, 0.6);
+    box(p, cream, -0.62, 0.95, 0, 0.55, 0.086, 0.61);
+    box(p, 11352347, 0.53, 0.78, 0, 0.18, 0.71, 0.38).rotation.z = 0.22;
+    oval(p, cream, 0.62, 1.09, 0, 0.125, 0.128);
+    oval(p, 2116166, 0, 1.12, 0, 0.197, 0.427, 0.215).rotation.z = -0.21;
+    oval(p, 14062931, 0.094, 1.56, 0, 0.17, 0.196);
+    oval(p, dark, 0.123, 1.542, 0, 0.18, 0.083, 0.183);
+    for (let v of [-1, 1]) {
+      oval(p, 2306112, 0.085, 0.682, 0.222 * v, 0.15, 0.337, 0.084).rotation.z = 0.35;
+      oval(p, 2116166, 0.285, 1.185, 0.174 * v, 0.264, 0.083, 0.081).rotation.z = -0.39;
+    }
+    bake(p);
+    visuals.rider.visible = false;
+  }
+
+  // src/art/estate.js
+  function building(parent, p, v) {
+    var _a, _b;
+    const part = group(parent, v.x, 0, v.z);
+    const s = p.shops[v.id];
+    if (!s) {
+      const next = p.shops.length === v.id && !plotInProgress(p);
+      vacant(part, v, next);
+      return bake(part);
+    }
+    if (((_a = s.work) == null ? void 0 : _a.job.key) === "land") {
+      vacant(part, v, true);
+      return bake(part);
+    }
+    if (s.tables.some(Boolean)) finishFloor(part, v, s);
+    else foundation(part);
+    if (s.kitchen) facade(part, v, s, level(p));
+    if (((_b = s.work) == null ? void 0 : _b.job.key) !== "land") outlines(part, s);
+    kitchen(part, v, s);
+    s.tables.forEach((r, i) => {
+      if (r) table(part, v, i, r, s.style);
+    });
+    if (hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
+    if (hasLead(p, s))
+      sign(part, hasHR(p, s) ? "HR  /  OFFICE" : "OFFICE", -7.924, 2.06, -8.01, 2.16, 0.5);
+    if (dispatchOpen(p, s)) sign(part, "DELIVERY", 8, 2.05, -7.3, 2.13, 0.491);
+    return bake(part);
+  }
+  function grounds(parent) {
+    const root = group(parent);
+    box(root, 7840627, 0, -0.648, 13, 400, 0.4, 300);
+    box(root, 14141867, 0, -0.228, 16, 80, 0.36, 50);
+    box(root, 3491158, 0, -0.194, 44.55, 162, 0.185, 6.88);
+    for (let i = -40; i <= 40; i++) {
+      box(root, cream, i * 2, -0.082, 44.55, 0.98, 0.017, 0.075);
+      for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
+    }
+    for (let x of [-39.7, 39.7])
+      for (let j = 0; j < 12; j++) {
+        let z = j * 4.13 - 6;
+        cyl(root, wood, x, 0.97, z, 0.27, 2.1);
+        oval(root, 2315849, x, 2.89, z, 1.62, 1.87, 1.6);
+        oval(root, 4621402, x - 0.3, 3.61, z, 1.33, 1.28);
+        shadow(root, x, z, 5, 4);
+      }
+    for (let x of [-26, 0, 26]) {
+      cyl(root, 12490326, x, -0.04, 16, 1.74, 0.023);
+      cyl(root, 2446418, x, -0.025, 16, 1.62, 0.017);
+      for (let n = 0; n < 8; n++) {
+        const a = n * Math.PI / 4;
+        oval(
+          root,
+          gold,
+          x + 0.82 * Math.sin(a),
+          -9e-3,
+          16 + 0.82 * Math.cos(a),
+          0.118,
+          0.013,
+          0.56
+        ).rotation.y = a;
+      }
+      cyl(root, gold, x, 3e-3, 16, 0.166, 0.012);
+    }
+    for (let z of [13.31, 18.69])
+      for (let x of [-26, 0, 26]) {
+        box(root, 9727046, x, -0.043, z, 22, 0.013, 0.127);
+        for (let a of [-8, -4, 0, 4, 8])
+          box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
+      }
+    highStreet(root);
+    bake(root);
+    return root;
+  }
+
+  // src/art/people.js
+  function person(p, index, chef2 = false, staff2 = false, uniform = 24924, rank2 = 1) {
+    let g = group(p), pelvis = group(g, 0, 0.79, 0), spine = group(pelvis), body2 = group(spine), head = group(spine, 0, 0.575, 0);
+    let skin = [9786162, 12417360, 6633247, 14459507, 11559488, 7422764][index % 6], shirt = chef2 ? 16775655 : [12272185, 1472883, 15902003, 3232634, 9713233, 6715961][(index * 7 + Math.floor(index / 6)) % 6];
+    if (staff2) shirt = rank2 >= 3 ? 16774876 : 16767378;
+    if (staff2 === "manager") shirt = 1650246;
+    if (staff2 === "hr") shirt = 10896717;
+    let pants = chef2 || staff2 ? 2372666 : 2898247;
+    shadow(g, 0.07, -0.03, 1.04, 0.73);
+    oval(body2, shirt, 0, 0.245, 0, 0.245, 0.34, 0.156);
+    oval(body2, pants, 0, -4e-3, 0, 0.193, 0.14, 0.14);
+    cyl(body2, skin, 0, 0.546, 0, 0.081, 0.146);
+    oval(head, skin, 0, 0.132, 6e-3, 0.154, 0.202, 0.168);
+    oval(head, skin, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
+    oval(head, 2890522, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
+    for (let i of [-1, 1]) {
+      oval(head, skin, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
+      oval(head, 3218194, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 9e-3);
+      oval(head, 3744798, 0.062 * i, 0.183, 0.15, 0.036, 7e-3, 9e-3);
+    }
+    oval(head, 7618098, 0, 0.055, 0.164, 0.037, 6e-3, 7e-3);
+    if (chef2) {
+      cyl(head, 16184031, 0, 0.372, 0, 0.174, 0.166, 1.12);
+      oval(head, 16776433, 0, 0.474, 0, 0.213, 0.097, 0.207);
+      oval(body2, uniform, 0, 0.164, 0.095, 0.232, 0.317, 0.097);
+      cyl(body2, 12214320, 0, 0.126, 0, 0.247, 0.05).scale.z = 0.193;
+      for (let i of [-1, 1]) box(body2, uniform, 0.118 * i, 0.413, 0.128, 0.04, 0.24, 0.03);
+      box(body2, 13866314, 0, 0.126, 0.193, 0.085, 0.053, 0.016);
+    } else if (staff2 === "manager" || staff2 === "hr") {
+      box(body2, cream, 0, 0.348, 0.139, 0.13, 0.23, 0.034);
+      box(body2, gold, 0, 0.316, 0.17, 0.05, 0.234, 0.024);
+      box(body2, cream, 0.146, 0.33, 0.111, 0.09, 0.05, 0.027);
+      if (staff2 === "hr") oval(head, 3153950, 0, 0.22, -0.17, 0.143, 0.154, 0.136);
+    } else if (staff2) {
+      cyl(head, uniform, 0, 0.303, -0.01, 0.187, 0.145, 1.05);
+      oval(head, 410695, 0, 0.263, 0.148, 0.174, 0.026, 0.125);
+      box(head, gold, 0, 0.326, 0.181, 0.093, 0.052, 0.026);
+      oval(body2, uniform, 0, 0.167, 0.084, 0.233, 0.297, 0.107);
+      box(body2, uniform, 0, 0.076, -0.151, 0.36, 0.241, 0.057);
+      for (let i of [-1, 1]) {
+        box(body2, 410955, 0.125 * i, 0.426, 0, 0.041, 0.228, 0.266);
+        box(body2, 16035394, i * 0.224, 0.138, 0, 0.044, 0.062, 0.164);
+      }
+      box(body2, 15047734, 0, 0.153, 0.181, 0.437, 0.046, 0.046);
+      box(body2, cream, 0.094, 0.319, 0.175, 0.105, 0.059, 0.026);
+    } else if (index % 3 === 0) oval(head, 2956057, 0, 0.069, -0.139, 0.165, 0.24, 0.093);
+    if (rank2 >= 2 && (staff2 || chef2)) {
+      for (let j = 0; j < rank2 - 1; j++)
+        box(body2, gold, -0.13 + j * 0.05, 0.324, 0.183, 0.03, 0.068, 0.02);
+      if (rank2 >= 3) box(body2, uniform, 0, 0.46, 0.142, 0.27, 0.06, 0.042);
+    }
+    bake(body2);
+    bake(head);
+    let limbs = [-1, 1].map((i) => {
+      let hip = group(pelvis, i * 0.101, 0, 0), thigh = group(hip), knee = group(hip, 0, -0.36, 0), shin = group(knee);
+      cyl(thigh, pants, 0, -0.167, 0, 0.081, 0.332, 1.19);
+      oval(thigh, pants, 0, -0.343, 0, 0.082, 0.094, 0.083);
+      cyl(shin, pants, 0, -0.164, 0, 0.064, 0.34, 1.28);
+      oval(shin, 2694940, 0, -0.36, 0.054, 0.084, 0.067, 0.154);
+      oval(shin, 6505778, 0, -0.401, 0.054, 0.086, 0.026, 0.155);
+      let arm = group(spine, i * 0.255, 0.432, 0), sleeve = group(arm), elbow = group(arm, 0, -0.261, 0), fore = group(elbow);
+      oval(sleeve, shirt, 0, -0.069, 0, 0.087, 0.157, 0.097);
+      cyl(sleeve, skin, 0, -0.207, 0, 0.056, 0.12, 1.16);
+      oval(sleeve, skin, 0, -0.26, 0, 0.056, 0.058);
+      cyl(fore, skin, 0, -0.11, 0, 0.042, 0.236, 1.38);
+      oval(fore, skin, 0, -0.257, 0.018, 0.051, 0.079, 0.056);
+      for (let segment of [thigh, shin, sleeve, fore]) bake(segment);
+      return { i, hip, knee, arm, elbow };
+    });
+    let bite = oval(g, 15177011, 0, 0, 0, 0.045, 0.037);
+    bite.visible = false;
+    g.grip = () => limbs[0].elbow.localToWorld(new T.Vector3(0, -0.25, 0.02));
+    g.cuisine = (c, flip, working) => {
+      let a = limbs[0], b = limbs[1];
+      spine.rotation.x = 0.08 + 0.13 * working + 0.044 * Math.sin(c * 2);
+      spine.rotation.y = 0.135 * Math.sin(c * 2) * working;
+      head.rotation.x = 0.28 - 0.14 * flip;
+      a.arm.rotation.x = -0.4 - working * (0.43 + flip * 0.47 + 0.11 * Math.cos(c * 2));
+      a.arm.rotation.z = 0.19 * Math.sin(c * 2) * working;
+      a.elbow.rotation.x = -0.54 - 0.3 * working - 0.25 * flip;
+      b.arm.rotation.x = -0.46 - 0.18 * Math.cos(c * 2);
+      b.elbow.rotation.x = -0.73;
+    };
+    g.sit = (v) => g.seated = v;
+    g.reach = (target2) => {
+      g.handoff = runtime.time;
+      if (target2) g.turn = Math.atan2(target2[0] - g.position.x, target2[1] - g.position.z);
+    };
+    g.pose = (dt, loaded) => {
+      let ease2 = 1 - Math.exp(-dt * 10), phase = g.phase || 0, walk = g.gait || 0;
+      g.lower = (g.lower || 0) + ((g.seated ? 1 : 0) - (g.lower || 0)) * ease2;
+      g.hold = (g.hold || 0) + ((loaded ? 1 : 0) - (g.hold || 0)) * ease2;
+      let sit = g.lower, hold = g.hold * (1 - sit), step = walk * (1 - sit), reach = Math.sin(Math.PI * Math.min(1, (runtime.time - (g.handoff ?? -9)) / 0.52));
+      let mouth = g.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g.mealTime || 0)) * 3.5));
+      pelvis.position.y = 0.79 - 0.034 * step * Math.cos(phase * 2) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
+      spine.rotation.set(
+        0.095 * step + 0.17 * reach + 0.14 * mouth,
+        0.115 * step * Math.sin(phase) * (1 - hold),
+        0.035 * step * Math.cos(phase)
+      );
+      if (g.turn !== void 0 && reach > 0.01) {
+        let delta = g.turn - g.rotation.y;
+        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach;
+      }
+      head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
+      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
+      for (let { i, hip, knee, arm, elbow } of limbs) {
+        let swing = i * Math.sin(phase) * step, bend = 0.63 * Math.max(0, i * Math.cos(phase)) * step;
+        hip.rotation.x = -0.56 * swing - bend * 0.5 - 1.51 * sit;
+        knee.rotation.x = 0.075 + bend + 1.32 * sit;
+        let eat = i < 0 ? mouth : 0;
+        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach - 0.22 * eat;
+        arm.rotation.z = i * (0.055 - 0.126 * hold - 0.12 * eat);
+        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach;
+        if (i < 0 && eat > 0.13) {
+          let pt = elbow.localToWorld(new T.Vector3(0, -0.265, 0.044));
+          bite.position.copy(g.worldToLocal(pt));
+        }
+      }
+      bite.visible = mouth > 0.2 && mouth < 0.96;
+      g.trayY = pelvis.position.y + 0.362 + 0.14 * reach;
+    };
+    return g;
+  }
+
+  // src/art/kitchen.js
+  function meal(p, id, n) {
+    let g = group(p);
+    cyl(g, cream, 0, 0.03, 0, 0.26, 0.052, 1.08);
+    if (id === 4) {
+      loaf(g, 0, 0.162, 0, 0.221);
+    } else if (id === 1) {
+      chai(g, 0, 0.06, 0, 0.142);
+    } else if (!n && !id) {
+      oval(g, 13930817, 0, 0.095, 0, 0.205, 0.061);
+      oval(g, 4809510, 0, 0.14, 0, 0.217, 0.025);
+      oval(g, 11623187, 0, 0.17, 0, 0.19, 0.08);
+      oval(g, 15840600, 0, 0.239, 0, 0.205, 0.092);
+      for (let j = 0; j < 8; j++)
+        oval(g, cream, Math.sin(j * 4) * 0.105, 0.319, Math.cos(j * 4) * 0.09, 0.016, 6e-3, 8e-3);
+    } else if (n === 2 && !id) {
+      leaf(g, 0, 0.079, 0, 0.424);
+      cyl(g, 14126389, 0, 0.15, 0, 0.096, 0.55, 0.8).rotation.z = 1.57;
+    } else if (id === 3) {
+      jalebi(g, 0, 0.115, 0, 0.221);
+    } else {
+      cyl(g, steel, -0.1, 0.1, 0, 0.103, 0.11, 1.1);
+      cyl(g, 10369041, -0.1, 0.16, 0, 0.105, 9e-3);
+      for (let i of [-1, 1]) oval(g, n === 2 ? cream : 15116896, 0.1, 0.12, 0.105 * i, 0.122, 0.08, 0.106);
+    }
+    return g;
+  }
+
+  // src/art/render.js
+  var models = /* @__PURE__ */ new Map();
+  var plots = [];
+  var icons = [];
+  var panes = [];
+  var frustum = new T.Frustum();
+  var check = new T.Sphere(new T.Vector3(), 2.3);
+  var matrix = new T.Matrix4();
+  function inView(x, z) {
+    check.center.set(x, 1, z);
+    return frustum.intersectsSphere(check);
+  }
+  function use(key2, create3, x, y, z) {
+    let list = models.get(key2);
+    if (!list) {
+      list = [];
+      list.n = 0;
+      models.set(key2, list);
+    }
+    const o = list[list.n] ??= create3(visuals.world);
+    list.n++;
+    o.visible = true;
+    o.position.set(x, y, z);
+    return o;
+  }
+  function drawMeal(id, x, y, z) {
+    use(
+      "food" + id,
+      (p) => {
+        if (id < 0) {
+          const g = group(p);
+          cyl(g, cream, 0, 0.03, 0, 0.251, 0.051, 1.09);
+          cyl(g, 10969903, 0, 0.065, 0, 0.069, 0.011);
+          return bake(g);
+        }
+        const v = venues[id];
+        return bake(meal(p, v.food, v.style));
+      },
+      x,
+      y,
+      z
+    );
+  }
+  function character(kind, id, x, z, v, rank2, angle) {
+    const c = kind === "guest" ? [12274489, 2721921, 14324262, 5522037, 5534364, 11163748][id % 6] : kind === "chef" ? v.ink : kind === "manager" ? 2178643 : kind === "owner" ? 11945e3 : v.ink;
+    const key2 = kind + "-" + (kind === "guest" ? id % 12 : c) + "-" + rank2;
+    const o = use(
+      key2,
+      (p) => person(
+        p,
+        id,
+        kind === "chef" || kind === "owner",
+        kind === "guest" || kind === "owner" || kind === "chef" ? false : kind,
+        c,
+        rank2
+      ),
+      x,
+      0,
+      z
+    );
+    o.rotation.y = angle;
+    o.scale.setScalar(kind === "owner" ? 1.09 : 1);
+    return o;
+  }
+  function walking(a, v, s, dt, load2) {
+    if (!inView(a.x, a.z)) return;
+    if (visuals.radius > 52 && a.kind !== "owner")
+      return distant(a.kind, a.id, a.x, a.z, a.angle, v, runtime.time, a, load2.length);
+    const o = character(
+      a.kind,
+      a.id,
+      a.x,
+      a.z,
+      v,
+      a.kind === "guest" ? 1 : a.kind === "owner" ? 1 + Math.floor(runtime.progress.skill / 3) : Math.min(3, s.style + Math.floor(s.training / 2)),
+      a.angle
+    );
+    if (!o.pose) {
+      o.position.y = a.sitting ? -0.18 : 0;
+      return;
+    }
+    if (o.bound !== a) {
+      o.bound = a;
+      o.lower = a.sitting ? 1 : 0;
+      o.hold = load2.length ? 1 : 0;
+      o.turn = void 0;
+    }
+    o.handoff = a.reach;
+    o.phase = a.phase;
+    o.gait = a.gait;
+    o.sit(!!a.sitting);
+    o.mealTime = a.received ?? 0;
+    o.waiting = a.stage === "wait";
+    o.pose(dt, load2.length);
+    load2.forEach(
+      (id, i) => drawMeal(
+        id,
+        a.x + 0.506 * Math.sin(a.angle),
+        o.trayY + i * (id < 0 ? 0.08 : 0.32),
+        a.z + 0.506 * Math.cos(a.angle)
+      )
+    );
+  }
+  function chef(sh, i, dt) {
+    const { v, s } = sh, x = v.x + plan(v).kitchen[i][0], surfaceZ = v.z + plan(v).kitchen[i][1], { x: chefX, z } = cookPosition(v, i);
+    if (!inView(x, z)) return;
+    const active = s.ready < kitchenCap(s), cycle = sh.production * 6.283 / s.cooks + runtime.time * 1.1 + i;
+    const flip = active && (v.id === 0 || v.id === 2) ? Math.max(0, Math.sin(cycle * 2)) : 0;
+    if (visuals.radius > 52) return distant("chef", i + 3, chefX, z, -0.19, v, runtime.time);
+    const o = character("chef", i + 3, chefX, z, v, s.kitchen, -0.19 + 0.14 * Math.sin(cycle));
+    if (!o.pose) return;
+    o.pose(dt, false);
+    o.cuisine(cycle, flip, Number(active));
+    const h = cookHeight[v.id];
+    if (!active) return;
+    const pan = use(
+      "pan" + v.id,
+      (p) => {
+        const g = group(p);
+        if (v.id === 1 || v.id === 2 || v.id === 4)
+          cyl(g, v.id === 2 ? 15970906 : v.id === 1 ? 11361064 : 11813651, 0, 0, 0, 0.334, 0.027);
+        else if (v.id === 3) loaf(g, 0, 0.12, 0, 0.268);
+        else if (v.id === 5) jalebi(g, 0, 0.05, 0, 0.317);
+        else for (let j of [-1, 1]) oval(g, v.accent, j * 0.162, 0, 0, 0.145, 0.059, 0.147);
+        return bake(g);
+      },
+      x - 0.61,
+      h + flip * 0.38,
+      surfaceZ
+    );
+    pan.rotation.x = flip * Math.PI;
+    const end = new T.Vector3(x - 0.61 + Math.cos(cycle) * 0.193, h + flip * 0.23, surfaceZ - 0.082);
+    const grip = o.grip(), axis = end.sub(grip);
+    const tool = use(
+      "turner" + v.id,
+      (p) => {
+        const g = group(p);
+        cyl(g, wood, 0, 0.15, 0, 0.044, 0.35);
+        cyl(g, steel, 0, 0.62, 0, 0.022, 0.61);
+        if (v.id === 1 || v.id === 4) oval(g, steel, 0, 0.917, 0, 0.095, 0.114, 0.079);
+        else if (v.id === 5) cyl(g, cream, 0, 0.746, 0, 0.153, 0.318, 0.19);
+        else box(g, v.id === 3 ? wood : steel, 0, 0.917, 0, 0.194, 0.152, 0.05);
+        return bake(g);
+      },
+      grip.x,
+      grip.y,
+      grip.z
+    );
+    tool.scale.y = axis.length();
+    tool.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
+    for (let j = 0; j < 3; j++) {
+      let t = (runtime.time * 0.88 + j / 3) % 1;
+      const steam = use(
+        "steam",
+        (p) => oval(
+          p,
+          new T.MeshBasicMaterial({
+            color: 16775132,
+            transparent: true,
+            opacity: 0.28,
+            depthWrite: false
+          }),
+          0,
+          0,
+          0,
+          1,
+          1
+        ),
+        x - 0.62 + 0.129 * Math.cos(j * 5 + t * 3),
+        h + 0.23 + t * 0.58,
+        surfaceZ + 0.055
+      );
+      steam.scale.setScalar(0.081 * Math.sin(t * Math.PI));
+      steam.scale.y *= 1.64;
+    }
+  }
+  function stock(sh, dt) {
+    const { v, s } = sh;
+    for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
+    if (visuals.radius > 52) return;
+    for (const key2 of ["ready", "stock"]) {
+      const n = key2 === "ready" ? s.cooks : s.counter;
+      for (let j = 0; j < s[key2]; j++) {
+        const k = Math.floor(j / n);
+        const [u, t] = plan(v)[key2 === "ready" ? "kitchen" : "counter"][j % n];
+        const x = v.x + u + (key2 === "ready" ? 0.438 : -1.08) + k % 2 * 0.582;
+        const z = v.z + t;
+        if (inView(x, z)) drawMeal(v.id, x, 1.165 + Math.floor(k / 2) * 0.329, z);
+      }
+    }
+    s.tables.forEach((r, i) => {
+      if (!r) return;
+      const [x, z] = seatAt(v, i), a = v.x + x, b = v.z + z;
+      if (!inView(a, b)) return;
+      if (s.dirty[i]) drawMeal(-1, a, 1.107, b);
+      else if (sh.guests.some((g) => g.seat === i && g.stage === "eat")) drawMeal(v.id, a, 1.111, b);
+    });
+  }
+  function officeTeam(sh, dt) {
+    const { v, s } = sh;
+    if (!hasLead(runtime.progress, s) || !inView(v.x - 8, v.z - 6.66)) return;
+    for (let i = 0; i < (hasHR(runtime.progress, s) ? 2 : 1); i++) {
+      const desk = officePosition(v, i);
+      if (visuals.radius > 52) {
+        distant(
+          i ? "hr" : "manager",
+          v.id + i,
+          desk.x,
+          desk.z,
+          Math.sin(runtime.time * 0.63 + i) * 0.32,
+          v,
+          runtime.time
+        );
+        continue;
+      }
+      const model = character(
+        i ? "hr" : "manager",
+        v.id + i,
+        desk.x,
+        desk.z,
+        v,
+        s.style,
+        Math.sin(runtime.time * 0.63 + i) * 0.32
+      );
+      if (model.pose) {
+        model.pose(dt, false);
+        model.cuisine(runtime.time * 0.91 + i, 0.09, 0.55);
+      }
+    }
+  }
+  function route(sim, pad) {
+    const a = sim.player;
+    icons[0].position.set(a.x, 0.091, a.z);
+    const goal = sim.goal ?? pad;
+    const dx = goal ? goal.x - a.x : 0, dz = goal ? goal.z - a.z : 0;
+    const d = Math.hypot(dx, dz);
+    for (let i = 1; i < icons.length; i++) {
+      let o = icons[i];
+      o.visible = !!goal && d > i * 0.79 && interfaceState.mode === "follow";
+      if (o.visible) o.position.set(a.x + dx * i * 0.79 / d, 0.095, a.z + dz * i * 0.79 / d);
+    }
+  }
+  function setup() {
+    visuals.world = group(scene);
+    grounds(visuals.world);
+    setupTraffic();
+    deliveryVan();
+    for (let i = 0; i < 10; i++) {
+      const circle = new T.Mesh(
+        i ? new T.CircleGeometry(0.097, 10) : new T.RingGeometry(0.578, 0.667, 40),
+        new T.MeshBasicMaterial({ color: i ? 428408 : 16757526, side: T.DoubleSide })
+      );
+      circle.rotation.x = -Math.PI / 2;
+      visuals.world.add(circle);
+      icons.push(circle);
+    }
+  }
+  function draw(sim, dt) {
+    var _a, _b;
+    const p = sim.p;
+    for (const v of venues) {
+      const s = p.shops[v.id];
+      const stamp = s ? [
+        s.style,
+        (_a = s.work) == null ? void 0 : _a.job.key,
+        s.tables,
+        s.kitchen,
+        s.counter,
+        s.wash,
+        s.delivery,
+        s.training,
+        s.hires,
+        s.step,
+        s.cooks,
+        Math.floor(level(p) / 5),
+        hasLead(p, s),
+        hasHR(p, s),
+        level(p) >= 9
+      ].join("|") : "closed" + (p.shops.length === v.id && !plotInProgress(p));
+      if (stamp !== panes[v.id]) {
+        if (plots[v.id]) dispose(plots[v.id]);
+        plots[v.id] = building(visuals.world, p, v);
+        panes[v.id] = stamp;
+      }
+    }
+    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    frustum.setFromProjectionMatrix(matrix);
+    startCrowd(visuals.world);
+    for (const list of models.values()) list.n = 0;
+    for (const sh of sim.shifts) {
+      const { v, s } = sh;
+      if (Math.abs(v.x - visuals.cameraTarget.x) > 16 + visuals.radius * Math.max(0.82, camera.aspect))
+        continue;
+      stock(sh, dt);
+      officeTeam(sh, dt);
+      for (const a of sh.guests) walking(a, v, s, dt, []);
+      for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
+    }
+    if (p.shops.length) walking(sim.player, venues[0], p.shops[0], dt, p.bag);
+    for (const list of models.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
+    const c = ((_b = sim.shifts[0]) == null ? void 0 : _b.courier) ?? { phase: "away", x: 0 };
+    visuals.rider.visible = c.phase !== "away";
+    visuals.rider.position.set(c.x, 0, -9.315);
+    visuals.rider.rotation.y = -Math.PI;
+    endCrowd();
+    drawOvergrowth(visuals.world, sim);
+    drawWork(visuals.world, sim);
+    route(sim, drawSite(visuals.world, sim));
+    icons[0].visible = p.shops.length > 0;
+    traffic();
+    const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
+    sun.position.set(x - 10, 26, z + 13);
+    sun.target.position.set(x, 0, z);
+    renderer.shadowMap.enabled = visuals.radius < 51;
+    drawUpgrade(visuals.world, sim);
+    renderer.render(scene, camera);
+  }
+
+  // src/ui/objectives.js
+  var instruction = (label, hint, tip, action2, tab2) => ({ label, hint, tip, action: action2, tab: tab2 });
+  var showTables = (v) => () => {
+    interfaceState.focus = v.id;
+    target(spot(v, 0, 5), "dining");
+  };
+  var go = (sim, pt, point = pt) => Object.assign(
+    () => {
+      follow2();
+      routeTo(sim, pt);
+    },
+    { point }
+  );
+  var takeSales = (sim) => instruction(
+    "Shared till",
+    "Tap Collect for " + money(sim.p.till),
+    "Spend these earnings at any restaurant.",
+    () => collect(sim),
+    "collect"
+  );
+  function opening(sim, s) {
+    var _a;
+    const v = venues[s.id];
+    if (s.work) {
+      const task = cleanupJob(s);
+      if (task) {
+        const active = !!sim.cleaning;
+        return instruction(
+          "Clear the plot \xB7 " + (task.index + 1) + " of " + chores.length,
+          active ? "Crew working\u2026" : "Tap the gold \u221225s marker",
+          active ? "Your owner waits outside until it is safe." : task.name + " to finish sooner. You can also wait.",
+          () => walkToJob(task)
+        );
+      }
+      const next = ((_a = openingPlan(s)[s.step + (clearing(s) ? 0 : 1)]) == null ? void 0 : _a[3]) || "First shift";
+      return instruction(
+        workLabel(s.work),
+        clearing(s) ? "Let the crew finish clearing" : "Wait for the " + s.work.job.name.toLowerCase(),
+        sim.p.shops.length > 1 ? "Tap here to visit your first restaurant." : "Next up \xB7 " + next,
+        sim.p.shops.length > 1 ? () => visit(0) : () => menu("works")
+      );
+    }
+    const { job, tab: tab2, label } = nextLesson(s);
+    const step = "Opening \xB7 " + (s.step + 1) + " of " + openingPlan(s).length;
+    if (job.key === "table")
+      return instruction(
+        step,
+        "Tap a dotted spot for your " + job.name.toLowerCase(),
+        "Choose any open spot. Review the price before building.",
+        showTables(v)
+      );
+    const tips = s.soloOpening ? [
+      "Choose Build counter. The stove and sink are included.",
+      "",
+      "Choose Hire a cook. You will serve the first guests."
+    ] : [
+      "Choose Walk to grid to place the stove.",
+      "Build the counter for your cooked meals.",
+      "",
+      "",
+      "Your team needs a place for used plates.",
+      "Choose Hire a cook. The cook stays at the stove.",
+      "Choose Hire to start serving customers."
+    ];
+    return instruction(step, "Tap " + label + " \xB7 " + job.title, tips[s.step], () => menu(tab2, s.id), tab2);
+  }
+  function firstShift(sim, sh) {
+    const { s, v } = sh, p = sim.p;
+    const label = "Serve guests \xB7 " + Math.min(s.selfServed, helperOrders) + " / " + helperOrders;
+    const walk = (hint, tip, point, at) => instruction(label, hint, tip, go(sim, point, at));
+    const guest = sh.guests.find((g) => g.stage === "wait");
+    const atCounter = firstAt2(v, "counter", -1.26);
+    if (p.bag.includes(-1))
+      return walk(
+        "Return the plate to the sink",
+        "Tap here to wash up for the next guest.",
+        spot(v, -8, -1.36),
+        spot(v, -8, -2.85)
+      );
+    if (p.bag.includes(s.id)) {
+      if (p.plated !== s.id)
+        return walk(
+          "Stock the billing counter",
+          "Tap here to drop off your cooked meal.",
+          atCounter,
+          firstAt2(v, "counter")
+        );
+      if (guest)
+        return walk(
+          "Serve table " + (guest.seat + 1),
+          "Tap here to bring the plated meal to your guest.",
+          nearSeat(v, guest.seat),
+          guest
+        );
+      return walk(
+        "Wait for a guest to sit down",
+        "Keep the plated meal ready.",
+        atCounter,
+        firstAt2(v, "counter")
+      );
+    }
+    const hire = project(p, s, "server");
+    if (hire && (runtime.unlimited || p.cash >= balanceDue(s, hire)))
+      return instruction(
+        "First helper",
+        "Tap HR & skills \xB7 Hire server",
+        "Your server delivers meals and clears tables.",
+        () => menu("hr", s.id),
+        "hr"
+      );
+    if (p.till && (hire && p.cash + p.till >= balanceDue(s, hire) || sh.guests.some((g) => g.stage === "eat")))
+      return takeSales(sim);
+    const dirty = s.dirty.findIndex(Boolean);
+    if (dirty >= 0)
+      return walk("Clear table " + (dirty + 1), "Tap here to pick up the used plate.", nearSeat(v, dirty));
+    if (s.stock)
+      return walk(
+        guest ? "Pick up the plated meal" : "Wait at the counter",
+        "The meal is ready to carry when a guest sits down.",
+        atCounter,
+        firstAt2(v, "counter")
+      );
+    const eating = sh.guests.find((g) => g.stage === "eat");
+    if (eating)
+      return walk(
+        "Wait for your guest to finish",
+        "Tap here to be ready to clear the table.",
+        nearSeat(v, eating.seat)
+      );
+    return walk(
+      s.ready ? "Pick up " + v.dish : "Go to the stove",
+      "Tap here to take one meal from your cook.",
+      firstAt2(v, "kitchen", 1.26),
+      firstAt2(v, "kitchen")
+    );
+  }
+  function growth(sim, s) {
+    var _a;
+    const p = sim.p, lv = level(p), next = venues[p.shops.length], waiting = plotInProgress(p);
+    if (waiting)
+      return instruction(
+        venues[waiting.id].name,
+        "Return to the new plot",
+        "Tap here to check on the opening.",
+        () => visit(waiting.id)
+      );
+    if (!next)
+      return instruction(
+        "All restaurants open",
+        "Review your sales",
+        "Tap Sales to compare all six restaurants.",
+        () => menu("progress"),
+        "progress"
+      );
+    const prev = p.shops[next.id - 1], v = venues[prev.id];
+    const label = "Unlock plot 0" + (next.id + 1);
+    if (prev.work)
+      return instruction(v.name, "Work in progress", "Tap to view this restaurant.", () => {
+        interfaceState.focus = prev.id;
+        target(v, "restaurant");
+      });
+    const action2 = goals(p, next.id).find(([title, n, max]) => n < max);
+    if (action2) {
+      const [title, n, max, tab2] = action2;
+      if (s.id !== prev.id)
+        return instruction(
+          label,
+          "Go to " + v.name,
+          "Tap here to work on the next requirement.",
+          () => visit(prev.id)
+        );
+      if (title === "Tables") {
+        const job = project(p, prev, "table", prev.tables.indexOf(0));
+        if (job && p.cash < balanceDue(prev, job) && p.till) return takeSales(sim);
+        if (job && !runtime.unlimited && p.cash < balanceDue(prev, job))
+          return instruction(
+            label + " \xB7 " + n + "/" + max + " tables",
+            "Earn " + money(balanceDue(prev, job) - p.cash) + " for the next table",
+            "Serve guests yourself for a 12% tip. Tap to see sales.",
+            () => menu("progress"),
+            "progress"
+          );
+        return instruction(
+          label + " \xB7 " + n + "/" + max + " tables",
+          "Tap a dotted spot to add a table",
+          "Tap here to see every open spot at " + v.name + ".",
+          showTables(v)
+        );
+      }
+      if (title === "Orders served")
+        return instruction(
+          label,
+          "Serve " + (max - n) + " more orders here",
+          "Keep food on the counter. Tap to see the team.",
+          () => menu("team", prev.id),
+          "team"
+        );
+      if (tab2 === "hr")
+        return instruction(
+          label,
+          "Hire " + (title === "HR officer" ? "an HR officer" : title === "Server" ? "a server" : "a manager") + " at " + v.name,
+          "Tap HR & skills to recruit.",
+          () => menu("hr", prev.id),
+          "hr"
+        );
+      const cook = prev.kitchen > prev.cooks && title === "Staffed stoves";
+      const name = {
+        "Staffed stoves": "Build a stove",
+        Counters: "Build a counter",
+        "Interior rank": "Upgrade the interior"
+      }[title];
+      return instruction(
+        label + " \xB7 " + n + "/" + max,
+        cook ? "Hire a cook" : name,
+        "Tap here to open " + (cook ? "HR & skills" : "Build \xB7 " + tab2) + ".",
+        () => menu(cook ? "hr" : "build", prev.id, tab2),
+        cook ? "hr" : "build"
+      );
+    }
+    if (p.skill < next.skill && ((_a = skillCourses[p.skill]) == null ? void 0 : _a[1]) <= lv) {
+      if (p.till && p.cash < quote(p, s, "skill").cost) return takeSales(sim);
+      return instruction(
+        label,
+        "Take the " + skillCourses[p.skill][0] + " course",
+        "Tap HR & skills to train the company.",
+        () => menu("hr", s.id),
+        "hr"
+      );
+    }
+    if (gate(p, next.id))
+      return instruction(
+        label,
+        gate(p, next.id),
+        "Tap Expand to see the remaining goals.",
+        () => menu("expand"),
+        "expand"
+      );
+    const price = landPrice(p, next).land;
+    if (p.till && p.cash < price) return takeSales(sim);
+    return instruction(
+      label,
+      p.cash < price ? "Earn " + money(price - p.cash) + " more" : "Buy your next plot",
+      "Tap Expand to review the land purchase.",
+      () => menu("expand"),
+      "expand"
+    );
+  }
+  function objective(sim, s) {
+    const { p } = sim, v = venues[s.id], sh = sim.shifts[s.id];
+    const job = sim.selected;
+    if (job && interfaceState.mode === "follow") {
+      if (!runtime.unlimited && !p.cash && p.till) return takeSales(sim);
+      const empty = !runtime.unlimited && !p.cash;
+      return instruction(
+        job.title,
+        empty ? "Earn more to finish this grid" : onSite(sim, job) ? "Stand still on the gold grid" : sim.goal ? "Walking to the gold grid\u2026" : "Tap here to walk to the grid",
+        empty ? "Collect sales at an open restaurant." : "Step away to pause. Payments are saved.",
+        () => walkToJob(job)
+      );
+    }
+    if (interfaceState.mode === "land")
+      return instruction(
+        "Property view",
+        "Tap an owned plot to inspect it",
+        "Drag to pan. Tap Expand to check the next plot.",
+        () => menu("expand"),
+        "expand"
+      );
+    if (!isOpen(s)) return opening(sim, s);
+    if (interfaceState.mode === "dining")
+      return instruction(
+        "Dining area",
+        "Tap a dotted spot or an existing table",
+        "Tap here to return to your player.",
+        follow2
+      );
+    if (interfaceState.mode !== "follow")
+      return instruction(
+        "Inspecting \xB7 " + v.name,
+        "Tap here to walk to this restaurant",
+        "Or tap Follow to return to your player.",
+        () => visit(s.id)
+      );
+    if (s.server === false && (!p.bag.length || p.bag.includes(-1) || p.bag.includes(s.id)))
+      return firstShift(sim, sh);
+    if (s.lesson && !hasLead(p, s))
+      return instruction(
+        "Team training",
+        "Tap Team \xB7 Choose " + (s.lesson === "stock" ? "Stock" : "Service"),
+        s.lesson === "stock" ? "Teach your server to stock the counter." : "Switch your server to delivering meals.",
+        () => menu("team", s.id),
+        "team"
+      );
+    if (p.bag.includes(-1))
+      return instruction(
+        "Used plates",
+        "Take plates to the wash station",
+        "Tap here to return the dishes.",
+        go(sim, spot(v, -8, -1.36))
+      );
+    if (p.bag.length) {
+      const id = p.bag[0], other = venues[id], g = sim.shifts[id].guests.find((o) => o.stage === "wait");
+      if (p.shops[id].server === false) return firstShift(sim, sim.shifts[id]);
+      if (p.shops[id].stock >= passCap(p.shops[id]) && g)
+        return instruction(
+          "Guest waiting",
+          "Serve table " + (g.seat + 1),
+          "Tap here to deliver the meal.",
+          go(sim, nearSeat(other, g.seat))
+        );
+      return instruction(
+        "Carrying \xB7 " + other.dish,
+        "Stock the counter at " + other.name,
+        "Tap here to walk over and drop off the food.",
+        go(sim, firstAt2(other, "counter", -1.26))
+      );
+    }
+    for (const key2 of ["manager", "cook", "hr"]) {
+      const hire = project(p, s, key2);
+      if (!hire) continue;
+      if (!runtime.unlimited && p.cash < balanceDue(s, hire)) {
+        if (p.till) return takeSales(sim);
+        continue;
+      }
+      const role = { manager: "a manager", cook: "a cook", hr: "an HR officer" }[key2];
+      return instruction(
+        "Grow your team",
+        "Hire " + role,
+        "Tap HR & skills, then select " + role + ".",
+        () => menu("hr", s.id),
+        "hr"
+      );
+    }
+    if (!hasLead(p, s)) {
+      if (s.role !== "Service")
+        return instruction(
+          "Team \xB7 " + sh.workers[0].name,
+          "Change the duty to Service",
+          "Tap Team to assign serving and clearing.",
+          () => menu("team", s.id),
+          "team"
+        );
+      if (p.till) return takeSales(sim);
+      if (s.stock < 2 && s.ready)
+        return instruction(
+          "Kitchen \xB7 " + s.ready + " ready",
+          "Pick up " + v.dish,
+          "Tap here to walk to the stove and collect meals.",
+          go(sim, firstAt2(v, "kitchen", 1.26))
+        );
+      if (!s.stock)
+        return instruction(
+          "Kitchen",
+          "Your cook is preparing food",
+          "Tap here to wait beside the stove.",
+          go(sim, firstAt2(v, "kitchen", 1.26))
+        );
+      const n = ordersLeft(p, 3);
+      return instruction(
+        "Service \xB7 " + s.stock + " stocked",
+        "Let " + sh.workers[0].name + " serve the guests",
+        n ? n + " more orders unlock a manager. Tap to watch." : "Save " + money(quote(p, s, "manager").cost) + " to hire a manager.",
+        () => menu("team", s.id),
+        "team"
+      );
+    }
+    return growth(sim, s);
+  }
+
+  // src/ui/hud.js
+  var action;
+  function wireHUD() {
+    for (const [id, ic, title] of [
+      ["build", "build", "Build"],
+      ["expand", "open", "Expand"],
+      ["hr", "hr", "HR & skills"],
+      ["pause", "pause", ""],
+      ["team", "team", "Team"],
+      ["progress", "chart", "Sales"],
+      ["test", null, "Test"]
+    ]) {
+      html(id, (ic ? icon(ic) : "") + title);
+      $("#" + id).onclick = () => menu(id === "test" ? "dev" : id, void 0, id === "build" ? "Dining" : void 0);
+    }
+    $("#help").onclick = () => menu("help");
+    $("#deal").onclick = firstPurchase;
+    html("dismiss", icon("close"));
+    $("#dismiss").onclick = close;
+    html("closer", icon("plus"));
+    html("farther", icon("minus"));
+    $("#goal").onclick = () => action == null ? void 0 : action();
+    $("#collect").onclick = () => {
+      if (runtime.progress.till) collect(runtime.sim);
+      else notify("No payments waiting");
+    };
+  }
+  function hud(sim) {
+    const p = sim.p, v = originOf(sim.player.x, sim.player.z);
+    if (interfaceState.mode === "follow" && v && sim.shifts[v.id] && $("#veil").hidden) interfaceState.focus = v.id;
+    const s = p.shops[interfaceState.focus] ?? p.shops[0];
+    $("#hud").classList.toggle("start", !s);
+    $("#intro").hidden = !!s;
+    $("#guide").hidden = $("#chips").hidden = !s;
+    $("#test").hidden = !runtime.sandbox;
+    if (!s) {
+      text("location", "Tawa Courtyard");
+      text("stage", (runtime.sandbox ? "TEST \xB7 " : "") + "NEW BUSINESS");
+      text("balance", runtime.unlimited ? "\u20B9 \u221E" : money(p.cash));
+      text("introStep", "01   /   LAND PURCHASE");
+      text("introName", "Buy your first plot");
+      text(
+        "introNote",
+        "Keep \u20B9150 for one counter, one table and a cook. Serve your first guests to earn a helper."
+      );
+      text("deal", "Buy land \xB7 " + (runtime.unlimited ? "Free" : money(350)));
+      return;
+    }
+    text(
+      "stage",
+      (runtime.sandbox ? "TEST \xB7 " : "") + (isOpen(s) ? venues[s.id].dish : "Preparing to open")
+    );
+    text("location", interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name);
+    text("balance", runtime.unlimited ? "\u20B9 \u221E" : compact(p.cash));
+    html("collect", icon("cash") + "Collect " + compact(p.till));
+    $("#collect").classList.toggle("hot", !!p.till);
+    html(
+      "land",
+      icon(interfaceState.mode === "follow" ? "plot" : "focus") + (interfaceState.mode === "follow" ? "Land" : "Follow")
+    );
+    $("#test").hidden = !runtime.sandbox;
+    const { label, hint, tip, action: fn, tab: tab2 } = objective(sim, s);
+    for (const id of ["build", "team", "hr", "expand", "progress", "collect"])
+      $("#" + id).classList.toggle("coach", tab2 === id);
+    text("tip", tip || "");
+    text("label", label);
+    text("hint", hint);
+    action = fn;
+    const early = p.orders < 9 && !s.id;
+    $("#hud").classList.toggle("learning", early);
+    sim.guide = early && interfaceState.mode === "follow" && !sim.selected ? { action: fn, point: fn == null ? void 0 : fn.point } : null;
+    updatePanel();
+  }
+
+  // src/ui/camera.js
+  var bannerShot = null;
+  function showCompletion(sim) {
+    const shot = sim.highlight, el = $("#completion");
+    if (bannerShot !== shot) {
+      bannerShot = shot;
+      el.hidden = !shot;
+      if (shot) {
+        text("resultTitle", shot.title);
+        text("resultDetail", shot.detail);
+        el.dataset.phase = "moving";
+        sound(shot.opened ? 970 : 810);
+      }
+    }
+    if ((shot == null ? void 0 : shot.shown) && !shot.celebrated) {
+      shot.celebrated = true;
+      el.dataset.phase = "arrived";
+      celebrate(sim, shot.point, shot.wide, shot.hire);
+    }
+  }
+  function interrupt() {
+    const sim = runtime.sim;
+    if (!sim.highlight) return false;
+    dismissCompletion(sim);
+    showCompletion(sim);
+    return true;
+  }
+  function cameraStep(sim, dt) {
+    if (!sim.p.shops.length) {
+      showCompletion(sim);
+      const d = Math.max(43, 27.5 / camera.aspect) / 0.83;
+      visuals.cameraTarget.x = 0;
+      visuals.cameraTarget.y = 3;
+      visuals.radius = d;
+      visuals.pitch = 1.02;
+      visuals.angle = 0;
+      camera.position.set(0, Math.sin(1.02) * d, 3 + Math.cos(1.02) * d);
+      camera.lookAt(0, 0, 3);
+      camera.updateMatrixWorld();
+      return;
+    }
+    const local = sim.p.shops[interfaceState.focus], v = venues[interfaceState.focus];
+    if (interfaceState.mode === "survey" && !clearing(local)) {
+      follow2();
+      if (local) routeTo(sim, spot(v, -2.5, -0.8));
+    }
+    const survey = interfaceState.mode === "survey" || interfaceState.mode === "follow" && clearing(sim.p.shops[0]);
+    const dining = interfaceState.mode === "dining" || interfaceState.mode === "follow" && local && !isOpen(local) && !sim.selected && !local.work && openingStep(local).key === "table";
+    const wide = interfaceState.mode === "land", portrait = camera.aspect < 0.84, turned = wide && portrait;
+    const player = sim.player;
+    const dest = survey ? v : dining ? spot(v, 0, 5) : wide ? interfaceState.pan : interfaceState.mode === "follow" ? player : interfaceState.tracked;
+    const a = camera.aspect;
+    const width = {
+      survey: 27,
+      dining: 18,
+      land: turned ? 60 : 87,
+      restaurant: 26,
+      inspect: 8.5,
+      kitchen: 6.9,
+      worker: 9.2,
+      follow: 14.4
+    }[interfaceState.mode];
+    const height = {
+      survey: 30,
+      dining: 18,
+      land: turned ? 108 : 83,
+      restaurant: 31,
+      inspect: 12,
+      kitchen: 9.3,
+      worker: 13,
+      follow: 19.8
+    }[interfaceState.mode];
+    const span = (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) * (wide ? interfaceState.wideZoom : interfaceState.zoom);
+    const angle = turned ? Math.PI / 2 : wide ? 0 : interfaceState.mode === "kitchen" ? -0.077 : -0.142;
+    const pitch = survey || dining ? 1.01 : wide ? 1.055 : interfaceState.mode === "kitchen" ? 0.436 : interfaceState.mode === "restaurant" ? 1.01 : 0.758;
+    const k = visuals.radius ? 1 - Math.exp(-dt * 6.7) : 1;
+    const r = span / (2 * Math.tan(camera.fov * Math.PI / 360));
+    const ct = visuals.cameraTarget;
+    const normal = {
+      radius: r,
+      angle,
+      pitch,
+      x: dest.x,
+      z: dest.z - (interfaceState.mode === "follow" && !survey && !dining ? 1.12 : 0)
+    };
+    const idle = $("#veil").hidden && !pointers.size && !Math.hypot(...sim.stick);
+    const highlight = completionFrame(
+      sim,
+      normal,
+      { radius: visuals.radius, angle: visuals.angle, pitch: visuals.pitch, x: ct.x, z: ct.y },
+      a,
+      camera.fov,
+      idle
+    );
+    showCompletion(sim);
+    const pose2 = highlight || normal, weight = highlight ? 1 : k;
+    visuals.radius += (pose2.radius - visuals.radius) * weight;
+    visuals.angle = (visuals.angle ?? pose2.angle) + (pose2.angle - (visuals.angle ?? pose2.angle)) * weight;
+    visuals.pitch = (visuals.pitch ?? pose2.pitch) + (pose2.pitch - (visuals.pitch ?? pose2.pitch)) * weight;
+    ct.x += (pose2.x - ct.x) * weight;
+    ct.y += (pose2.z - ct.y) * weight;
+    const flat = visuals.radius * Math.cos(visuals.pitch);
+    camera.position.set(
+      ct.x + flat * Math.sin(visuals.angle),
+      1.14 + visuals.radius * Math.sin(visuals.pitch),
+      ct.y + flat * Math.cos(visuals.angle)
+    );
+    camera.lookAt(ct.x, 1.14, ct.y);
+    camera.updateMatrixWorld();
+  }
+  var pointers = /* @__PURE__ */ new Map();
+  var drag = null;
+  var pinch = 0;
+  function release() {
+    drag = null;
+    pinch = 0;
+    pointers.clear();
+    interfaceState.stick = [0, 0];
+    $("#joystick").hidden = true;
+  }
+  function zoom(f) {
+    if (interfaceState.mode === "land") interfaceState.wideZoom = T.MathUtils.clamp(interfaceState.wideZoom * f, 0.18, 1.19);
+    else interfaceState.zoom = T.MathUtils.clamp(interfaceState.zoom * f, 0.42, 3.8);
+  }
+  function axes() {
+    const c = Math.cos(visuals.angle || 0), s = Math.sin(visuals.angle || 0), keys = interfaceState.keys;
+    let x = interfaceState.stick[0] + Number(!!(keys.d || keys.arrowright)) - Number(!!(keys.a || keys.arrowleft));
+    let z = interfaceState.stick[1] + Number(!!(keys.s || keys.arrowdown)) - Number(!!(keys.w || keys.arrowup));
+    const d = Math.max(1, Math.hypot(x, z));
+    return [(x * c + z * s) / d, (z * c - x * s) / d];
+  }
+  function tap(x, y) {
+    const sim = runtime.sim, ray = new T.Raycaster();
+    ray.setFromCamera(new T.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), camera);
+    const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
+    if (!pos) return;
+    if (!sim.shifts.length) {
+      menu("expand");
+      return;
+    }
+    const v = originOf(pos.x, pos.z);
+    if (v && !sim.shifts[v.id]) {
+      if (v.id > sim.shifts.length) notify("Unlock the previous plot first");
+      menu("expand");
+      return;
+    }
+    if (interfaceState.mode === "land") {
+      if (v) {
+        interfaceState.focus = v.id;
+        if (isOpen(sim.p.shops[v.id])) menu("item", v.id, null, { key: "style" });
+        else if (clearing(sim.p.shops[v.id])) target(v, "survey");
+        else visit(v.id);
+      }
+      return;
+    }
+    const job = currentJob(sim);
+    if (job) {
+      const { pad, at } = siteFor(job);
+      if (distance(pos, pad) < 1.56 || distance(pos, at) < 1.2) {
+        walkToJob(job);
+        return;
+      }
+    }
+    if (v && clearing(sim.p.shops[v.id])) {
+      notify("Crew at work \xB7 Tap the gold marker");
+      return;
+    }
+    if (v) {
+      const top = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), -1.04), new T.Vector3());
+      const item = top && pickFixture(sim.p, sim.p.shops[v.id], top.x, top.z);
+      if (item) {
+        menu("item", v.id, null, item);
+        return;
+      }
+    }
+    let nearest = null, d = 28;
+    for (const sh of sim.shifts)
+      for (const w of sh.workers) {
+        const ndc = new T.Vector3(w.x, 1, w.z).project(camera);
+        const r = Math.hypot((ndc.x + 1) * innerWidth / 2 - x, (1 - ndc.y) * innerHeight / 2 - y);
+        if (r < d && ndc.z < 1) {
+          nearest = sh;
+          d = r;
+        }
+      }
+    if (nearest) {
+      menu("team", nearest.v.id);
+      return;
+    }
+    if (v) {
+      const s = sim.p.shops[v.id], u = pos.x - v.x, t = pos.z - v.z;
+      interfaceState.focus = v.id;
+      if (hasLead(sim.p, s) && Math.abs(u + 8) < 1.3 && t < -5.2) {
+        menu("hr");
+        return;
+      }
+      for (const [x2, z] of fixturesAt(s, "kitchen")) {
+        if (Math.abs(x2 - u) > 1.88) continue;
+        if (t < z - 0.92) {
+          target(spot(v, x2, z), "kitchen");
+          return;
+        }
+        if (Math.abs(t - z) < 1.5) pos.z = v.z + z + 1.26;
+      }
+      for (const [x2, z] of fixturesAt(s, "counter"))
+        if (Math.abs(x2 - u) < 1.91 && Math.abs(t - z) < 1.5)
+          pos.z = v.z + z + (sim.player.z < v.z + z ? -1.26 : 1.26);
+    }
+    if (clearing(sim.p.shops[0])) return;
+    if (interfaceState.mode !== "follow") follow2();
+    routeTo(sim, pos);
+  }
+  function wireCamera() {
+    $("#land").onclick = () => interfaceState.mode === "follow" ? overview() : follow2();
+    $("#closer").onclick = () => zoom(0.798);
+    $("#farther").onclick = () => zoom(1.253);
+    const canvas = $("canvas");
+    $("#resultMark").innerHTML = icon("check");
+    $("#resultSkip").innerHTML = icon("close");
+    $("#completion").onclick = interrupt;
+    let dismissTap = false;
+    document.addEventListener(
+      "pointerdown",
+      (e) => {
+        if (e.target.closest("#completion")) return;
+        const interrupted = interrupt();
+        if (e.target === canvas) dismissTap = interrupted;
+      },
+      true
+    );
+    canvas.onwheel = (e) => {
+      e.preventDefault();
+      if (!runtime.paused) interrupt();
+      if (!runtime.paused) zoom(Math.exp(Math.sign(e.deltaY) * 0.134));
+    };
+    canvas.onpointerdown = (e) => {
+      if (runtime.paused || !$("#veil").hidden) return;
+      audioOn();
+      canvas.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
+      if (pointers.size > 1) {
+        pinch = distance(...pointers.values());
+        drag = null;
+        interfaceState.stick = [0, 0];
+        $("#joystick").hidden = true;
+        return;
+      }
+      drag = { x: e.clientX, z: e.clientY, moved: false };
+    };
+    canvas.onpointermove = (e) => {
+      const prev = pointers.get(e.pointerId);
+      if (!prev) return;
+      const point = { x: e.clientX, z: e.clientY };
+      pointers.set(e.pointerId, point);
+      if (pointers.size >= 2) {
+        const d = distance(...pointers.values());
+        if (d > 4 && pinch > 4) zoom(pinch / d);
+        pinch = d;
+        return;
+      }
+      if (!drag || distance(point, drag) < 7 && !drag.moved) return;
+      drag.moved = true;
+      if (interfaceState.mode === "land") {
+        const f = visuals.radius * 0.83 / innerHeight, c = Math.cos(visuals.angle), s = Math.sin(visuals.angle);
+        const dx = (prev.x - point.x) * f, dz = (prev.z - point.z) * f;
+        interfaceState.pan.x = T.MathUtils.clamp(interfaceState.pan.x + dx * c + dz * s, -38, 38);
+        interfaceState.pan.z = T.MathUtils.clamp(interfaceState.pan.z + dz * c - dx * s, -8, 40);
+      } else {
+        if (interfaceState.mode !== "follow") follow2();
+        const d = Math.max(36, distance(point, drag));
+        interfaceState.stick = [(point.x - drag.x) / d, (point.z - drag.z) / d];
+        $("#joystick").hidden = false;
+        $("#joystick").style.left = drag.x + "px";
+        $("#joystick").style.top = drag.z + "px";
+        $("#knob").style.transform = "translate(" + interfaceState.stick[0] * 29 + "px," + interfaceState.stick[1] * 29 + "px)";
+      }
+    };
+    canvas.onpointerup = (e) => {
+      const click = drag && !drag.moved && pointers.size === 1;
+      release();
+      if (click && !dismissTap) tap(e.clientX, e.clientY);
+    };
+    canvas.onpointercancel = release;
+    window.onkeydown = (e) => {
+      const k = e.key.toLowerCase();
+      if (interrupt() && k === "escape") return;
+      if (k === "escape") {
+        if (!$("#veil").hidden) $("#dismiss").click();
+        else if (interfaceState.mode !== "follow") follow2();
+        else menu("pause");
+        return;
+      }
+      if (!$("#veil").hidden) return;
+      if (k === "=" || k === "+" || k === "-") zoom(k === "-" ? 1.2 : 1 / 1.2);
+      if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(k) && interfaceState.mode !== "follow")
+        follow2();
+      interfaceState.keys[k] = true;
+    };
+    window.onkeyup = (e) => interfaceState.keys[e.key.toLowerCase()] = false;
+  }
+
+  // src/main.js
+  function effect(key2, at, value) {
+    if (key2 === "started" || key2 === "helped") {
+      store(runtime);
+      sound(755);
+      if (key2 === "helped") notify("Area cleared \xB7 \u2212" + value + " seconds");
+      return;
+    }
+    if (key2 === "fund" || key2 === "built") {
+      store(runtime);
+      if (key2 === "built") enqueueCompletion(runtime.sim, at, value);
+      return;
+    }
+    if (key2 === "level") {
+      const unlock = {
+        2: "More tables available",
+        3: "Hire a manager after your server",
+        4: "VIP guests can now visit \xB7 HR hiring open",
+        8: "Another recruitment slot unlocked",
+        9: "Courier service is open"
+      };
+      notify(unlock[value] || "New milestone \xB7 Check your next task");
+      sound(960);
+    } else if (key2 === "collect") {
+      notify(money(value) + " collected");
+      sound(832);
+    } else if (key2 === "delivery") {
+      notify("Courier \xB7 " + money(value) + " in the till");
+      sound(780);
+    } else if (Math.hypot(at.x - runtime.sim.player.x, at.z - runtime.sim.player.z) < 13) sound(642);
+  }
+  runtime.restart = (p) => {
+    runtime.progress = p;
+    runtime.sim = initialize(p, effect);
+    runtime.time = 0;
+    visuals.radius = 0;
+  };
+  runtime.restart(load());
+  var income = away(runtime.progress);
+  if (runtime.progress.imported) {
+    notify("Previous earnings and refit credit transferred to Tawa House");
+    delete runtime.progress.imported;
+  } else if (income) notify("While away \xB7 " + money(income) + " earned");
+  setup();
+  wireHUD();
+  wireCamera();
+  var last = 0;
+  var hudAt = 0;
+  var saveAt = 0;
+  function frame2(now) {
+    const dt = Math.min(0.15, Math.max(0, (now - last) / 1e3));
+    last = now;
+    if (runtime.paused && !document.hidden && now >= hudAt) {
+      updatePanel();
+      hudAt = now + 180;
+    }
+    if (!document.hidden && !runtime.paused) {
+      const sim = runtime.sim;
+      sim.now = Math.max(sim.now, clock() - dt);
+      sim.stick = axes();
+      sim.unlimited = runtime.unlimited;
+      const steps = Math.max(1, Math.ceil(dt / 0.032));
+      for (let i = 0; i < steps; i++) tick(sim, dt / steps);
+      runtime.time = sim.time;
+      cameraStep(sim, dt);
+      if (now >= hudAt) {
+        hud(sim);
+        hudAt = now + 110;
+      }
+      draw(sim, dt);
+      drawMarkers(sim);
+      if (now >= saveAt) {
+        store(runtime);
+        saveAt = now + 5e3;
+      }
+    }
+    requestAnimationFrame(frame2);
+  }
+  function persist() {
+    interfaceState.keys = {};
+    release();
+    store(runtime);
+  }
+  window.save = persist;
+  window.onpagehide = persist;
+  window.onblur = persist;
+  document.onvisibilitychange = () => {
+    if (document.hidden) persist();
+    else if (!runtime.sandbox) {
+      const n = away(runtime.progress);
+      if (n) notify(money(n) + " in the till");
+    }
+  };
+  hud(runtime.sim);
+  requestAnimationFrame(frame2);
+})();

@@ -1,66 +1,112 @@
-# Tawa Courtyard · offline preview 0.6
+# Tawa Courtyard · offline preview 0.14
 
-Run a street café in three fictional districts. Stock the counters, manage a team, and turn the ground floor into a three-storey restaurant.
+Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. All sales enter a shared till. The player controls construction, recruitment and spending.
 
-![Customers arriving from the street at Saffron Quay](Expanded-court.png)
+![Full property in test mode](Full-property.png)
 
-## Play locally
+## Game code
 
-Open `web/index.html` in a WebGL-capable browser. Keep the web folder together. The browser game works offline without a server. If the game is already open, refresh the tab to load the new version.
+Start with [src/main.js](src/main.js) and [the game modules](src/). The [Android project](android/) wraps the offline browser build. The [tests](tests/) cover progression, movement, mobile interactions and saves.
 
-On Android 8 or newer, build the test APK using the instructions below or install `Tawa-Courtyard-test.apk` from the local preview package. Git contains the source. The APK requires hardware acceleration and a working Android System WebView. It uses a temporary app ID and a test certificate. Keep it off production channels.
+## Play
 
-## Street and kitchen
+Download the repository and open [web/index.html](web/index.html) locally. You can also install the locally built **Tawa-Courtyard-test.apk** on Android 8 or newer with OpenGL ES 3 and an up-to-date hardware-accelerated System WebView. The browser and Android app keep separate saves. Refresh a previously open browser tab.
 
-On the ground floor, customers arrive along the pavement beside the main road, enter on the right and leave through the left exit after taking their order or eating. Vehicles stay on the road. The upper floors use the lift and their own guest routes.
+Start with ₹500. Tap **Buy land** to spend ₹350. Your owner waits on the pavement during the two-minute cleanup. Tap each gold **−25s** marker to direct the crew, or let them work on their own. Four optional tasks save up to 100 seconds. Each countdown appears above the work site. Watch the trees and debris disappear as the crew prepares the floor.
 
-Station cooks stay behind their counters and only prepare food and drinks. They pause at full trays and resume as food is collected. Tap a cook or select **Upgrades → Kitchen** and choose a station for a closer view. Use **Back** to return. The floor team carries food, takes orders, clears tables and collects cash. Tap **Team** for names, jobs and idle status. The play area uses small floor rings and route arrows.
+[Clearing a plot](Clearing.png) · [Table lesson](Table-lesson.png) · [Hiring a cook](Cook-lesson.png) · [Team duties](Duty-lesson.png)
 
-## Building and upgrades
+Tap the current task at the bottom of the screen. During the first nine orders arrows point to the next button or station. **?** reopens the checklist. When you buy an item your character walks to its marked grid. Stay there to pay, or walk away to pause.
 
-Open the floor selector next to Team. Each district starts with a Market hall. Building all ten tables at level 20 unlocks a Garden terrace on floor 2. Reach the same milestone there for the Sky lounge on floor 3. Tap the glass lift on the south edge of the court or the floor selector. Select Open for a new floor or Ride to revisit one. The chef walks into the lift with a guest who joins the destination queue. The tracking camera follows boarding, the ride and the exit. Any food or plates on the chef’s stack are saved on their original floor. Upper floors start fresh with Mina and a stove, and give an extra 25 percentage points of profit per floor above ground. Each keeps its own wallet, kitchen, staff and progression. During active play every opened floor in the current district continues to simulate cooking, queueing, serving, dining, cleaning and collections, including during rides. Other floors have no player assistance. Put a worker on Stock food and one on Take orders for continuous service. Assign Collect cash to deposit the money automatically. The floor selector shows orders served and total cash including the till. Pausing stops all shifts.
+| Opening task | Cost at Tawa House |
+| --- | ---: |
+| Choose **Build → Build counter**. A stove and sink are included. | ₹55 |
+| Tap a dotted rectangle and confirm **Build table**. | ₹50 |
+| Choose **HR & skills → Hire a cook**. | ₹45 |
 
-Closing the game, hiding the browser or leaving the district switches to capped offline estimates. Individual guests and their queue positions are recreated when the district loads again. The saved balances, rosters, upgrades and inventory persist.
+[Opening guide](Guide.png) · [Building the counter](Construction.png) · [Choosing table positions](Table-positions.png) · [Hiring arrow](Cook-arrow.png)
 
-Upgrades has four tabs. Chef improves speed, capacity and profit. Kitchen improves cooking speed, tray capacity and dining tips. Crew lets you train staff and recruit at level 10. Floors lets you change levels. The colored bars show purchased ranks. A price in gold indicates an affordable upgrade and a level number indicates a locked one.
+You start serving with one table, one cook and ₹0 in your wallet. The cook prepares food automatically. Guests take seats as soon as the cook arrives. At every new restaurant you must serve three guests yourself to unlock your first server.
 
-## Managing a shift
+1. Follow the arrow to the stove, pick up a meal and take it to the billing counter. Wait there until a guest is seated. The owner picks up the plated order automatically. Tap the task again to deliver the meal. Collect the sale, clear the used plate and return it to the sink. Repeat for three guests. At Tawa House this earns ₹47. Tap **HR & skills → Hire server** to spend ₹38 on Mina. In **Team**, choose **Stock** and then **Service**. Mina brings meals to guests and clears plates. Keep stocking the counter until you hire a manager.
+2. Tap **Collect** to transfer all sales from the shared till to your spending balance. Walking to a register also collects it. **Sales** shows venue results and lets you walk to a restaurant.
+3. After five orders, hire Asha from HR & skills. Each restaurant has its own manager to recruit. Managers direct staff to supply counters, serve tables, clear plates and pack deliveries. Tap **Team** or a worker to inspect current assignments and follow workers. The player can assign Mina directly before the first manager starts.
+4. **HR & skills** offers a company course after two orders. After nine orders, hire an HR officer for training and extra recruitment. Training improves movement and carrying capacity. Additional floor staff slots unlock after 5, 9, 37 and 61 orders. With all hires each venue can employ five floor staff and up to three kitchen cooks, plus office staff.
+5. Tap a built table, stove or counter for its level, next design, price and duration. Tap a dotted rectangle to build another table. **Build** also lists the selected restaurant’s projects. Each grid mirrors the restaurant’s own seating positions, cooking stations and counters. Dining and kitchen improvements have three ranks. Use **Inspect restaurant** to see the whole design. Select a project to walk to its grid. Each added stove needs a separate cook. Pause an upgrade with **?** and select it again later to resume. **Interior** upgrades the décor and wash station. After 48 orders a courier arrives on the service lane at Tawa House. Upgrade that venue's delivery desk from Kitchen.
+6. **Land** zooms out to the live property. Drag to pan, tap an open restaurant to check its reputation and décor level, then choose **Upgrade interior**, **View restaurant** or **Walk here**. **Follow** returns to the player. Pinch, the + and − buttons and the mouse wheel adjust zoom. Drag to walk, tap a destination or use WASD or arrow keys.
 
-Mina is available for free in each district and starts on the till. Hire up to five more workers under Upgrades from level 10. Tap Team or a worker in the court to open the live roster. It shows each person's current task, including the reason they are idle. Scroll to see the entire crew. Select a worker and the camera follows them until you close the panel. The game continues to run while the panel is open. Select a hired worker and choose Ride together to take that worker to another unlocked floor. The worker moves with their current training and assignment. Finish any delivery first. Mina stays on her home floor and a worker cannot move into a slot already occupied by their counterpart. When the lift lobby is congested the ride may time out and can be requested again.
+[First purchase](Land-purchase.png) · [Cleared foundation](Foundation.png) · [Owner service](Solo-shift.png) · [Stocking](Stock-counter.png) · [Serving](Serve-guest.png) · [Hiring the first server](Earned-helper.png) · [First shift with Mina](First-shift.png)
 
-Choose Stock food, Take orders, Clean tables, Collect cash or Take a break. Each assignment lasts until changed. A worker finishes carrying any existing load first. One worker can cover both queues at the till. If another is already there, the remaining cashier waits for reassignment. Assign that person to another job. A worker on break remains off duty until reassigned. Assign at least one stocker and one cashier for offline income.
+## Guests and profit
 
-The default follow camera uses a tilted perspective. Switch to Overview to see the whole court. Drag or use WASD to move relative to the screen.
+New restaurants start at 70% of their mature base earnings. Building reputation takes 24 orders at Tawa House and eight more per additional plot. Upgrading a table adds 18% per rank to meals served there. Personally delivering food earns a 12% tip, including after you have hired staff.
 
-## First shift
+After **nine orders**, look for a **VIP** badge in the queue. VIPs wait their turn and pay at least twice the regular rate. The premium grows with company progress, plot number and local reputation. A brief bubble shows each payment.
 
-Tap the bottom objective to follow the teal route. Start with Vada pav, deliver to the counter and collect payment at the till. Tap Overview to see the whole court or Follow for the tracking camera. Tap an object or an open spot on the floor to walk there. Drag or use the arrow keys or WASD for finer control. Each guest orders one to three portions. A customer with a second item in the order will wait for it. Restock drinks at either counter. Tap the gold grid or walk onto the marked site and stop to invest. The **Next** row shows the upcoming level, construction and remaining cost. Tap it or the level bar to open your neighborhood map. Scroll along the path and select any stop to see its cost. Green means complete, gold means next, and brown means locked. Go build walks to the next site. The island overview allows travel between unlocked courts. All geography is illustrative and uses no real map data. Partial investments are saved. Walk used plates to a bin to free up tables.
+[VIP guest](VIP.png) · [Table details](Tap-table.png) · [Upgrade in progress](Upgrading.png)
 
-The Upgrades menu opens gear at step 7 and staffing at step 10. A stocker plus cashier generates offline earnings for up to two hours. A cash collector moves money from the till into your balance. Use the level bar → Islands to revisit unlocked cities. Pause opens sound and local save controls.
+## Completion camera
 
-## What is included
+After land clearing, construction, renovation or hiring, the camera briefly shows the result with a check mark. Floor staff are tracked as they move. The camera returns to your current view and zoom. You can tap the check mark, move, zoom, or press Escape to end the preview early. Tapping the scene during the preview dismisses it without sending your player across the property. Events that finish together are shown in order. The simulation keeps running throughout.
 
-- Saffron Quay, Copperleaf and Palmveil use a common footprint with different stove orders, seating sequences, architectural details, palettes, menus and prices. Floor trim changes at major stages. The later cities use additional profit upgrades where the design lacks detailed pad lists.
-- The JS simulation runs inside a local browser or Android WebView. No Unity project or Blender files are needed. Models, lights, materials, and procedural textures are in web/scene.js. Balance and unlock data are in web/data.js. Simulation, controls, UI updates and save logic are in web/game.js.
-- Staff navigate a grid to pick up and deliver items. Guests line up, wait, take orders to seats or exit, and leave used plates. Walking uses reserved seats, obstacle boundaries and separated body centers. Characters use jointed knees and elbows, carrying poses, reaching and eating motions. In tight spaces characters may wait or detour. Collision checks cover body centers. Hands, clothing and carried dishes may still overlap visually. Construction can reposition an actor if a new table occupies its prior position. People in motion and the queue are recreated on a reload. Cooking capacity upgrades multiply production at the existing station. Several foods share a model. Seats, rider orders and movement are simplified. The art is a textured 3D prototype.
-- This version omits ads, purchases, analytics, daily events, premium currency, notifications, additional regions, and store services. It does not implement every milestone in the design.
+[Watch a five-second table completion](Table-completion.mp4) · [Cleared plot](Cleared.png) · [New table](Table-ready.png) · [Cook hired](Cook-hired.png) · [Server hired](Server-hired.png)
 
-## Browser checks
+## Open sites
 
-With Node.js, Playwright and its Chromium browser installed, run `node smoke.cjs` in this directory. It uses an isolated test profile, clicks the objective and upgrade controls, verifies a save reload and exercises the staff and customer simulation in each city with test progress. Tests use simulated game time. Run `node shift-check.cjs` to verify the Next button, unobstructed view, direct cook selection, stove activity and roster. Additional scripts are team-check.cjs for job changes, floor-check.cjs for progression and purchases, crowd-check.cjs for body separation and static obstacle checks, and lift-check.cjs for passenger travel, live floor simulation, staff transfer and reloading.
+Tap **Expand** to check the next plot. Unpurchased plots show vegetation and debris. The restaurant name and menu stay hidden until purchase. Each purchase reveals a restaurant. Complete the previous restaurant before buying another. All six table spots and all three counters must be in place. Staff all three stoves and hire a server, a manager and an HR officer. Finish any active construction. The following requirements also apply.
 
-## Rebuild locally
+| Plot | Total orders | Skill | Total sales | Previous restaurant orders | Interior rank |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 02 | 14 | 1 | ₹320 | 18 | 1 |
+| 03 | 48 | 2 | ₹1,250 | 24 | 1 |
+| 04 | 137 | 3 | ₹3,800 | 32 | 1 |
+| 05 | 304 | 4 | ₹9,100 | 40 | 2 |
+| 06 | 596 | 5 | ₹18,000 | 50 | 3 |
 
-With a JDK, Android platform 36 and Windows build tools 36 installed under their respective licenses, run the following from this folder in PowerShell. Substitute your SDK and JDK directories.
+Each company milestone increases prices by 6.5% of the base cost. Land, furniture, recruitment and training get more expensive. Each occupied table spot adds another 35% of the starting table price before scaling for the venue and company progress. At Tawa House after the first three sales, the next table costs ₹72. Land purchases lock in the opening budget. A partial payment protects your quoted price. Use **Collect** anywhere to spend shared earnings.
+
+Clearing starts at 2 minutes and increases by 15 seconds per company milestone. Later tables take 30–60 seconds. Large installations take up to 70 seconds. There is one construction project per restaurant. Each site can build independently while others keep serving. The countdown uses the device clock and resolves on the next play frame after the deadline, including on reload. Free purchases in test mode also skip waiting.
+
+[Unpurchased plots](Vacant-plots.png) · [Land view during clearing](Land-view.png) · [Expansion goals](Expansion.png) · [Mobile property](Property-mobile.png) · [Dining layout](Dining.png) · [Kitchen](Kitchen.png) · [Team](Team.png) · [HR](HR.png) · [Premium fit-out](Premium.png)
+
+## Venue designs
+
+| Restaurant | Seating and service | Specialty equipment |
+| --- | --- | --- |
+| [Tawa House](Tawa-House.png) | Street canteen with enamel tables, racing stripes and diner booths | Flat griddles and wheeled service carts |
+| [Marigold](Marigold.png) | Round tea tables around a floral courtyard | Brass samovars and porcelain tea sets |
+| [Palm & Rice](Palm-and-Rice.png) | Long teak benches, banana leaves and a palm-tiled floor | Wide dosa griddles and chutney bowls |
+| [Butterfold](Butterfold.png) | Staggered bistro alcoves and rose banquettes | Arched ovens, loaves and pastry display cases |
+| [Copper Pot](Copper-Pot.png) | Paired supper booths along a central carpet | Copper kadais, warmers and extractor hoods |
+| [Honey Spiral](Honey-Spiral.png) | Staggered hexagonal pods and honeycomb tile | Syrup pans and coiled jalebi displays |
+
+## Traffic and persistence
+
+Demand increases with the number of tables and company progress. Up to three guests can line up along the road. Only the first guest can claim a clean, vacant table. Arrivals use the right aisle, cross a dining row and leave via the left aisle. Merging guests wait for clearance and reserve the junction while turning. Workers and the player step aside if blocking the line. Movement tests cover sample layouts and obstructions. They cannot guarantee every possible traffic pattern. Carrying poses, clothing and crockery can overlap visually.
+
+Cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. Managed sites estimate income for up to 15 minutes away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Developer · Test mode → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ₹100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
+
+## Testing and rebuilding
+
+**Pause → Developer · Test mode → Start test mode** creates a temporary copy. Enable free purchases, add money, load a level, test courier pickup or choose **Full team and property**. Loading a scenario replaces the temporary layout. Use **Test → Return to normal save** or reload to discard test changes.
+
+The browser uses the generated web/game.js bundle. Edit src/content for venue definitions, src/core for progression and saves, src/sim for shifts and traffic, src/art for procedural 3D models and src/ui for menus and controls. The offline Android shell is in android. Use a recent Node.js LTS and npm from this folder.
+
+```powershell
+npm ci
+npm run build
+npx playwright install chromium
+npm test
+```
+
+The tests cover plot boundaries, touch selection of tables, queues, VIP sales, personal service, camera targets, queued completions, touch dismissal, cleanup, timed construction, role assignments, partial payments, normal progression, hiring, venue access, table upgrades, deliveries, legacy save conversion, simulated traffic under obstruction, and a touch browser session. The suite verifies three solo orders for each of 36 starting table positions and clear payment positions for all 180 pairs of first and second tables. The stress test uses five time steps and two staffing configurations with 480 simulated seconds each.
+
+To package the browser build on Windows, substitute the paths to your installed Android SDK and JDK.
 
 ```powershell
 .\android\build.ps1 -Tools 'C:\Android\build-tools\36.0.0' -Platform 'C:\Android\platforms\android-36' -Jdk 'C:\Program Files\Java\jdk-26.0.2' -Scratch "$env:TEMP\TawaTestBuild"
 ```
 
-The script replaces the test APK and creates a disposable test key under Scratch. The password is public by design. Never use this key to release an app. A different test certificate will prevent an in-place upgrade. Uninstallation can erase saves. The web directory alone is the static browser build.
+The script uses a preview certificate in Scratch and replaces the test APK. The key password is public. Use separate protected signing credentials and a production application ID before release. Retain the same test certificate for in-place upgrades. Uninstalling can erase progress.
 
-## Release review
-
-Test on physical Android devices for launch, rendering, safe areas, low memory, backgrounding, saved state, offline play, and sustained frame rate. Playtest the economy without accelerated cash. Review the final app name, artwork, publisher identity and territories. Prepare a production application ID, protected upload key, signed release bundle, store listing, audience and rating declarations, privacy policy, Data safety answers and required testing in the publisher's Play Console. The game is a development preview. It has no store release.
-
-See [rights and data notes](RIGHTS-AND-PRIVACY.md).
+Physical phone checks of startup, touch input, performance, memory, battery and app lifecycle remain outstanding. This local preview has no Play Store release. Review [rights and data notes](RIGHTS-AND-PRIVACY.md) before publication.

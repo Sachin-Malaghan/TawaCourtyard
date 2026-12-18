@@ -1,0 +1,222 @@
+import { walkable, distance, gap } from './grid.js';
+
+export function actor(point, kind, id) {
+  return { ...point, kind, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: 'Ready' };
+}
+export function face(o, a, dt) {
+  let d = a - o.angle;
+  o.angle += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 15));
+}
+export function startMotion(o) {
+  o.lastX = o.x;
+  o.lastZ = o.z;
+}
+export function endMotion(o, dt) {
+  const dx = o.x - o.lastX,
+    dz = o.z - o.lastZ,
+    d = Math.hypot(dx, dz);
+  o.gait += (Math.min(1, d / dt / 2.25) - o.gait) * (1 - Math.exp(-dt * 19));
+  o.phase += d * 4.03;
+  if (d > 0.001) face(o, Math.atan2(dx, dz), dt);
+}
+export function obstacle(group, o, x, z, margin = gap) {
+  for (const a of group) if (o !== a && (a.x - x) ** 2 + (a.z - z) ** 2 < margin * margin) return a;
+}
+const angles = [0, 0.39, -0.39, 0.85, -0.85, 1.22, -1.22, 1.52, -1.52];
+export function move(sim, o, dx, dz, others, slip = true) {
+  for (const r of angles) {
+    const u = o.x + dx * Math.cos(r) + dz * Math.sin(r),
+      v = o.z + dz * Math.cos(r) - dx * Math.sin(r);
+    if (walkable(sim, u, v) && !obstacle(others, o, u, v)) {
+      o.x = u;
+      o.z = v;
+      return true;
+    }
+    if (!slip) break;
+  }
+  return false;
+}
+export function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
+  if (o.yieldUntil > sim.time) return false;
+  // In a single-file gap, let one walker back out to the nearest aisle.
+  if (
+    o.kind === 'staff' &&
+    sim.goal &&
+    (o.backUntil > sim.time ||
+      (o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09))
+  ) {
+    if (!(o.backUntil > sim.time)) {
+      o.backUntil = sim.time + 0.67;
+      o.backSign = o.z > sim.player.z ? 1 : -1;
+    }
+    move(sim, o, 0, o.backSign * speed * dt, others);
+    o.path = null;
+    return false;
+  }
+  const d = distance(o, to);
+  if (d < range) {
+    o.path = null;
+    return true;
+  }
+  const retry = (o.retry || 0) <= sim.time && (o.stall > 0.29 || !o.path?.length);
+  if (o.to !== to || retry || !o.path) {
+    o.to = to;
+    o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
+    o.retry = sim.time + 0.46;
+    o.stall = 0;
+  }
+  while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
+  const next = o.path[0] || to;
+  let before = distance(o, next);
+  const k = Math.min(1, (speed * dt) / Math.max(0.001, before));
+  move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
+  if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
+  else o.stall = 0;
+  // An idle owner can block the narrow strip between a stove and a counter.
+  // Sidestep only when no movement, payment or construction is requested.
+  const owner = sim.player;
+  if (
+    o.kind === 'staff' &&
+    o.job &&
+    o.stall > 0.14 &&
+    !sim.goal &&
+    !sim.selected &&
+    !sim.stick[0] &&
+    !sim.stick[1] &&
+    distance(owner, o) < 1.05
+  ) {
+    const r = distance(owner, o) || 1;
+    move(sim, owner, ((owner.x - o.x) * dt * 2.6) / r, ((owner.z - o.z) * dt * 2.6) / r, others);
+  }
+  return distance(o, to) < range;
+}
+// Guests get priority over the walking controls. A bystander steps to a free
+// shoulder of the aisle instead of steering diners back into oncoming traffic.
+function giveWay(sim, blocker, g, dx, dz, people, dt, depth = 0) {
+  if (blocker.movedAt === sim.time || depth > 3) return;
+  const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
+  const ahead = obstacle(people, blocker, advancePoint.x, advancePoint.z);
+  if (
+    ahead &&
+    ahead !== g &&
+    ahead.kind !== 'guest' &&
+    (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0
+  ) {
+    giveWay(sim, ahead, blocker, dx, dz, people, dt, depth + 1);
+  }
+  const cross = (blocker.x - g.x) * dz - (blocker.z - g.z) * dx;
+  const side = cross < 0 ? -1 : 1;
+  const step = dt * 3.4;
+  for (const sign of [side, -side]) {
+    for (const advance of [0.45, 1.2, 2, 0, 12, 10000]) {
+      let f = step / Math.hypot(advance, 1);
+      const x = blocker.x + f * (sign * dz + advance * dx),
+        z = blocker.z + f * (-sign * dx + advance * dz);
+      if (!walkable(sim, x, z) || obstacle(people, blocker, x, z)) continue;
+      blocker.movedAt = sim.time;
+      blocker.x = x;
+      blocker.z = z;
+      blocker.yieldUntil = sim.time + 0.38;
+      blocker.path = null;
+      return;
+    }
+  }
+}
+export function lane(sim, g, people, dt) {
+  const a = g.path[0];
+  if (!a) return true;
+  const d = distance(a, g),
+    len = Math.min(d, dt * (g.stage === 'leave' ? 2.95 : 2.57));
+  if (d < 0.0001) {
+    g.path.shift();
+    return !g.path.length;
+  }
+  // Only one approach may enter the merge box at a time. Through traffic
+  // owns the lane until its trailing edge clears the junction.
+  if (g.stage === 'leave' && (g.path.length === 4 || g.path.length === 3)) {
+    const joinsRow = g.path.length === 4;
+    const stopAt = joinsRow ? 1.08 : 1.28;
+    if (d >= stopAt && d - len < stopAt) {
+      const conflict = people.some(
+        (o) =>
+          o !== g &&
+          o.kind === 'guest' &&
+          (joinsRow
+            ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62
+            : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85),
+      );
+      if (conflict) {
+        g.blocked += dt;
+        return false;
+      }
+    }
+  }
+  const dx = (a.x - g.x) / d,
+    dz = (a.z - g.z) / d;
+  const x = g.x + dx * len,
+    z = g.z + dz * len;
+  // Once a turning diner enters the box, reserve its merge point until
+  // it has turned, even if another walker ahead slows the entire column.
+  for (const other of people) {
+    if (other === g || other.stage !== 'leave') continue;
+    const n = other.path.length;
+    if (n !== 3 && n !== 4) continue;
+    const merge = other.path[0];
+    if (distance(other, merge) >= (n === 4 ? 1.08 : 1.28)) continue;
+    const crossing = n === 3 ? Math.abs(g.x - merge.x) < 0.01 : Math.abs(g.z - merge.z) < 0.01;
+    if (crossing && distance({ x, z }, merge) < 0.8 && distance(g, merge) > distance({ x, z }, merge)) {
+      g.blocked += dt;
+      return false;
+    }
+  }
+  // Keep the turning space free while another diner steps into a chair.
+  // The extra clearance lets a worker move sideways between the two guests.
+  if (
+    dx < -0.99 &&
+    people.some(
+      (other) =>
+        other.kind === 'guest' &&
+        other.stage === 'arrive' &&
+        other.path?.length === 1 &&
+        other !== g &&
+        other.x < g.x &&
+        g.x - other.x < 2.06 &&
+        Math.abs(other.z - g.z) < 0.94,
+    )
+  ) {
+    g.blocked += dt;
+    return false;
+  }
+  const block = obstacle(people, g, x, z);
+  if (block) {
+    if (block.kind !== 'guest') giveWay(sim, block, g, dx, dz, people, dt);
+    g.blocked += dt;
+    return false;
+  }
+  g.blocked = 0;
+  g.x = x;
+  g.z = z;
+  if (d <= len + 0.00001) g.path.shift();
+  return !g.path.length;
+}
+export function settle(sim) {
+  const group = [];
+  for (const sh of sim.shifts) group.push(...sh.guests);
+  for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
+    if (!walkable(sim, o.x, o.z) || obstacle(group, o, o.x, o.z)) {
+      // Only construction or a newly hired worker can occupy a changed footprint.
+      search: for (let n = 1; n < 22; n++)
+        for (let i = 0; i < 18; i++) {
+          let x = o.x + n * 0.25 * Math.sin(i * 0.35),
+            z = o.z + n * 0.25 * Math.cos(i * 0.35);
+          if (walkable(sim, x, z) && !obstacle(group, o, x, z)) {
+            o.x = x;
+            o.z = z;
+            break search;
+          }
+        }
+      o.path = null;
+    }
+    group.push(o);
+  }
+}

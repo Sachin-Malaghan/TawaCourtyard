@@ -1,0 +1,82 @@
+import { objective } from './objectives.js';
+import { isOpen } from '../content/opening.js';
+import { originOf, venues } from '../content/venues.js';
+import { $ } from '../art/engine.js';
+import { interfaceState as ui, runtime as state } from '../core/session.js';
+import { menu, close, updatePanel, firstPurchase } from './menus.js';
+import { icon, text, html, money, compact, notify } from './components.js';
+import { collect } from '../sim/shift.js';
+let action;
+export function wireHUD() {
+  for (const [id, ic, title] of [
+    ['build', 'build', 'Build'],
+    ['expand', 'open', 'Expand'],
+    ['hr', 'hr', 'HR & skills'],
+    ['pause', 'pause', ''],
+    ['team', 'team', 'Team'],
+    ['progress', 'chart', 'Sales'],
+    ['test', null, 'Test'],
+  ]) {
+    html(id, (ic ? icon(ic) : '') + title);
+    $('#' + id).onclick = () =>
+      menu(id === 'test' ? 'dev' : id, undefined, id === 'build' ? 'Dining' : undefined);
+  }
+  $('#help').onclick = () => menu('help');
+  $('#deal').onclick = firstPurchase;
+  html('dismiss', icon('close'));
+  $('#dismiss').onclick = close;
+  html('closer', icon('plus'));
+  html('farther', icon('minus'));
+  $('#goal').onclick = () => action?.();
+  $('#collect').onclick = () => {
+    if (state.progress.till) collect(state.sim);
+    else notify('No payments waiting');
+  };
+}
+export function hud(sim) {
+  const p = sim.p,
+    v = originOf(sim.player.x, sim.player.z);
+  if (ui.mode === 'follow' && v && sim.shifts[v.id] && $('#veil').hidden) ui.focus = v.id;
+  const s = p.shops[ui.focus] ?? p.shops[0];
+  $('#hud').classList.toggle('start', !s);
+  $('#intro').hidden = !!s;
+  $('#guide').hidden = $('#chips').hidden = !s;
+  $('#test').hidden = !state.sandbox;
+  if (!s) {
+    text('location', 'Tawa Courtyard');
+    text('stage', (state.sandbox ? 'TEST · ' : '') + 'NEW BUSINESS');
+    text('balance', state.unlimited ? '₹ ∞' : money(p.cash));
+    text('introStep', '01   /   LAND PURCHASE');
+    text('introName', 'Buy your first plot');
+    text(
+      'introNote',
+      'Keep ₹150 for one counter, one table and a cook. Serve your first guests to earn a helper.',
+    );
+    text('deal', 'Buy land · ' + (state.unlimited ? 'Free' : money(350)));
+    return;
+  }
+  text(
+    'stage',
+    (state.sandbox ? 'TEST · ' : '') + (isOpen(s) ? venues[s.id].dish : 'Preparing to open'),
+  );
+  text('location', ui.mode === 'land' ? 'Tawa Courtyard' : venues[s.id].name);
+  text('balance', state.unlimited ? '₹ ∞' : compact(p.cash));
+  html('collect', icon('cash') + 'Collect ' + compact(p.till));
+  $('#collect').classList.toggle('hot', !!p.till);
+  html(
+    'land',
+    icon(ui.mode === 'follow' ? 'plot' : 'focus') + (ui.mode === 'follow' ? 'Land' : 'Follow'),
+  );
+  $('#test').hidden = !state.sandbox;
+  const { label, hint, tip, action: fn, tab } = objective(sim, s);
+  for (const id of ['build', 'team', 'hr', 'expand', 'progress', 'collect'])
+    $('#' + id).classList.toggle('coach', tab === id);
+  text('tip', tip || '');
+  text('label', label);
+  text('hint', hint);
+  action = fn;
+  const early = p.orders < 9 && !s.id;
+  $('#hud').classList.toggle('learning', early);
+  sim.guide = early && ui.mode === 'follow' && !sim.selected ? { action: fn, point: fn?.point } : null;
+  updatePanel();
+}

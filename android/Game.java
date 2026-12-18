@@ -23,7 +23,7 @@ public class Game extends Activity {
     String url=request.getUrl().toString();
     if(url.startsWith(BASE)){
      String name=url.substring(BASE.length());
-     if(name.matches("index[.]html|three[.]min[.]js|data[.]js|scene[.]js|game[.]js"))
+     if(name.matches("index[.]html|three[.]min[.]js|game[.]js"))
      try{return new WebResourceResponse(name.endsWith("js")?"application/javascript":"text/html","UTF-8",getAssets().open(name));}catch(IOException ignored){}
     }
     return new WebResourceResponse("text/plain","UTF-8",null);

@@ -1,0 +1,108 @@
+import { T, camera, $ } from '../art/engine.js';
+import { interfaceState as ui } from '../core/session.js';
+import { isOpen, siteFor } from '../content/opening.js';
+import { clock, cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
+import { seatAt } from '../content/layouts.js';
+
+import { canPlace } from './items.js';
+import { menu, walkToJob } from './menus.js';
+
+// One projected marker per visible point, shared between frames. Their positions
+// follow the camera and disappear when their actual world position is off screen.
+const pins = new Map(),
+  vec = new T.Vector3();
+let frame = 0;
+function pin(id, css, point, height, label, action, aria = label) {
+  vec.set(point.x, height, point.z).project(camera);
+  if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
+  let el = pins.get(id);
+  if (!el) {
+    el = document.createElement(action ? 'button' : 'span');
+    el.className = css;
+    el.dataset.marker = id;
+    $('#markers').append(el);
+    pins.set(id, el);
+  }
+  if (el.className !== css) el.className = css;
+  if (el.textContent !== label) el.textContent = label;
+  if (el.getAttribute('aria-label') !== aria) el.setAttribute('aria-label', aria);
+  el.frame = frame;
+  if (action) el.onclick = action;
+  el.style.transform =
+    'translate3d(' +
+    Math.round(((vec.x + 1) * innerWidth) / 2) +
+    'px,' +
+    Math.round(((1 - vec.y) * innerHeight) / 2) +
+    'px,0) translate(-50%,-50%)';
+}
+export function drawMarkers(sim) {
+  frame++;
+  for (const sh of sim.shifts) {
+    const { s, v } = sh,
+      w = s.work;
+    if (w) {
+      const land = clearing(s),
+        at = siteFor(w.job).at;
+      const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
+      pin(
+        'work-' + s.id,
+        'work-clock',
+        atTimer,
+        land ? 1.87 : 2.52,
+        durationText(remaining(w, Math.max(clock(), sim.now))),
+        null,
+      );
+      const job = cleanupJob(s);
+      if (job && ui.mode !== 'land' && s.id === ui.focus && !sim.highlight)
+        pin(
+          'clear-' + s.id,
+          'clean-pin',
+          siteFor(job).at,
+          0.64,
+          sim.cleaning ? '…' : '−25s',
+          () => walkToJob(job),
+          job.name,
+        );
+    }
+    if (sim.highlight) continue;
+    if (s.id === ui.focus && ui.mode === 'follow' && sim.guide?.point && !sim.goal)
+      pin('action', 'action-arrow', sim.guide.point, 2.6, '', sim.guide.action, 'Walk to next task');
+    if (
+      s.id === ui.focus &&
+      !sim.selected &&
+      !s.work &&
+      ['follow', 'dining', 'restaurant'].includes(ui.mode)
+    ) {
+      for (let i = 0; i < 6; i++) {
+        if (!canPlace(s, i)) continue;
+        const [x, z] = seatAt(v, i);
+        const at = { x: v.x + x, z: v.z + z };
+        if (
+          ui.mode === 'follow' &&
+          isOpen(s) &&
+          Math.hypot(sim.player.x - at.x, sim.player.z - at.z) < 1.24
+        )
+          continue;
+        pin(
+          'add-' + s.id + '-' + i,
+          !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? 'add-pin suggest' : 'add-pin',
+          at,
+          0.23,
+          '',
+          () => menu('item', s.id, null, { key: 'table', index: i }),
+          'Add table ' + (i + 1),
+        );
+      }
+    }
+    for (const g of sh.guests) {
+      if (g.vip) pin('vip-' + g.id, 'vip-pin', g, g.sitting ? 1.91 : 2.18, 'VIP');
+      if (ui.mode !== 'land' && g.paid && sim.time - g.received < 1.45)
+        pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+₹' + g.paid);
+    }
+  }
+  for (const [id, el] of pins)
+    if (el.frame !== frame) {
+      el.remove();
+      pins.delete(id);
+    }
+}

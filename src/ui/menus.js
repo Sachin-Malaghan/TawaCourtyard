@@ -1,0 +1,344 @@
+import { itemPanel } from './items.js';
+import { collect } from '../sim/shift.js';
+import { clearing } from '../content/projects.js';
+import { cleanupJob } from '../content/projects.js';
+import { lesson, workList, roleLesson } from './training.js';
+import { plotInProgress, isOpen, gridKeys } from '../content/opening.js';
+import { help } from './guide.js';
+import { $ } from '../art/engine.js';
+import { runtime as state, interfaceState as ui } from '../core/session.js';
+import { fresh, hasLead, level, project, quote, buy, sample } from '../core/economy.js';
+import { store, resetSave } from '../core/persistence.js';
+import { venues, spot } from '../content/venues.js';
+import { refresh, walkToGrid, routeTo } from '../sim/shift.js';
+import { upgrades, team, hr, expansion, report } from './business.js';
+import { button, copy, notify, card, element, money, text } from './components.js';
+import { sound } from '../art/audio.js';
+
+let live = [],
+  tab = 'Dining',
+  seat = 0,
+  restore = null;
+const titles = {
+  item: 'Site details',
+  works: 'Work in progress',
+  help: 'Player guide',
+  build: 'Restaurant design',
+  team: 'On shift',
+  hr: 'People & skills',
+  expand: 'Expand',
+  progress: 'Business report',
+  pause: 'Paused',
+  dev: 'Developer tests',
+  erase: 'Erase progress?',
+};
+export const updatePanel = () => live.forEach((fn) => fn());
+export function close() {
+  live = [];
+  state.paused = false;
+  $('#veil').hidden = true;
+  ui.keys = {};
+  ui.stick = [0, 0];
+  $('#joystick').hidden = true;
+  store(state);
+}
+export function follow() {
+  ui.mode = 'follow';
+  ui.tracked = null;
+  ui.zoom = 1;
+}
+export function overview() {
+  ui.mode = 'land';
+  ui.pan = { x: 0, z: 16 };
+  ui.wideZoom = 1;
+}
+export function target(pt, mode = 'inspect') {
+  ui.mode = mode;
+  ui.tracked = pt;
+  ui.zoom = 1;
+}
+export function visit(id) {
+  close();
+  follow();
+  ui.focus = id;
+  if (clearing(state.sim.p.shops[id])) {
+    target(venues[id], 'survey');
+    return;
+  }
+  routeTo(state.sim, spot(venues[id], -2.5, -0.34));
+}
+function replace(p) {
+  state.restart(p);
+  ui.focus = 0;
+  follow();
+}
+function developer(host) {
+  if (!state.sandbox) {
+    copy(
+      host,
+      'Try any level, spend freely and run every restaurant. Tests use a temporary copy and leave your original progress intact.',
+    );
+    button(
+      host,
+      'Start test mode',
+      () => {
+        store(state);
+        restore = state.progress;
+        state.unlimited = state.sandbox = true;
+        replace(JSON.parse(JSON.stringify(restore)));
+        menu('dev');
+      },
+      'wide hot',
+    );
+    return;
+  }
+  button(host, 'Free purchases · ' + (state.unlimited ? 'On' : 'Off'), () => {
+    state.unlimited = !state.unlimited;
+    menu('dev');
+  });
+  button(host, 'Add ₹100,000', () => {
+    state.progress.cash += 100000;
+    menu('dev');
+  });
+  const select = element(host, 'select', 'wide', '');
+  select.setAttribute('aria-label', 'Test level');
+  for (let n = 1; n <= 30; n++)
+    select.add(new Option('Level ' + n, n, false, n === level(state.progress)));
+  button(host, 'Load selected level', () => {
+    replace(sample(+select.value));
+    close();
+  });
+  button(
+    host,
+    'Full team and property',
+    () => {
+      replace(sample(30, true));
+      close();
+      overview();
+    },
+    'wide hot',
+  );
+  button(host, 'Start on vacant land', () => {
+    replace(fresh());
+    state.unlimited = false;
+    close();
+  });
+  button(host, 'Test courier pickup', () => {
+    replace(sample(9));
+    state.sim.shifts[0].courier.time = 0.05;
+    close();
+    target(spot(venues[0], 8, -6));
+  });
+  button(host, 'Return to normal save', () => {
+    state.sandbox = state.unlimited = false;
+    replace(restore);
+    restore = null;
+    close();
+  });
+}
+export function walkToJob(job) {
+  const sim = state.sim;
+  const valid =
+    job.key === 'clean'
+      ? cleanupJob(sim.p.shops[job.id])
+      : project(sim.p, sim.p.shops[job.id], job.key, job.index);
+  if (valid?.token !== job.token) return;
+
+  ui.focus = job.id;
+  close();
+  if (job.key === 'clean') target(venues[job.id], 'survey');
+  else if (ui.mode !== 'follow') follow();
+  walkToGrid(sim, valid);
+}
+function startPlot(id) {
+  const sim = state.sim;
+  sim.selected = null;
+  refresh(sim);
+  close();
+  follow();
+  ui.focus = id;
+  if (clearing(sim.p.shops[id])) target(venues[id], 'survey');
+  else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
+  sound(640);
+  notify(venues[id].name + ' · Land purchased');
+}
+export function firstPurchase() {
+  const p = state.progress;
+  if (!p.shops.length && buy(p, null, 'land', 0, state.unlimited)) startPlot(0);
+}
+export function menu(id, focus, section, item) {
+  if (focus !== undefined) ui.focus = focus;
+
+  if (section) {
+    tab = section;
+    seat = 0;
+  }
+  ui.keys = {};
+  ui.stick = [0, 0];
+  $('#joystick').hidden = true;
+  const sim = state.sim,
+    p = sim.p,
+    s = p.shops[ui.focus] || p.shops[0],
+    sh = sim.shifts[s?.id ?? 0],
+    v = sh?.v ?? venues[0];
+  if (id === 'expand' && plotInProgress(p)) id = 'help';
+  if (s && !isOpen(s) && s.work && ['build', 'team', 'hr'].includes(id)) id = 'works';
+  const opening = s && !isOpen(s) && ['build', 'hr', 'team'].includes(id);
+  const training = s?.lesson && !hasLead(p, s) && id === 'team';
+  if (!s && !['help', 'pause', 'dev', 'erase', 'expand'].includes(id)) id = 'expand';
+  const host = $('#content');
+  live = [];
+  host.replaceChildren();
+  $('.panel').scrollTop = 0;
+  text('heading', titles[id]);
+  text(
+    'subtitle',
+    (state.sandbox ? 'Test · ' : '') + v.name + '  /  ' + (state.unlimited ? 'Free' : money(p.cash)),
+  );
+  state.paused = opening || id !== 'team';
+  $('#veil').hidden = false;
+  $('#veil').className = state.paused ? '' : 'live';
+  $('#veil').classList.toggle('learning', p.orders < 9 && !ui.focus);
+  function pay(key, i) {
+    const q = quote(p, s, key, i);
+    if (q.lock) {
+      notify(q.lock);
+      return;
+    }
+    if (gridKeys.includes(key)) {
+      const job = project(p, s, key, i);
+      if (
+        job &&
+        !state.unlimited &&
+        !hasLead(p, s) &&
+        p.cash < job.cost - (s.payments?.[job.token] || 0)
+      ) {
+        notify(p.till ? 'Collect the till first' : 'Serve more guests first');
+        return;
+      }
+      if (job) walkToJob(job);
+      return;
+    }
+    if (!buy(p, s, key, i, state.unlimited)) {
+      notify('Need ' + money(q.cost - p.cash) + ' more' + (p.till ? ' · Collect the till' : ''));
+      return;
+    }
+    if (key === 'land') return startPlot(i);
+    refresh(sim);
+    store(state);
+    sound(875);
+    menu(id);
+    notify(q.label + ' upgraded');
+  }
+  const tools = {
+    walk: walkToJob,
+    route: (pt) => {
+      close();
+      follow();
+      routeTo(sim, pt);
+    },
+    showTables: () => {
+      close();
+      ui.focus = s.id;
+      target(spot(v, 0, 5), 'dining');
+    },
+    collect: () => {
+      collect(sim);
+      close();
+    },
+    close,
+    stop: () => {
+      sim.selected = null;
+      sim.goal = null;
+      close();
+    },
+    host,
+    s,
+    p,
+    sim,
+    sh,
+    tab,
+    seat,
+    pay,
+    free: state.unlimited,
+    live: (fn) => live.push(fn),
+    go: (key, focus, section) => menu(key, focus, section),
+    page: (name) => {
+      tab = name;
+      menu(id);
+    },
+    choose: (i) => menu('item', s.id, null, { key: 'table', index: i }),
+    select: (i) => menu(id, i),
+    land: () => {
+      close();
+      overview();
+    },
+    visit,
+    skip: () => {
+      delete s.lesson;
+      s.role = 'Service';
+      close();
+    },
+    role: (r) => {
+      if (!hasLead(p, s)) s.role = r;
+      if (training) {
+        if (r === 'Stock') s.lesson = 'service';
+        if (r === 'Service') {
+          delete s.lesson;
+          close();
+          notify('Service assigned · Stock the counter');
+          return;
+        }
+        store(state);
+      }
+      menu('team');
+    },
+    watch: (what) => {
+      close();
+      if (what === 'room') target(spot(v, 0, 0), 'restaurant');
+      else if (what === 'plot') target(spot(venues[p.shops.length], 0, 0), 'restaurant');
+      else if (what === 'office') target(spot(v, -8, -6.46));
+      else if (what === 'kitchen') target(firstAt(v, 'kitchen'), 'kitchen');
+      else target(what, 'worker');
+    },
+  };
+  if (id === 'item') itemPanel(tools, item);
+  else if (opening) lesson(tools, id);
+  else if (training) roleLesson(tools);
+  else if (id === 'works') workList(tools);
+  else if (id === 'pause') {
+    card(
+      host,
+      'Sound',
+      p.sound ? 'On' : 'Off',
+      'Change',
+      () => {
+        p.sound = !p.sound;
+        menu('pause');
+      },
+      'next',
+    );
+    button(host, 'Player guide', () => menu('help'));
+    button(host, 'Developer · ' + (state.sandbox ? 'Test controls' : 'Test mode'), () => menu('dev'));
+    if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
+    copy(
+      host,
+      'Tawa Courtyard 0.14 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+    );
+    button(host, 'Resume', close, 'wide hot');
+  } else if (id === 'erase') {
+    copy(host, 'This permanently clears this property and older local saves on this device.');
+    button(
+      host,
+      'Delete permanently',
+      () => {
+        replace(resetSave());
+        close();
+      },
+      'wide danger',
+    );
+    button(host, 'Cancel', close, 'wide hot');
+  } else if (id === 'dev') developer(host);
+  else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools);
+  updatePanel();
+}
