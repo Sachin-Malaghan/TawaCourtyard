@@ -1,6 +1,6 @@
 import { T, camera, $ } from '../art/engine.js';
 import { interfaceState as ui } from '../core/session.js';
-import { isOpen, siteFor } from '../content/opening.js';
+import { isOpen, siteFor, learningService } from '../content/opening.js';
 import { clock, cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
 import { seatAt } from '../content/layouts.js';
 
@@ -59,7 +59,7 @@ export function drawMarkers(sim) {
           'clean-pin',
           siteFor(job).at,
           0.64,
-          sim.cleaning ? '…' : '−25s',
+          sim.cleaning ? '…' : job.starter ? job.name : '−25s',
           () => walkToJob(job),
           job.name,
         );
@@ -71,6 +71,7 @@ export function drawMarkers(sim) {
       s.id === ui.focus &&
       !sim.selected &&
       !s.work &&
+      !(learningService(s) && ui.mode === 'follow') &&
       ['follow', 'dining', 'restaurant'].includes(ui.mode)
     ) {
       for (let i = 0; i < 6; i++) {

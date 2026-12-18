@@ -16,7 +16,7 @@ function effect(key, at, value) {
   if (key === 'started' || key === 'helped') {
     store(state);
     sound(755);
-    if (key === 'helped') notify('Area cleared · −' + value + ' seconds');
+    if (key === 'helped' && !at.starter) notify('Area cleared · −' + value + ' seconds');
     return;
   }
   if (key === 'fund' || key === 'built') {

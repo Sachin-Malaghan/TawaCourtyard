@@ -5,6 +5,8 @@ const {
   initialize,
   tick,
   walkable,
+  currentJob,
+  walkToGrid,
   routeTo,
   openingStep,
   project,
@@ -131,6 +133,20 @@ for (let i = 1; i < 6; i++) {
   contribute(incomplete, j, j.cost, true);
 }
 assert.ok(buy(incomplete, prev, 'land', 1));
+// The free first cleanup must never shorten later plots.
+const clearing = initialize(incomplete);
+const work = incomplete.shops[1].work;
+const originalDeadline = work.until;
+for (let i = 0; i < 4; i++) {
+  const task = currentJob(clearing);
+  assert.equal(task.index, i);
+  assert.equal(task.starter, false);
+  walkToGrid(clearing, task);
+  for (let t = 0; t < 70; t++) tick(clearing, 0.025);
+  assert.equal(work.until, originalDeadline - 25 * (i + 1));
+}
+assert.equal(currentJob(clearing), null);
+assert.ok(incomplete.shops[1].work);
 const test = initialize(b),
   sh = test.shifts[0];
 let queued = 0;

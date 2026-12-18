@@ -149,7 +149,7 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 .learning :is(#confirmJob,#hireServer:not(:disabled)):after,#deal:after{top:calc(50% - 11px);left:12px;rotate:-90deg;background:#154b43}
 @keyframes guideBounce{from{transform:translateY(-3px)}to{transform:translateY(2px)}}
 @media(prefers-reduced-motion:reduce){*:after{animation:none!important}}
-.clean-pin{width:58px;height:34px;border-radius:18px;font-size:14px}
+.clean-pin{min-width:64px;height:44px;border-radius:20px;font-size:14px}#markers button.clean-pin{padding-inline:12px}
 .work-clock{background:#0c3838f5;color:#fff0bd;padding:5px 8px;border:1.5px solid #ffce70;font-size:12px;border-radius:13px;box-shadow:0 2px 6px #0003;z-index:1}
 .work-clock::before{content:'◷';margin-right:4px;color:#ffc456}
 .vip-pin{background:#522453;border:1px solid #ffe6a3;color:#ffdb71;border-radius:7px;font-size:10px;padding:3px 5px;font-weight:900}
@@ -158,6 +158,21 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 #goal strong{font-size:15px}
 #chips .coach,nav .coach{outline:2px solid #ffda81;outline-offset:1px}
 @media(max-height:500px){#zoom{top:12%}#zoom .float{min-height:34px;min-width:34px}}
+
+#budget{display:flex;justify-content:space-around;margin:0 0 15px;gap:4px;color:var(--mint);font-size:12px}
+#budget span{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:0 6px}
+#budget svg{grid-row:span 2;width:22px;height:22px}
+#budget strong{color:var(--linen);font-size:14px}
+#goal:disabled{color:var(--linen);cursor:default}
+.learning #nextAction:not(:empty){display:grid;place-items:center;border-radius:12px;min-width:58px;min-height:44px;padding:7px 12px;font-size:14px;color:#183831;background:linear-gradient(#ffe29a,#ffbc57);box-shadow:0 2px 0 #ac7125}
+#nextAction:empty,.starter #expand,.starter #team,.setup #progress,.setup #collect{display:none}
+#goal #steps{display:flex;gap:4px;margin-top:9px}
+#steps i{height:4px;flex:1;border-radius:2px;background:#fff2}
+#steps i.current{background:var(--gold)}
+#steps i.done{background:var(--mint)}
+@media(max-width:375px),(max-height:530px){#markers [data-marker="clear-0"]{margin-top:17px}}
+@media(max-width:355px){#goal{gap:7px;padding:9px 10px}.learning #nextAction:not(:empty){font-size:12px;padding:6px 9px}#budget svg{display:none}#budget span{display:flex;flex-direction:column}}
+@media(max-height:560px){#budget{margin-bottom:8px}#budget span{display:flex}#budget svg,#goal #steps{display:none}}
 </style>
 <canvas aria-label="Restaurant property"></canvas>
 <div id="markers"></div><div id="hud">
@@ -165,7 +180,7 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 <div id="chips"><button class="float" id="land"></button><button class="float" id="progress"></button><button class="float" id="collect"></button></div>
 
 <div id="zoom"><button class="float" id="help" aria-label="Player guide">?</button><button class="float" id="closer" aria-label="Zoom in"></button><button class="float" id="farther" aria-label="Zoom out"></button><button class="float hot" id="test" hidden>Test</button></div>
-<div id="intro" hidden><small id="introStep"></small><h2 id="introName"></h2><p id="introNote"></p><button class="hot" id="deal"></button></div><div id="guide"><button id="goal"><span><small id="label"></small><strong id="hint"></strong><span id="tip"></span></span><b>›</b></button>
+<div id="intro" hidden><small id="introStep"></small><h2 id="introName"></h2><p id="introNote"></p><div id="budget"></div><button class="hot" id="deal"></button></div><div id="guide"><button id="goal"><span aria-live="polite"><small id="label"></small><strong id="hint"></strong><span id="tip"></span><span id="steps" hidden aria-hidden="true"><i></i><i></i><i></i></span></span><b id="nextAction">›</b></button>
 <nav><button id="build"></button><button id="team"></button><button id="hr"></button><button id="expand"></button></nav></div>
 <div id="joystick" hidden><div id="knob"></div></div>
 </div>

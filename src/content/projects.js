@@ -22,7 +22,10 @@ export const chores = ['Sweep leaves', 'Clear crates', 'Collect scraps', 'Rake g
 export function cleanupJob(s) {
   if (!clearing(s) || s.work.helped >= chores.length) return null;
   const i = s.work.helped;
-  return { key: 'clean', index: i, id: s.id, name: chores[i], title: chores[i], token: 'clean-' + i };
+  // The crew can finish the first plot in one free action, including resumed saves.
+  const starter = s.id === 0 && s.soloOpening;
+  const name = starter ? 'Finish free' : chores[i];
+  return { key: 'clean', index: i, id: s.id, starter, name, title: name, token: 'clean-' + i };
 }
 export function workLabel(work) {
   return work.job.key === 'land'

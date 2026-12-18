@@ -1,8 +1,12 @@
-# Tawa Courtyard · offline preview 0.14
+# Tawa Courtyard · offline preview 0.15
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. All sales enter a shared till. The player controls construction, recruitment and spending.
 
 ![Full property in test mode](Full-property.png)
+
+## Continue development
+
+Start with [AGENTS.md](AGENTS.md), the [development handoff](docs/DEVELOPMENT.md) and the [Tawa Courtyard skill](.agents/skills/tawa-courtyard/SKILL.md) for a new chat. The handoff connects game rules, source modules and the tests for each workflow.
 
 ## Game code
 
@@ -12,21 +16,21 @@ Start with [src/main.js](src/main.js) and [the game modules](src/). The [Android
 
 Download the repository and open [web/index.html](web/index.html) locally. You can also install the locally built **Tawa-Courtyard-test.apk** on Android 8 or newer with OpenGL ES 3 and an up-to-date hardware-accelerated System WebView. The browser and Android app keep separate saves. Refresh a previously open browser tab.
 
-Start with ₹500. Tap **Buy land** to spend ₹350. Your owner waits on the pavement during the two-minute cleanup. Tap each gold **−25s** marker to direct the crew, or let them work on their own. Four optional tasks save up to 100 seconds. Each countdown appears above the work site. Watch the trees and debris disappear as the crew prepares the floor.
+Start with ₹500. Tap **Buy land** to spend ₹350. Your owner waits on the pavement during the two-minute cleanup. Tap **Finish free** on the plot or on the bottom task to finish immediately after a short cleaning animation. On later plots each gold **−25s** task saves time. Four optional tasks save up to 100 seconds. Each countdown appears above the work site. Watch the trees and debris disappear as the crew prepares the floor.
 
 [Clearing a plot](Clearing.png) · [Table lesson](Table-lesson.png) · [Hiring a cook](Cook-lesson.png) · [Team duties](Duty-lesson.png)
 
-Tap the current task at the bottom of the screen. During the first nine orders arrows point to the next button or station. **?** reopens the checklist. When you buy an item your character walks to its marked grid. Stay there to pay, or walk away to pause.
+Follow the gold action at the bottom of the screen. The three segments show progress through setup, then the first three meals. Team and Expand appear after the first three orders. During the first nine orders arrows point to the next button or station. **?** reopens the checklist. When you buy an item your character walks to its marked grid. Stay there to pay, or walk away to pause.
 
 | Opening task | Cost at Tawa House |
 | --- | ---: |
 | Choose **Build → Build counter**. A stove and sink are included. | ₹55 |
-| Tap a dotted rectangle and confirm **Build table**. | ₹50 |
+| Tap **Choose** for the suggested spot or tap any dotted rectangle. Confirm **Build table**. | ₹50 |
 | Choose **HR & skills → Hire a cook**. | ₹45 |
 
 [Opening guide](Guide.png) · [Building the counter](Construction.png) · [Choosing table positions](Table-positions.png) · [Hiring arrow](Cook-arrow.png)
 
-You start serving with one table, one cook and ₹0 in your wallet. The cook prepares food automatically. Guests take seats as soon as the cook arrives. At every new restaurant you must serve three guests yourself to unlock your first server.
+You start serving with one table, one cook and ₹0 in your wallet. The cook prepares food automatically. Your first three guests at Tawa House wait as long as you need while you learn. Guests take seats as soon as the cook arrives. At every new restaurant you must serve three guests yourself to unlock your first server.
 
 1. Follow the arrow to the stove, pick up a meal and take it to the billing counter. Wait there until a guest is seated. The owner picks up the plated order automatically. Tap the task again to deliver the meal. Collect the sale, clear the used plate and return it to the sink. Repeat for three guests. At Tawa House this earns ₹47. Tap **HR & skills → Hire server** to spend ₹38 on Mina. In **Team**, choose **Stock** and then **Service**. Mina brings meals to guests and clears plates. Keep stocking the counter until you hire a manager.
 2. Tap **Collect** to transfer all sales from the shared till to your spending balance. Walking to a register also collects it. **Sales** shows venue results and lets you walk to a restaurant.
@@ -82,6 +86,8 @@ Clearing starts at 2 minutes and increases by 15 seconds per company milestone. 
 
 ## Traffic and persistence
 
+The two-way road has rounded sedans, taxis and city buses. The wheels turn with the distance travelled. [Street view](Street.png) · [Vehicle details](Street-close.png)
+
 Demand increases with the number of tables and company progress. Up to three guests can line up along the road. Only the first guest can claim a clean, vacant table. Arrivals use the right aisle, cross a dining row and leave via the left aisle. Merging guests wait for clearance and reserve the junction while turning. Workers and the player step aside if blocking the line. Movement tests cover sample layouts and obstructions. They cannot guarantee every possible traffic pattern. Carrying poses, clothing and crockery can overlap visually.
 
 Cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. Managed sites estimate income for up to 15 minutes away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Developer · Test mode → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ₹100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
@@ -99,7 +105,7 @@ npx playwright install chromium
 npm test
 ```
 
-The tests cover plot boundaries, touch selection of tables, queues, VIP sales, personal service, camera targets, queued completions, touch dismissal, cleanup, timed construction, role assignments, partial payments, normal progression, hiring, venue access, table upgrades, deliveries, legacy save conversion, simulated traffic under obstruction, and a touch browser session. The suite verifies three solo orders for each of 36 starting table positions and clear payment positions for all 180 pairs of first and second tables. The stress test uses five time steps and two staffing configurations with 480 simulated seconds each.
+The tests cover first-plot cleanup, patient tutorial guests, vehicle spacing and rolling wheels, plot boundaries, touch selection of tables, queues, VIP sales, personal service, camera targets, queued completions, touch dismissal, cleanup, timed construction, role assignments, partial payments, normal progression, hiring, venue access, table upgrades, deliveries, legacy save conversion, simulated traffic under obstruction, and a touch browser session. The suite verifies three solo orders for each of 36 starting table positions and clear payment positions for all 180 pairs of first and second tables. The stress test uses five time steps and two staffing configurations with 480 simulated seconds each.
 
 To package the browser build on Windows, substitute the paths to your installed Android SDK and JDK.
 

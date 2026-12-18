@@ -1,3 +1,4 @@
+import { learningService } from '../content/opening.js';
 import { aisle, seatAt } from '../content/layouts.js';
 import { spot } from '../content/venues.js';
 import { actor, lane, face, obstacle } from './navigation.js';
@@ -121,7 +122,7 @@ export function diners(sim, sh, people, dt) {
       face(g, 0, dt);
       if (
         (g.stage === 'eat' && sim.time >= g.finish) ||
-        (g.stage === 'wait' && sim.time - g.since > 42)
+        (g.stage === 'wait' && sim.time - g.since > 42 && !learningService(sh.s))
       ) {
         if (g.stage === 'wait') sh.lost++;
         depart(sim, sh, g);

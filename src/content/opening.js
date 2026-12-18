@@ -19,6 +19,8 @@ export const milestones = [
 export const openingPlan = (s) => (s.soloOpening ? milestones : originalSteps);
 export const isOpen = (s) => !!s && (s.step ?? openingPlan(s).length) >= openingPlan(s).length;
 export const helperOrders = 3;
+export const learningService = (s) =>
+  s?.id === 0 && isOpen(s) && s.server === false && s.selfServed < helperOrders;
 
 export const recruiting = (k) => ['cook', 'server', 'hire', 'manager', 'hr'].includes(k);
 export const gridKeys = [

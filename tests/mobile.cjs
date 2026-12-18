@@ -58,19 +58,9 @@ const { chromium } = require('playwright'),
     await p.waitForFunction(() => !!document.querySelector('.work-clock'));
     await p.waitForTimeout(1100);
     await shot('Clearing');
-    for (let i = 1; i <= 4; i++) {
-      await p.waitForTimeout(350);
-      await p.locator('.clean-pin').tap();
-      await p.waitForFunction(
-        (n) => {
-          const s = JSON.parse(localStorage.getItem('tawa.property.3')).shops[0];
-          return !s.work || s.work.helped === n;
-        },
-        i,
-        { timeout: 40000 },
-      );
-      if (await p.locator('.work-clock').isHidden()) break;
-    }
+    assert.equal(await p.locator('.clean-pin').innerText(), 'Finish free');
+    assert.equal(await p.locator('#nextAction').innerText(), 'Finish free');
+    await tap('goal');
     await stage(0);
     await reveal('Land cleared', 'Cleared');
     await p.locator('#completion').waitFor({ state: 'hidden' });
@@ -86,7 +76,8 @@ const { chromium } = require('playwright'),
       p.waitForFunction((id) => document.getElementById(id).classList.contains('coach'), id);
     const waitDone = () => p.locator('#completion').waitFor({ state: 'hidden' });
     await waitCoach('build');
-    await tap('build');
+    assert.equal(await p.locator('#nextAction').innerText(), 'Build');
+    await tap('goal');
     assert.match(await p.locator('#confirmJob').innerText(), /₹55/);
     await tap('confirmJob');
     await p.locator('.work-clock').waitFor();
@@ -105,6 +96,9 @@ const { chromium } = require('playwright'),
     assert.equal(await pin.evaluate((el) => getComputedStyle(el).borderStyle), 'dotted');
     assert.equal(await p.locator('.add-pin').count(), 6);
     await shot('Table-positions');
+    await tap('goal');
+    assert.match(await p.locator('#content').innerText(), /Table 1/);
+    await tap('dismiss');
     await pin.tap();
     await p.locator('#confirmJob').waitFor();
     assert.match(await p.locator('#content').innerText(), /₹50/);
@@ -116,7 +110,8 @@ const { chromium } = require('playwright'),
     await waitDone();
     await waitCoach('hr');
     await shot('Cook-arrow');
-    await tap('hr');
+    assert.equal(await p.locator('#nextAction').innerText(), 'HR & skills');
+    await tap('goal');
     assert.match(await p.locator('#confirmJob').innerText(), /₹45/);
     await shot('Cook-lesson');
     await tap('confirmJob');
@@ -129,6 +124,10 @@ const { chromium } = require('playwright'),
     assert.ok(await p.locator('#hireServer').isDisabled());
     await tap('dismiss');
     await p.locator('.action-arrow').waitFor();
+    assert.equal(await p.locator('.add-pin').count(), 0);
+    await tap('help');
+    assert.match(await p.locator('#content').innerText(), /guests will wait/);
+    await tap('dismiss');
     await shot('Solo-shift');
     await p.locator('.action-arrow').tap();
     const seen = new Set();

@@ -100,7 +100,12 @@ export function itemPanel(m, item) {
       copy(host, 'Earn or collect ' + money(amount - p.cash) + ' more. Serve guests to fill the till.');
       if (p.till) button(host, 'Collect ' + money(p.till), m.collect, 'wide hot');
     } else if (can) {
-      copy(host, 'Tap below to walk to this spot. Stay on the gold grid to pay.');
+      copy(
+        host,
+        table && !isOpen(s)
+          ? 'Tap Build table. Your character walks over and pays automatically.'
+          : 'Tap below to walk to this spot. Stay on the gold grid to pay.',
+      );
       button(host, label + ' · ' + (free ? 'Free' : money(amount)), () => m.walk(job), 'wide hot').id =
         'confirmJob';
     }

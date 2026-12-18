@@ -1,0 +1,4 @@
+interface:
+  display_name: "Tawa Courtyard"
+  short_description: "Build and test the offline restaurant game"
+  default_prompt: "Use $tawa-courtyard to update the game in this repository and verify the affected player flow."

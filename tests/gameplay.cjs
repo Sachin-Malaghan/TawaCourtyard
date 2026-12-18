@@ -110,13 +110,10 @@ assert.equal(p.shops[0].kitchen, 0);
 
 assert.equal(p.shops[0].work.seconds, 120);
 assert.equal(project(p, p.shops[0], 'kitchen'), null);
-for (let i = 0; i < 4; i++) {
-  const job = currentJob(sim);
-  assert.equal(job.index, i);
-  walkToGrid(sim, job);
-  until(() => !p.shops[0].work || p.shops[0].work.helped === i + 1, 10, 'Cleanup assistance');
-}
-until(() => !p.shops[0].work, 25, 'Clearing');
+const cleanup = currentJob(sim);
+assert.equal(cleanup.name, 'Finish free');
+walkToGrid(sim, cleanup);
+until(() => !p.shops[0].work, 2, 'First cleanup shortcut');
 assert.equal(currentJob(sim), null);
 assert.equal(p.cash, 150);
 let job = openingStep(p.shops[0]);
@@ -150,7 +147,9 @@ assert.equal(workerCount(p, first), 0);
 assert.equal(first.tables.filter(Boolean).length, 1);
 assert.ok(!project(p, first, 'server'));
 assert.ok(!project(p, first, 'manager'));
-advance(30);
+advance(65);
+assert.equal(sim.shifts[0].lost, 0);
+assert.ok(sim.shifts[0].guests.some((g) => g.stage === 'wait'));
 assert.equal(first.orders, 0);
 assert.equal(first.sales, 0);
 function selfServe(s) {

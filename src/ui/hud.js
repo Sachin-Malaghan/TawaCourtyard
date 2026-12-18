@@ -1,5 +1,5 @@
 import { objective } from './objectives.js';
-import { isOpen } from '../content/opening.js';
+import { isOpen, milestones, learningService } from '../content/opening.js';
 import { originOf, venues } from '../content/venues.js';
 import { $ } from '../art/engine.js';
 import { interfaceState as ui, runtime as state } from '../core/session.js';
@@ -21,6 +21,20 @@ export function wireHUD() {
     $('#' + id).onclick = () =>
       menu(id === 'test' ? 'dev' : id, undefined, id === 'build' ? 'Dining' : undefined);
   }
+  html(
+    'budget',
+    milestones
+      .map(
+        ([, , price], i) =>
+          '<span>' +
+          icon(['open', 'table', 'kitchen'][i]) +
+          ['Counter', 'Table', 'Cook'][i] +
+          ' <strong>' +
+          money(price) +
+          '</strong></span>',
+      )
+      .join(''),
+  );
   $('#help').onclick = () => menu('help');
   $('#deal').onclick = firstPurchase;
   html('dismiss', icon('close'));
@@ -46,11 +60,11 @@ export function hud(sim) {
     text('location', 'Tawa Courtyard');
     text('stage', (state.sandbox ? 'TEST · ' : '') + 'NEW BUSINESS');
     text('balance', state.unlimited ? '₹ ∞' : money(p.cash));
-    text('introStep', '01   /   LAND PURCHASE');
+    text('introStep', 'Your first café');
     text('introName', 'Buy your first plot');
     text(
       'introNote',
-      'Keep ₹150 for one counter, one table and a cook. Serve your first guests to earn a helper.',
+      'Tap Buy land, then follow the gold buttons. Your remaining ₹150 covers all three steps.',
     );
     text('deal', 'Buy land · ' + (state.unlimited ? 'Free' : money(350)));
     return;
@@ -68,7 +82,7 @@ export function hud(sim) {
     icon(ui.mode === 'follow' ? 'plot' : 'focus') + (ui.mode === 'follow' ? 'Land' : 'Follow'),
   );
   $('#test').hidden = !state.sandbox;
-  const { label, hint, tip, action: fn, tab } = objective(sim, s);
+  const { label, hint, tip, action: fn, tab, cta } = objective(sim, s);
   for (const id of ['build', 'team', 'hr', 'expand', 'progress', 'collect'])
     $('#' + id).classList.toggle('coach', tab === id);
   text('tip', tip || '');
@@ -77,6 +91,24 @@ export function hud(sim) {
   action = fn;
   const early = p.orders < 9 && !s.id;
   $('#hud').classList.toggle('learning', early);
+  const setup = !s.id && s.soloOpening && !isOpen(s);
+  const learning = setup || learningService(s);
+  $('#hud').classList.toggle('starter', !!learning && ui.mode !== 'land');
+  $('#hud').classList.toggle('setup', !!setup && ui.mode !== 'land');
+  const verb =
+    cta ??
+    ({ hr: 'HR & skills', collect: 'Collect', team: 'Team', build: 'Build' }[tab] ||
+      (fn?.point ? 'Go' : 'Open'));
+  text('nextAction', fn ? (early ? verb : '›') : '');
+  $('#goal').disabled = !fn;
+  const count = setup ? s.step : s.selfServed;
+  const track = $('#steps');
+  track.hidden = !learning || s.work?.job.key === 'land';
+  if (!track.hidden)
+    for (const [i, part] of Array.from(track.children).entries()) {
+      part.classList.toggle('done', i < count);
+      part.classList.toggle('current', i === count);
+    }
   sim.guide = early && ui.mode === 'follow' && !sim.selected ? { action: fn, point: fn?.point } : null;
   updatePanel();
 }

@@ -49,7 +49,7 @@ export function lesson(m, id) {
     walk.id = 'confirmJob';
     copy(
       host,
-      'Your player will walk to the gold grid. Stand still to pay.' +
+      'Tap once. Your character walks over and pays automatically.' +
         (seconds ? ' Work takes ' + seconds + ' seconds.' : ''),
     );
   };
@@ -77,7 +77,8 @@ export function workList(m) {
     if (!w) continue;
     const task = cleanupJob(s);
     card(host, venues[s.id].name, workLabel(w), 'View site', () => m.visit(s.id), 'build', true);
-    if (task) button(host, 'Help clear · −25s', () => m.walk(task), 'wide hot');
+    if (task)
+      button(host, task.starter ? task.name : 'Help clear · −25s', () => m.walk(task), 'wide hot');
   }
   copy(host, 'You can leave the site. Work continues while you play elsewhere or close the game.');
   if (p.shops.length > 1) button(host, 'Visit first restaurant', () => m.visit(0));

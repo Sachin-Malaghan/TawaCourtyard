@@ -12,7 +12,7 @@ import { interfaceState as ui, runtime } from '../core/session.js';
 import { money } from './components.js';
 import { menu, visit, walkToJob, follow, target } from './menus.js';
 
-const instruction = (label, hint, tip, action, tab) => ({ label, hint, tip, action, tab });
+const instruction = (label, hint, tip, action, tab, cta) => ({ label, hint, tip, action, tab, cta });
 const showTables = (v) => () => {
   ui.focus = v.id;
   target(spot(v, 0, 5), 'dining');
@@ -39,6 +39,17 @@ function opening(sim, s) {
     const task = cleanupJob(s);
     if (task) {
       const active = !!sim.cleaning;
+      if (task.starter)
+        return instruction(
+          'Your first plot',
+          active ? 'The crew is clearing your plot…' : 'Clear the land for free',
+          active
+            ? 'Next, build your billing counter.'
+            : 'Tap Finish free to skip the wait. Your cash is safe.',
+          active ? null : () => walkToJob(task),
+          null,
+          active ? '' : task.name,
+        );
       return instruction(
         'Clear the plot · ' + (task.index + 1) + ' of ' + chores.length,
         active ? 'Crew working…' : 'Tap the gold −25s marker',
@@ -49,6 +60,13 @@ function opening(sim, s) {
       );
     }
     const next = openingPlan(s)[s.step + (clearing(s) ? 0 : 1)]?.[3] || 'First shift';
+    if (!s.id && s.soloOpening)
+      return instruction(
+        'Opening · ' + (s.step + 1) + ' of ' + openingPlan(s).length,
+        workLabel(s.work) + '…',
+        'No need to tap. Next up · ' + next,
+        null,
+      );
     return instruction(
       workLabel(s.work),
       clearing(s) ? 'Let the crew finish clearing' : 'Wait for the ' + s.work.job.name.toLowerCase(),
@@ -61,25 +79,34 @@ function opening(sim, s) {
   if (job.key === 'table')
     return instruction(
       step,
-      'Tap a dotted spot for your ' + job.name.toLowerCase(),
-      'Choose any open spot. Review the price before building.',
-      showTables(v),
+      'Place your ' + job.name.toLowerCase(),
+      'Tap a dotted spot or use the suggested spot.',
+      () => menu('item', s.id, null, { key: 'table', index: job.index }),
+      null,
+      'Choose',
     );
-  const tips = s.soloOpening
-    ? [
-        'Choose Build counter. The stove and sink are included.',
-        '',
-        'Choose Hire a cook. You will serve the first guests.',
-      ]
-    : [
-        'Choose Walk to grid to place the stove.',
-        'Build the counter for your cooked meals.',
-        '',
-        '',
-        'Your team needs a place for used plates.',
-        'Choose Hire a cook. The cook stays at the stove.',
-        'Choose Hire to start serving customers.',
-      ];
+  if (s.soloOpening) {
+    const cook = job.key === 'cook';
+    return instruction(
+      step,
+      cook ? 'Hire your cook' : 'Build your billing counter',
+      cook
+        ? 'Open HR & skills, then tap Hire a cook.'
+        : 'Tap Build, then Build counter. The stove and sink come with it.',
+      () => menu(tab, s.id),
+      tab,
+      label,
+    );
+  }
+  const tips = [
+    'Choose Walk to grid to place the stove.',
+    'Build the counter for your cooked meals.',
+    '',
+    '',
+    'Your team needs a place for used plates.',
+    'Choose Hire a cook. The cook stays at the stove.',
+    'Choose Hire to start serving customers.',
+  ];
   return instruction(step, 'Tap ' + label + ' · ' + job.title, tips[s.step], () => menu(tab, s.id), tab);
 }
 // The opening shift stays actionable across saves, even if a guest has just left.
@@ -87,7 +114,19 @@ function firstShift(sim, sh) {
   const { s, v } = sh,
     p = sim.p;
   const label = 'Serve guests · ' + Math.min(s.selfServed, helperOrders) + ' / ' + helperOrders;
-  const walk = (hint, tip, point, at) => instruction(label, hint, tip, go(sim, point, at));
+  const walk = (hint, tip, point, at, cta = 'Go') =>
+    instruction(label, hint, tip, go(sim, point, at), null, cta);
+  if (s.id === 0 && s.selfServed && p.till)
+    return instruction(
+      label,
+      'Collect ' + money(p.till) + ' for your work',
+      s.selfServed < helperOrders
+        ? 'Save your earnings to hire Mina after 3 orders.'
+        : 'Move the sale to your wallet to hire Mina.',
+      () => collect(sim),
+      'collect',
+      'Collect',
+    );
   const guest = sh.guests.find((g) => g.stage === 'wait');
   const atCounter = firstAt(v, 'counter', -1.26);
   if (p.bag.includes(-1))
@@ -96,21 +135,24 @@ function firstShift(sim, sh) {
       'Tap here to wash up for the next guest.',
       spot(v, -8, -1.36),
       spot(v, -8, -2.85),
+      'Wash',
     );
   if (p.bag.includes(s.id)) {
     if (p.plated !== s.id)
       return walk(
         'Stock the billing counter',
-        'Tap here to drop off your cooked meal.',
+        'Tap Stock to leave the meal at the counter.',
         atCounter,
         firstAt(v, 'counter'),
+        'Stock',
       );
     if (guest)
       return walk(
         'Serve table ' + (guest.seat + 1),
-        'Tap here to bring the plated meal to your guest.',
+        'Tap Serve to bring the meal to your guest.',
         nearSeat(v, guest.seat),
         guest,
+        'Serve',
       );
     return walk(
       'Wait for a guest to sit down',
@@ -124,7 +166,7 @@ function firstShift(sim, sh) {
     return instruction(
       'First helper',
       'Tap HR & skills · Hire server',
-      'Your server delivers meals and clears tables.',
+      'Your server will deliver meals and clear tables.',
       () => menu('hr', s.id),
       'hr',
     );
@@ -139,7 +181,7 @@ function firstShift(sim, sh) {
   if (s.stock)
     return walk(
       guest ? 'Pick up the plated meal' : 'Wait at the counter',
-      'The meal is ready to carry when a guest sits down.',
+      'Your character picks up the meal here once a guest sits down.',
       atCounter,
       firstAt(v, 'counter'),
     );
@@ -147,12 +189,12 @@ function firstShift(sim, sh) {
   if (eating)
     return walk(
       'Wait for your guest to finish',
-      'Tap here to be ready to clear the table.',
+      'Stay by the table to pick up the used plate.',
       nearSeat(v, eating.seat),
     );
   return walk(
     s.ready ? 'Pick up ' + v.dish : 'Go to the stove',
-    'Tap here to take one meal from your cook.',
+    'Tap Go. Your character walks to the stove and takes a meal.',
     firstAt(v, 'kitchen', 1.26),
     firstAt(v, 'kitchen'),
   );
@@ -279,6 +321,24 @@ export function objective(sim, s) {
   if (job && ui.mode === 'follow') {
     if (!runtime.unlimited && !p.cash && p.till) return takeSales(sim);
     const empty = !runtime.unlimited && !p.cash;
+    if (!empty && job.step !== undefined && !job.id && s.soloOpening) {
+      const paying = onSite(sim, job) && !sim.goal && !Math.hypot(...sim.stick);
+      const busy = paying || sim.goal;
+      return instruction(
+        job.title,
+        paying
+          ? 'Paying automatically…'
+          : busy
+            ? 'Walking to the gold spot…'
+            : 'Return to the gold spot',
+        busy
+          ? 'Let your character finish. No need to steer.'
+          : 'Tap Resume to finish paying. Your progress is saved.',
+        busy ? null : () => walkToJob(job),
+        null,
+        busy ? '' : 'Resume',
+      );
+    }
     return instruction(
       job.title,
       empty

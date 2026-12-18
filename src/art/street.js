@@ -11,59 +11,11 @@ import {
   group,
   oval,
   shadow,
-  sign,
   steel,
 } from './engine.js';
 import { runtime, visuals } from '../core/session.js';
 
-export function carModel(parent, index) {
-  let g = group(parent),
-    p = group(g),
-    van = index % 5 === 2,
-    taxi = index % 4 === 0;
-  let enamel = taxi ? 0xf4ad27 : [0x316689, 0xb44230, 0xf0e7d7, 0x35655d, 0xece6dd, 0x343f59][index % 6],
-    glass = 0x263f50;
-  shadow(p, 0.12, 0.06, 5.6, 2.68);
-  box(p, 0x182831, 0, 0.37, 0, 3.92, 0.18, 1.67);
-  box(p, enamel, 0, 0.642, 0, 4.08, 0.49, 1.74);
-  box(p, enamel, 0.91, 0.914, 0, 1.95, 0.075, 1.64);
-  let roof = van ? 1.97 : 1.49;
-  if (van) {
-    box(p, enamel, -0.724, 1.36, 0, 2.56, 1.14, 1.737);
-    box(p, glass, 0.94, 1.252, 0, 0.83, 0.664, 1.694);
-    box(p, glass, 1.53, 1.244, 0, 0.1, 0.82, 1.69).rotation.z = 0.446;
-    box(p, enamel, -0.294, 1.729, 0, 3.4, 0.18, 1.76);
-  } else {
-    box(p, glass, -0.21, 1.126, 0, 1.95, 0.58, 1.605);
-    box(p, glass, 0.947, 1.15, 0, 0.77, 0.125, 1.586).rotation.z = -0.802;
-    box(p, glass, -1.36, 1.166, 0, 0.7, 0.13, 1.59).rotation.z = 0.868;
-    box(p, enamel, -0.214, roof - 0.048, 0, 2.05, 0.116, 1.645);
-  }
-  for (let v of [-1, 1]) {
-    box(p, steel, 0, 0.46, v * 0.877, 3.88, 0.05, 0.027);
-    box(p, enamel, 0.697, 1.011, v * 0.907, 0.205, 0.121, 0.16);
-    if (!van) {
-      box(p, enamel, -0.192, 1.15, v * 0.81, 0.082, 0.55, 0.034);
-      box(p, dark, -0.944, 0.82, v * 0.875, 0.137, 0.035, 0.023);
-      box(p, dark, 0.022, 0.82, v * 0.875, 0.137, 0.035, 0.023);
-    } else box(p, 0x14776f, -0.734, 1.437, v * 0.884, 2.5, 0.16, 0.02);
-    box(p, bulb, 2.049, 0.713, v * 0.576, 0.04, 0.175, 0.417);
-    box(p, 0xca3018, -2.052, 0.689, v * 0.616, 0.043, 0.198, 0.35);
-    for (let x of [-1.29, 1.29]) {
-      cyl(p, dark, x, 0.334, v * 0.832, 0.343, 0.191).rotation.x = 1.571;
-      cyl(p, steel, x, 0.334, v * 0.942, 0.191, 0.059).rotation.x = 1.571;
-      cyl(p, dark, x, 0.334, v * 0.98, 0.087, 0.024).rotation.x = 1.571;
-    }
-  }
-  if (taxi) {
-    box(p, dark, 0, 1.54, 0, 0.32, 0.085, 0.634);
-    box(p, bulb, 0, 1.664, 0, 0.23, 0.169, 0.55);
-  }
-  box(p, 0x172633, 2.048, 0.588, 0, 0.035, 0.23, 0.65);
-  box(p, cream, 2.084, 0.432, 0, 0.022, 0.121, 0.431);
-  bake(p);
-  return g;
-}
+import { vehicle } from './vehicles.js';
 
 export function highStreet(p) {
   const asphalt = grain('asphalt', '#384452', '#0c1623', 0);
@@ -100,31 +52,35 @@ export function highStreet(p) {
   }
 }
 
+const vehiclesPerLane = 14;
+const spacing = 11.6;
 export function setupTraffic() {
   visuals.world.cars = [];
-
-  for (let lane = 0; lane < 2; lane++)
-    for (let i = 0; i < 12; i++) {
-      let g = carModel(visuals.world, i + lane * 7);
-      g.rotation.y = lane ? Math.PI : 0;
+  for (let lane = 0; lane < 2; lane++) {
+    for (let i = 0; i < vehiclesPerLane; i++) {
+      const model = vehicle(visuals.world, i + lane * 4);
+      model.g.rotation.y = lane ? Math.PI : 0;
       visuals.world.cars.push({
-        g,
-        dir: lane ? -1 : 1,
-        offset: i * 10.2 + lane * 4 + (i % 3) * 1.1,
+        ...model,
         lane,
+        dir: lane ? -1 : 1,
+        offset: i * spacing + lane * 4 + (i % 3) * 0.89,
       });
     }
-}
-
-export function traffic() {
-  for (let { g, dir, lane, offset } of visuals.world.cars) {
-    let x = dir * (((offset + runtime.time * (lane ? 6.1 : 7.4)) % 122.4) - 52);
-    g.visible =
-      Math.abs(x - visuals.cameraTarget.x) < Math.max(20, visuals.radius * camera.aspect * 0.57);
-    g.position.set(x, -0.135, -11.72 - lane * 3.02);
   }
 }
-
+export function traffic() {
+  const length = vehiclesPerLane * spacing;
+  for (const { g, dir, lane, offset, axles, radius } of visuals.world.cars) {
+    const distance = runtime.time * (lane ? 6.1 : 7.4);
+    const x = dir * (((offset + distance) % length) - length / 2);
+    g.visible =
+      Math.abs(x - visuals.cameraTarget.x) < Math.max(22, visuals.radius * camera.aspect * 0.65 + 5);
+    g.position.set(x, -0.135, -11.72 - lane * 3.02);
+    if (!g.visible) continue;
+    for (const pair of axles) pair.rotation.z = -distance / radius;
+  }
+}
 export function deliveryVan() {
   visuals.rider = group(visuals.world);
   let p = group(visuals.rider);

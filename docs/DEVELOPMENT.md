@@ -1,0 +1,36 @@
+# Development handoff
+
+Tawa Courtyard 0.15 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+
+## A new player's first visit
+
+| Player action | What should happen |
+| --- | --- |
+| Buy the first plot | ₹500 becomes ₹150. Movement stays outside the plot. The countdown appears on the work site. **Finish free** completes the first clearing after a short crew animation. Waiting also works. Later sites keep their timed chores. |
+| Build the counter | The gold task opens the purchase panel. Confirmation walks to the grid and pays ₹55 in stages. The starter stove and sink arrive with the counter. |
+| Choose a table | All six positions are valid. The task opens the suggested position. A dotted spot opens that position's price and duration. Confirming costs ₹50. |
+| Hire the cook | **HR & skills → Hire a cook** spends the last ₹45. Customers enter only once the restaurant is open. The cook stays in the kitchen. |
+| Serve guests | Follow the stove, billing counter and seated guest. Collect the sale and return used dishes to the sink. The first three guests at Tawa House wait while the player learns. The gold task and the arrow are alternative ways to walk to the target. |
+| Recruit help | Three personal deliveries unlock a server. At baseline prices the first three sales yield ₹47. Mina costs ₹38. Teach Stock and Service under Team. Managers automate assignments later. The owner still chooses upgrades. |
+
+The design intentionally separates a shared till from spendable cash. A new site starts at lower earnings. A paid grid is a project until construction finishes. A pending table cannot satisfy the next plot's unlock conditions. Check the existing seven-step path for older saves before changing the three-step opening.
+
+## Where to work
+
+| Concern | Modules and boundaries |
+| --- | --- |
+| Startup and state | [main.js](../src/main.js) initializes the save and scene, advances the simulation and updates the camera and HUD. [session.js](../src/core/session.js) separates the runtime, view objects and controls. |
+| Venue design | [venues.js](../src/content/venues.js) defines restaurant identities, prices and progression. [layouts.js](../src/content/layouts.js) owns spatial arrangements. [opening.js](../src/content/opening.js) defines the checklist and interaction pads. Keep the walk target clear of the final furniture footprint. |
+| Economy and time | [economy.js](../src/core/economy.js) quotes costs, gates plots, applies payments and finishes jobs. [revenue.js](../src/core/revenue.js) computes guest bills. [projects.js](../src/content/projects.js) defines clocks and cleanup. [construction.js](../src/sim/construction.js) resolves deadlines and payments. |
+| Movement and service | [shift.js](../src/sim/shift.js) owns each tick and player interactions. [grid.js](../src/sim/grid.js) and [navigation.js](../src/sim/navigation.js) handle reachability and movement. [guests.js](../src/sim/guests.js) manages seats, queues, dining and departures. [team.js](../src/sim/team.js) assigns and performs work. |
+| Teaching the player | [objectives.js](../src/ui/objectives.js) selects the next instruction and its action. [hud.js](../src/ui/hud.js) displays it. [markers.js](../src/ui/markers.js) projects world targets. [training.js](../src/ui/training.js) and [guide.js](../src/ui/guide.js) cover lessons and help. [menus.js](../src/ui/menus.js) connects the panels to the simulation. The actual controls and CSS are in [index.html](../web/index.html). |
+| 3D presentation | [engine.js](../src/art/engine.js) provides shared Three.js primitives and mesh baking. [render.js](../src/art/render.js) updates visible scenes. [vehicles.js](../src/art/vehicles.js) builds reusable car and bus bodies with separate rolling axles. [street.js](../src/art/street.js) places road props and moves traffic. [camera.js](../src/ui/camera.js) and [completions.js](../src/ui/completions.js) track player and build events. |
+| Storage and Android | [persistence.js](../src/core/persistence.js) loads and migrates local progress. [Game.java](../android/Game.java) hosts the browser build. [build.ps1](../android/build.ps1) packages the contents of web into Android assets. |
+
+## Debugging and verification
+
+* Use **Pause → Developer → Start test mode** to work with an in-memory copy. Start on vacant land for onboarding, load a level for progression, or choose the full property for crowd and rendering tests. Return to the normal save afterwards. Avoid clearing the player's browser or app data.
+* The save key is `tawa.property.3`. Preserve existing job deadlines, partial payments and table choices on reload. Guests and active staff errands are reconstructed. Expect the game to resolve elapsed construction when it resumes. Check both a fresh game and a resumed one.
+* [tests/state.cjs](../tests/state.cjs) bundles simulation exports in memory for Node tests. Touch tests use the generated browser bundle. Rebuild after edits before interpreting browser failures. The game intentionally works from a local file URL.
+* For screenshots in PowerShell, set `$env:SHOTS='1'` before the relevant browser test. Unset it with `Remove-Item Env:SHOTS` afterwards. This writes real scene captures into the repo root. Inspect the images and stage only intended changes. [Street](../Street.png) and [close view](../Street-close.png) use a dedicated test camera.
+* For a versioned test build keep package.json, package-lock.json, Android versionCode and versionName, the pause panel and release notes consistent. Keep the preview certificate outside the project and reuse it for updates. Confirm that the signed APK contains exactly the tested browser assets. Browser touch emulation cannot verify phone performance or Android lifecycle behavior.

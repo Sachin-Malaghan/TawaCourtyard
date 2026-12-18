@@ -1,5 +1,5 @@
 import { nextLesson } from './training.js';
-import { openingStep, openingPlan, plotInProgress } from '../content/opening.js';
+import { openingStep, openingPlan, plotInProgress, learningService } from '../content/opening.js';
 import { venues } from '../content/venues.js';
 import { button, element, bar, copy, card } from './components.js';
 
@@ -8,7 +8,13 @@ function checklist(m, s) {
     job = openingStep(s);
   bar(host, venues[s.id].name + ' · Opening', s.step, openingPlan(s).length);
   const { label, tab } = nextLesson(s);
-  if (s.work) button(host, 'View work in progress', () => m.go('works'), 'wide hot');
+  if (s.work?.job.key === 'land' && s.id === 0 && s.soloOpening) {
+    copy(
+      host,
+      'Your first cleanup is free. Tap Finish free on the plot or at the bottom. After that, build the counter.',
+    );
+    button(host, 'Back to the plot', m.close, 'wide hot');
+  } else if (s.work) button(host, 'View work in progress', () => m.go('works'), 'wide hot');
   else {
     copy(
       host,
@@ -18,7 +24,7 @@ function checklist(m, s) {
             label +
             ' and choose ' +
             job.name.toLowerCase() +
-            '. Stop on the gold grid to pay. Walk away to pause payment.',
+            '. Your character walks over and pays automatically.',
     );
     if (job.key === 'table') button(host, 'Show table positions', m.showTables, 'wide hot');
     else button(host, 'Open ' + label, () => m.go(tab, s.id), 'wide hot');
@@ -50,18 +56,38 @@ export function help(m) {
     copy(host, 'Select it again in Build or HR & skills to finish paying.');
   }
   if (site) checklist(m, site);
+  if (learningService(m.s)) {
+    element(host, 'small', '', 'Your first three orders');
+    element(host, 'h2', '', m.s.selfServed + ' of 3 served');
+    copy(
+      host,
+      'Your guests will wait while you learn. Tap the gold action at the bottom to walk to each stop.',
+    );
+    copy(
+      host,
+      'Stove → billing counter → guest → Collect → sink. After three meals, hire Mina in HR & skills.',
+    );
+    button(host, 'Return to my shift', m.close, 'wide hot');
+  }
+  if (learningService(m.s) || (site?.soloOpening && !site.id)) {
+    copy(
+      host,
+      'To move yourself, tap the floor or drag. Pinch to zoom. Tap the current task to get back on track.',
+    );
+    return;
+  }
   if (m.s?.lesson) button(host, 'Practise assigning duties', () => m.go('team', m.s.id), 'wide hot');
   if (!p.shops.length) {
     copy(
       host,
-      'Buy plot 01 for ₹350. Use your remaining ₹150 to build a kitchen, a counter, two tables and a wash station, then hire a cook and a server.',
+      'Buy land for ₹350. Spend ₹55 on a counter with stove and sink, ₹50 on a table and ₹45 on a cook. Serve three guests to earn your first helper.',
     );
     button(host, 'View first plot', () => m.go('expand'), 'wide hot');
   }
   element(host, 'small', '', 'What do I do next?');
   copy(
     host,
-    'Tap the bottom task to act on it. A gold outline marks the button to use. During clearing, tap −25s to direct the crew from the pavement. The clock sits over the work.',
+    'Tap the bottom task to act on it. A gold outline marks the button to use. Tap Finish free to clear the first plot. Later plots have −25s cleanup tasks. The clock sits over the work.',
   );
   copy(
     host,

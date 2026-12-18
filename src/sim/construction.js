@@ -35,9 +35,10 @@ export function workAtSite(sim, dt) {
     task.elapsed += dt;
     if (task.elapsed >= 1.6) {
       if (cleanupJob(s)?.token === task.job.token) {
-        s.work.until -= cleanBonus;
+        const saved = task.job.starter ? remaining(s.work, sim.now) : cleanBonus;
+        s.work.until -= saved;
         s.work.helped++;
-        sim.effect('helped', task.job, cleanBonus);
+        sim.effect('helped', task.job, saved);
       }
       sim.cleaning = null;
     }
