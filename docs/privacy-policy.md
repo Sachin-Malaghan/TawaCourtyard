@@ -2,7 +2,7 @@
 
 Last updated: 19 December 2026
 
-Tawa Courtyard is an offline restaurant management game published by Sachin Malaghan.
+Tawa Courtyard is an offline restaurant management game published by Brainrot Interactive Studios.
 
 ## Summary
 
@@ -30,4 +30,4 @@ If a future version adds features that handle data, this policy will be updated 
 
 ## Contact
 
-Questions about this policy: [add your contact email here]
+Questions about this policy: brainrot.interactive.studios@gmail.com
