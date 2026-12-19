@@ -19,7 +19,7 @@ import { fixturesAt } from '../content/layouts.js';
 import { cabinets, terminal } from './furniture.js';
 
 export const cookHeight = [1.34, 1.58, 1.26, 1.216, 1.573, 1.44];
-const body = [0x103e40, 0x762d16, 0x194668, 0xc9626f, 0x342135, 0x08726a];
+const body = [0x103e40, 0x174437, 0x194668, 0xc9626f, 0x342135, 0x08726a];
 function stove(root, v, s, x, z) {
   const r = s.kitchen,
     g = group(root, x, 0, z);
@@ -102,6 +102,24 @@ function counter(root, v, r, x, z) {
     }
   } else if (v.id === 1) {
     for (let k = 0; k < r + 1; k++) chai(g, -1.34 + 0.364 * k, 1.164, 0.427, 0.132);
+    for (let j = 0; j < 2; j++) {
+      const h = 1.2 + 0.29 * j;
+      cyl(g, gold, 0.39, h, 0.33, 0.292, 0.034);
+      cyl(g, wood, 0.39, h + 0.12, 0.33, 0.021, 0.266);
+      for (let k = 0; k < 5; k++) {
+        const a = 1.257 * k;
+        cyl(
+          g,
+          j ? 0xd98927 : 0xefbb67,
+          0.39 + 0.171 * Math.cos(a),
+          h + 0.06,
+          0.33 + 0.17 * Math.sin(a),
+          0.091,
+          j ? 0.163 : 0.068,
+          j ? 0.11 : 1,
+        );
+      }
+    }
     ring(g, gold, 0, 0.624, 0.603, 0.306, 0.154, true);
   } else if (v.id === 2) {
     leaf(g, 0.329, 1.161, 0.329, 0.58);

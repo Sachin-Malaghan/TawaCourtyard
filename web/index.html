@@ -173,6 +173,10 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 @media(max-width:375px),(max-height:530px){#markers [data-marker="clear-0"]{margin-top:17px}}
 @media(max-width:355px){#goal{gap:7px;padding:9px 10px}.learning #nextAction:not(:empty){font-size:12px;padding:6px 9px}#budget svg{display:none}#budget span{display:flex;flex-direction:column}}
 @media(max-height:560px){#budget{margin-bottom:8px}#budget span{display:flex}#budget svg,#goal #steps{display:none}}
+#markers button.vip-pin,#markers button.till-pin{height:27px;padding:0 7px;border-width:1px;background:#50204a;color:#ffe9a8;font-size:11px;box-shadow:0 2px 5px #17201660}
+#markers button.vip-pin.priority{color:#402014;background:#ffda7d}
+#markers button.till-pin{background:#0d5143;color:#fff0a4}
+#markers button.till-pin:after{content:"";position:absolute;inset:-8px 0}
 </style>
 <canvas aria-label="Restaurant property"></canvas>
 <div id="markers"></div><div id="hud">

@@ -1,6 +1,6 @@
 import { box, cyl, group, bake, oval, wood, steel, shadow } from './engine.js';
 import { venues } from '../content/venues.js';
-import { clearing, remaining } from '../content/projects.js';
+import { clearing, clearedFraction, debris } from '../content/projects.js';
 
 // Each patch can disappear independently as the cleanup crew crosses a plot.
 const lots = [];
@@ -20,8 +20,7 @@ function sapling(root, x, z, h) {
   return bake(tree);
 }
 function patch(root, i, id) {
-  const x = [-7.15, 7.7, 6.7, -7.7][i],
-    z = [-5.4, -4.5, 5.45, 4.85][i];
+  const [x, z] = debris[i];
   const g = group(root, x, 0, z);
   const tree = sapling(g, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
   const junk = group(g);
@@ -56,7 +55,7 @@ function patch(root, i, id) {
   for (let n = 0; n < 3; n++)
     box(junk, 0x875630, dir * 1.93, 0.112 + n * 0.105, 1.43, 1.8, 0.105, 0.24).rotation.y = 0.49 * n;
   bake(junk);
-  return { g, tree };
+  return { g, tree, junk };
 }
 function create(world, v) {
   const root = group(world, v.x, 0, v.z);
@@ -72,14 +71,18 @@ export function drawOvergrowth(world, sim) {
     }
     const { root, patches } = (lots[v.id] ??= create(world, v));
     root.visible = true;
-    const progress = s ? 1 - remaining(s.work, sim.now) / s.work.seconds : 0;
-    patches.forEach(({ g, tree }, i) => {
+    const progress = s ? clearedFraction(sim, s) : 0;
+    patches.forEach(({ g, tree, junk }, i) => {
       const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
       g.visible = r > 0;
       if (!r) return;
-      g.scale.setScalar(r);
+      junk.position.set(Math.sign(-debris[i][0]) * (1 - r) * 1.5, -(1 - r) * 0.59, 0);
+      junk.scale.setScalar(r);
+      tree.scale.setScalar(Math.min(1, r * 1.4));
       tree.rotation.z =
-        0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
+        (1 - r) * Math.sign(debris[i][0]) * 1.33 +
+        0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) +
+        0.013 * Math.sin(sim.time * 4 + i);
       tree.rotation.x = 0.026 * Math.cos(sim.time * 1.4 + i);
     });
   }

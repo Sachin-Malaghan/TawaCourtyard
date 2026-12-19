@@ -4,11 +4,13 @@ const code = buildSync({
   stdin: {
     contents: [
       'sim/shift',
+      'sim/resort',
       'sim/team',
       'core/revenue',
       'sim/guests',
       'ui/completions',
       'content/projects',
+      'content/expansion',
       'sim/construction',
       'content/opening',
       'sim/navigation',

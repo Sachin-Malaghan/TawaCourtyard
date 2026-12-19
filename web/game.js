@@ -190,6 +190,91 @@
     goal: null
   };
 
+  // src/content/expansion.js
+  var coast = {
+    beach: ["Beach lease", "Secure the shoreline for your six caf\xE9s.", 5200, 0, -9.8, 0, -7.8],
+    terrace: ["Beach dining", "Build shaded open-air tables and sun loungers.", 2900, 0, -15, 0, -11.9],
+    poolPlot: ["Waterfall lot", "Purchase the west lot beside the falls.", 3700, -24, -13, -17.8, -12],
+    pool: ["Swimming pool", "Build a guest pool and sun deck.", 4900, -25, -15, -19.5, -14],
+    lodge: [
+      "Beach cottages",
+      "Build three cottages and take overnight bookings.",
+      6800,
+      23,
+      -15,
+      23,
+      -11.75
+    ]
+  };
+  var coastKeys = Object.keys(coast);
+  var extras = {
+    restroom: [
+      "Paid washroom",
+      "Build a private washroom near the exit. The fee grows with caf\xE9 level.",
+      145
+    ],
+    marketing: ["Hire promoters", "Send a team to the promenade to hand out flyers.", 180],
+    ...coast
+  };
+  var capacity = (r) => Math.min(4, r || 0);
+  var chairOffset = (r, k = 0) => (k - (capacity(r) - 1) / 2) * 0.79;
+  var restoring = (s, key2, i) => {
+    var _a;
+    return ((_a = s.work) == null ? void 0 : _a.job.key) === key2 && (i === void 0 || s.work.job.index === i);
+  };
+  var cafeLevel = (s) => 1 + Math.floor((s.orders || 0) / 18) + Number(s.tables.filter(Boolean).length >= 3) + Number(s.cooks >= 2) + Number(s.style >= 2);
+  var finishKey = (k, i) => k === "table" ? "table" + i : k;
+  var refinable = (k) => ["table", "style", "counter", "wash", "kitchen", "delivery"].includes(k);
+  var refinements = (s, k, i) => {
+    var _a;
+    return ((_a = s.finish) == null ? void 0 : _a[finishKey(k, i)]) || 0;
+  };
+  var nextRefit = (s, k, i) => 5 + 2 * refinements(s, k, i);
+  var wcSide = (s) => s.id < 3 ? -1 : 1;
+  var fee = (s) => 6 + Math.min(12, cafeLevel(s) - 1);
+  function expansionLock(p, s, key2, r, i, refit) {
+    const local = cafeLevel(s);
+    if (s.work) return "Finish current work";
+    if (refit) {
+      if (local < nextRefit(s, key2, i)) return "Caf\xE9 level " + nextRefit(s, key2, i);
+      if (s.style < 3 && key2 !== "style") return "Renovate interior to rank 3";
+      if (!s.hr) return "Hire HR";
+    }
+    if (key2 === "table" && r >= 3 && (s.style < 2 || s.cooks < 2 || s.counter < 2 || local < 4))
+      return "Caf\xE9 4 \xB7 Interior 2 \xB7 2 cooks and counters";
+    if (key2 === "style" && r >= 2 && (s.tables.filter(Boolean).length < 3 || !s.manager))
+      return "3 tables and a manager";
+    if (key2 === "marketing" && (!s.hr || s.tables.filter((t) => t >= 2).length < 2))
+      return "HR and two upgraded tables";
+    if (key2 === "restroom" && (!s.manager || s.tables.filter(Boolean).length < 2))
+      return "Manager and two tables";
+    if (key2 in coast) {
+      if (s.id !== 0) return "Visit Tawa House";
+      if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
+        return "6 caf\xE9s at level 3 with servers";
+      const requires = { terrace: "beach", poolPlot: "terrace", pool: "poolPlot", lodge: "terrace" }[key2];
+      if (requires && !s[requires]) return coast[requires][0] + " first";
+    }
+    return "";
+  }
+  function names(k, r, i, refit = false) {
+    var _a;
+    const noun = {
+      table: "Table " + (i + 1),
+      counter: "Billing counter",
+      kitchen: "Cooking station",
+      wash: "Dishwashing sink",
+      style: "Caf\xE9 interior",
+      delivery: "Courier desk"
+    }[k];
+    if (refit) return "Refit " + noun.toLowerCase();
+    if (k === "table")
+      return r ? "Table " + (i + 1) + " \xB7 " + (r + 1) + " seats" : "Build table " + (i + 1);
+    if (k === "counter" || k === "kitchen") return noun + " " + (r + 1);
+    if (noun) return "Upgrade " + noun.toLowerCase();
+    return (_a = extras[k]) == null ? void 0 : _a[0];
+  }
+
   // src/content/layouts.js
   var plans = [
     {
@@ -218,7 +303,7 @@
       style: ["Street tiles", "Checkerboard", "Festival diner"]
     },
     {
-      name: "Tea courtyard",
+      name: "Marigold tea salon",
       tables: [
         [-4.6, 2.72],
         [4.6, 2.72],
@@ -237,10 +322,10 @@
         [4.8, -2.85],
         [0, -2.14]
       ],
-      table: ["Tea stool", "Cane salon", "Royal settee"],
+      table: ["Tea stool", "Cane loveseat", "Velvet banquette"],
       cook: ["Kettle", "Brass samovars", "Palace tea bar"],
       pass: ["Tea chest", "Porcelain counters", "Scalloped bar"],
-      style: ["Ochre clay", "Lotus courtyard", "Marigold palace"]
+      style: ["Walnut and jade", "Brass and terrazzo", "Emerald salon"]
     },
     {
       name: "Banana leaf hall",
@@ -352,10 +437,19 @@
     return { x: v.x + x, z: v.z + z + dz };
   };
   function materialName(v, key2, rank2) {
-    const names = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
-    return names == null ? void 0 : names[rank2 - 1];
+    if (key2 === "table" && rank2 === 4)
+      return [
+        "Brass diner booth",
+        "Emerald velvet suite",
+        "Carved teak suite",
+        "Rose marble suite",
+        "Copper supper suite",
+        "Gilded honeycomb suite"
+      ][v.id];
+    const names2 = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
+    return names2 == null ? void 0 : names2[rank2 - 1];
   }
-  var tableWidth = (v, rank2) => [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank2);
+  var tableWidth = (v, rank2) => rank2 === 4 ? 3.15 : rank2 === 3 ? 2.38 : [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank2);
   function pricedPlot(v) {
     const land = v.id ? Math.round(v.cost * 0.55 / 5) * 5 : 350;
     return { land, open: v.id ? v.cost - land : 150 };
@@ -369,7 +463,23 @@
   // src/content/venues.js
   var venues = [
     ["Tawa House", "Street kitchen", "Vada pav", 0, 3, 1, 0, 0, 0, 616028, 14644550, 24, "Asha", 0, 0],
-    ["Marigold", "Tea room", "Masala chai", 26, 3, 5, 1, 320, 210, 10240554, 15642432, 36, "Rohan", 1, 0],
+    [
+      "Marigold",
+      "Tea room",
+      "Masala chai & snacks",
+      26,
+      3,
+      5,
+      1,
+      320,
+      210,
+      1459003,
+      13210705,
+      36,
+      "Rohan",
+      1,
+      0
+    ],
     [
       "Palm & Rice",
       "Dosa caf\xE9",
@@ -536,14 +646,15 @@
     "Zoya"
   ];
   var fixtureInfo = {
+    ...extras,
     kitchen: ["Kitchen", "Build another stove. Hire its cook separately to increase output.", 100],
-    counter: ["Service line", "Add a pass with a register and more pickup space.", 85],
+    counter: ["Billing counter", "Add a counter for plating orders and collecting payments.", 85],
     table: ["Table", "New seating or higher tips and upgraded furniture.", 50],
     wash: ["Wash station", "Faster cleanup and a larger return station.", 65],
     style: ["Interior", "Renovate floors, lights, walls and uniforms. +15% on orders.", 145],
     training: ["Crew training", "Faster movement and service for this team.", 110],
     server: ["Server", "Deliver meals from the counter and clear used plates.", 36],
-    hire: ["Recruit", "Hire one more floor worker at the brass hiring grid.", 65],
+    hire: ["Floor worker", "Recruit a worker at the staff desk.", 65],
     manager: ["Manager", "Delegate stocking, service and clearing to the shift manager.", 85],
     hr: ["HR officer", "Open local training and additional recruitment.", 65],
     cook: ["Kitchen cook", "Staff the next cooking station to increase output.", 45],
@@ -554,9 +665,9 @@
     if (key2 === "hire") return shop.hires;
     if (key2 === "cook") return shop.cooks;
     if (key2 === "manager" || key2 === "hr" || key2 === "server") return Number(!!shop[key2]);
-    return shop[key2];
+    return shop[key2] ?? 0;
   }
-  var maxRank = (key2) => key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
+  var maxRank = (key2) => key2 in extras ? 1 : key2 === "table" || key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
 
   // src/content/opening.js
   var originalSteps = [
@@ -577,8 +688,9 @@
   var isOpen = (s) => !!s && (s.step ?? openingPlan(s).length) >= openingPlan(s).length;
   var helperOrders = 3;
   var learningService = (s) => (s == null ? void 0 : s.id) === 0 && isOpen(s) && s.server === false && s.selfServed < helperOrders;
-  var recruiting = (k) => ["cook", "server", "hire", "manager", "hr"].includes(k);
+  var recruiting = (k) => ["cook", "server", "hire", "manager", "hr", "marketing"].includes(k);
   var gridKeys = [
+    ...Object.keys(extras),
     "kitchen",
     "counter",
     "table",
@@ -642,7 +754,13 @@
     const v = venues[job.id], layout = plan(v);
     const { key: key2, index } = job;
     let at, walk;
-    if (key2 === "land") {
+    if (key2 in coast) {
+      const [, , , x, z, u, t] = coast[key2];
+      return { at: { x, z }, pad: { x: u, z: t } };
+    } else if (key2 === "restroom") {
+      at = [-8.25, wcSide(v) * 9.5];
+      walk = [-9.65, wcSide(v) * 9];
+    } else if (key2 === "land") {
       at = walk = [0, 0];
     } else if (key2 === "clean") {
       at = walk = [
@@ -652,7 +770,7 @@
         [-5.15, 0.45]
       ][index];
     } else if (key2 === "kitchen" || key2 === "counter") {
-      at = layout[key2][index];
+      at = layout[key2][Math.min(index, 2)];
       walk = [at[0], at[1] + 1.34];
     } else if (key2 === "table") {
       at = seatAt(v, index);
@@ -668,13 +786,10 @@
       walk = at;
     } else if (key2 === "cook") {
       at = layout.kitchen[index];
-      walk = [at[0] + (at[0] > 3 ? -2.46 : 2.46), -4.76];
-    } else if (key2 === "server") {
-      at = [4.7, -0.15];
-      walk = at;
+      walk = [at[0], at[1] + 1.39];
     } else {
       at = [-8, -6.65];
-      walk = [-5.85, -0.32];
+      walk = [-8, -4.17];
     }
     const world = ([x, z]) => ({ x: v.x + x, z: v.z + z });
     return { at: world(at), pad: world(walk) };
@@ -688,6 +803,8 @@
     return Math.floor(whole / 60) + ":" + String(whole % 60).padStart(2, "0");
   }
   function secondsFor(job, lv) {
+    if (["beach", "lodge", "pool", "poolPlot", "terrace"].includes(job.key))
+      return job.key === "beach" ? 90 : 60;
     if (job.key === "land") return 120 + 15 * Math.max(0, lv - 1);
     if (recruiting(job.key)) return 0;
     if (!job.id && job.step !== void 0) return job.key === "table" ? 5 : [7, 6, 5, 5, 6][job.step] || 0;
@@ -713,6 +830,17 @@
   function workLabel(work) {
     return work.job.key === "land" ? "Clearing land" : work.job.key === "wash" ? "Fitting plumbing" : work.job.key === "style" ? "Refitting interior" : "Building " + work.job.name.toLowerCase();
   }
+  var debris = [
+    [-7.15, -5.4],
+    [7.7, -4.5],
+    [6.7, 5.45],
+    [-7.7, 4.85]
+  ];
+  function clearedFraction(sim, s) {
+    const r = 1 - remaining(s.work, sim.now) / s.work.seconds;
+    const task = sim.cleaning;
+    return (task == null ? void 0 : task.job.id) === s.id && task.job.starter ? Math.min(1, r + (1 - r) * task.elapsed / 1.6) : r;
+  }
 
   // src/core/revenue.js
   var level = (p) => levelOrders.filter((n) => n <= p.orders).length;
@@ -724,13 +852,13 @@
     const base = venues[s.id].price;
     const growth2 = 0.56 + 0.24 * maturity(s);
     return Math.round(
-      base * growth2 * (1 + 0.15 * (s.style - 1) + 0.06 * p.skill + 0.012 * (level(p) - 1))
+      base * growth2 * (1 + 0.03 * (s.refits || 0) + 0.15 * (s.style - 1) + 0.06 * p.skill + 0.012 * (level(p) - 1))
     );
   }
   var vipRate = (p, s) => 2 + 0.1 * Math.floor(level(p) / 5) + 0.1 * s.id + 0.1 * (reputation(s) - 1);
   function bill(p, s, g, personal = false) {
     const regular = orderValue(p, s) * (1 + (s.tables[g.seat] - 1) * 0.18);
-    return Math.round(regular * (g.vip ? vipRate(p, s) : 1) * (personal ? 1.12 : 1));
+    return Math.round(regular * (g.vip ? g.rate ?? vipRate(p, s) : 1) * (personal ? 1.12 : 1));
   }
 
   // src/core/economy.js
@@ -775,10 +903,19 @@
     const plot = 1 + 0.52 * s.id;
     return scale(base * multiplier * plot, lv);
   }
+  function growthPrice(p, s, base) {
+    if (!s.id) return base;
+    return Math.round(
+      base * (1 + Math.min(0.38, 0.12 + 0.035 * s.id + 0.16 * p.cash / (base * 10 + p.cash)))
+    );
+  }
   function landPrice(p, v) {
     const { land, open } = pricedPlot(v);
     if (!v.id) return { land, open };
-    return { land: scale(350 + land + 240 * v.id * v.id, level(p)), open: scale(150 + open, level(p)) };
+    return {
+      land: growthPrice(p, v, scale(350 + land + 240 * v.id * v.id, level(p))),
+      open: growthPrice(p, v, scale(150 + open, level(p)))
+    };
   }
   function goals(p, id) {
     const s = p.shops[id - 1];
@@ -792,6 +929,7 @@
       ["HR officer", Number(hasHR(p, s)), 1, "hr"],
       ["Orders served", s.orders, [0, 18, 24, 32, 40, 50][id], null]
     ];
+    if (id >= 2) rows.push(["Caf\xE9 level", cafeLevel(s), 3, null]);
     if (id >= 4) rows.push(["Interior rank", s.style, id === 5 ? 3 : 2, "Interior"]);
     return rows;
   }
@@ -841,8 +979,11 @@
       cook: 1,
       delivery: deliveryLevel + r * 3
     }[key2];
-    let lock = "";
-    if (!Number.isInteger(r) || r >= maxRank(key2)) lock = "Complete";
+    const refit = r >= maxRank(key2) && refinable(key2);
+    let lock = expansionLock(p, s, key2, r, index, refit);
+    if (!Number.isInteger(r) || r >= maxRank(key2) && !refit) lock = "In service";
+    else if (lock) return { label: info[0], cost: 0, lock };
+    else if (key2 in extras) lock = "";
     else if (s.work && !recruiting(key2) && key2 !== "training") lock = "Work in progress";
     else if (lv < min) lock = ordersLeft(p, min) + " orders left";
     else if (key2 === "server" && s.selfServed < helperOrders)
@@ -853,19 +994,21 @@
     else if (key2 === "kitchen" && s.cooks < s.kitchen) lock = "Hire cook first";
     else if (["hire", "hr", "training"].includes(key2) && !hasLead(p, s)) lock = "Hire manager";
     else if ((key2 === "training" || key2 === "hire" && s.hires > 0) && !hasHR(p, s)) lock = "Hire HR";
-    const token = key2 + "-" + (key2 === "table" ? index : r) + "-" + r;
+    const token = key2 + "-" + (key2 === "table" ? index : r) + "-" + r + (refit ? "-" + refinements(s, key2, index) : "");
     const base = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
-    const cost = ((_a = s.payments) == null ? void 0 : _a[token]) ? ((_b = s.prices) == null ? void 0 : _b[token]) ?? base : fixturePrice(s, key2, r, lv);
+    const regular = key2 in coast ? info[2] : fixturePrice(s, key2, r, lv);
+    const cost = ((_a = s.payments) == null ? void 0 : _a[token]) ? ((_b = s.prices) == null ? void 0 : _b[token]) ?? base : growthPrice(p, s, Math.round(regular * (refit ? 1.3 + refinements(s, key2, index) * 0.42 : 1)));
     return { label: info[0], cost, lock };
   }
   function buy(p, s, key2, index, free = false, now = clock()) {
     if (!["land", "skill", "training"].includes(key2)) return false;
     const q = quote(p, s, key2, index);
     if (q.lock || !free && p.cash < q.cost) return false;
+    const budget = key2 === "land" ? landPrice(p, venues[index]).open : 0;
     if (!free) p.cash -= q.cost;
     if (key2 === "land") {
       const site = beginSite(index);
-      site.fitOut = landPrice(p, venues[index]).open;
+      site.fitOut = budget;
       p.shops.push(site);
       const job = { key: "land", id: index, name: "Land", index: 0 };
       if (!free) beginWork(site, job, now, secondsFor(job, level(p)));
@@ -897,17 +1040,19 @@
       cook: "cook " + (r + 1),
       hire: crew[5 * s.id + workerCount(p, s)]
     }[key2];
-    const name = who || materialName(v, key2, r + 1) || q.label;
+    const refit = r >= maxRank(key2) && refinable(key2);
+    const name = who || names(key2, r, index, refit) || materialName(v, key2, r + 1) || q.label;
     const title = who ? "Hire " + who : (key2 === "table" && !r || ["counter", "kitchen"].includes(key2) ? "Build " : "Upgrade to ") + name;
     return {
       id: s.id,
       key: key2,
       index,
       name,
-      title,
+      title: who ? title : name,
+      refit,
       cost: q.cost,
       help: fixtureInfo[key2][1],
-      token: key2 + "-" + index + "-" + r
+      token: key2 + "-" + index + "-" + r + (refit ? "-" + refinements(s, key2, index) : "")
     };
   }
   function contribute(p, job, amount, free = false, now = clock()) {
@@ -936,6 +1081,17 @@
   function install(s, latest) {
     const { key: key2, index } = latest;
     if (key2 === "land") return false;
+    if (latest.refit) {
+      s.finish ??= {};
+      s.finish[finishKey(key2, index)] = 1 + refinements(s, key2, index);
+      s.refits = (s.refits || 0) + 1;
+      return false;
+    }
+    if (key2 in extras) {
+      s[key2] = 1;
+      if (key2 === "marketing") s.campaign = 90;
+      return false;
+    }
     if (key2 === "table") {
       s.tables[index]++;
       delete s.tableChoice;
@@ -1085,7 +1241,8 @@
     for (let i = 0; i < s.tables.length; i++)
       if (s.tables[i]) {
         const [a, b] = seatAt(v, i);
-        if (Math.abs(u - a) < 1.14 && Math.abs(t - b) < 0.88) return { key: "table", index: i };
+        if (Math.abs(u - a) < Math.max(1.14, tableWidth(v, s.tables[i]) * 0.5) && Math.abs(t - b) < 0.88)
+          return { key: "table", index: i };
       }
     for (const key2 of ["kitchen", "counter"]) {
       if (fixturesAt(s, key2).some(([a, b]) => Math.abs(u - a) < 1.8 && Math.abs(t - b) < 0.82))
@@ -1098,6 +1255,7 @@
     return null;
   }
   function itemPanel(m, item) {
+    var _a, _b;
     const { p, s, host, free } = m, { key: key2, index } = item, v = venues[s.id];
     if (key2 === "till") {
       card(host, "Shared till", "Sales from all restaurants", money(p.till), null, "cash");
@@ -1117,8 +1275,15 @@
       button(host, "Walk here", () => m.visit(s.id));
     }
     if (table2 && r) copy(host, "Current table bonus \xB7 " + 18 * (r - 1) + "% per meal");
-    if (r >= maxRank(key2)) {
-      copy(host, "Fully upgraded.");
+    if (table2 && r)
+      copy(
+        host,
+        r + " seat" + (r === 1 ? "" : "s") + " \xB7 " + (r < 4 ? "Next upgrade adds one seat." : "Premium four-seat booth. Further refits improve earnings.")
+      );
+    if (lot)
+      copy(host, "Caf\xE9 level " + cafeLevel(s) + " \xB7 Earn levels with orders, staff and facilities.");
+    if (r >= maxRank(key2) && !refinable(key2)) {
+      copy(host, "In service.");
       button(host, "Back to game", m.close);
       return;
     }
@@ -1127,13 +1292,13 @@
     const can = !!job && (!table2 || r || canPlace(s, index));
     const amount = job ? balanceDue(s, job) : q.cost;
     const seconds = free ? 0 : secondsFor(job || { id: s.id, key: key2, index }, level(p));
-    const next = materialName(v, key2, r + 1) || name;
-    if (can || isOpen(s) || r) {
-      const label = table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : "Build " + name.toLowerCase();
+    const next = (job == null ? void 0 : job.refit) ? "Refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings" : materialName(v, key2, r + 1) || name;
+    if (can || !q.lock && (isOpen(s) || r)) {
+      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : "Build " + name.toLowerCase();
       card(
         host,
         next,
-        (table2 ? r ? "Adds 18% per order" : "Seats one more guest" : fixtureInfo[key2][1]) + " \xB7 " + durationText(seconds),
+        ((job == null ? void 0 : job.refit) ? "Caf\xE9 improvement" : table2 ? r ? r + 1 + " seats \xB7 +18% per order" : "Seats one more guest" : fixtureInfo[key2][1]) + " \xB7 " + durationText(seconds),
         free ? "Free" : money(amount),
         null,
         table2 ? "table" : "build",
@@ -1155,7 +1320,7 @@
         host,
         s.work ? "Finish the current work here first." : isOpen(s) ? q.lock : "Finish opening this restaurant to upgrade it."
       );
-    if (isOpen(s) && ["kitchen", "counter"].includes(key2))
+    if (isOpen(s) && !((_a = s.work) == null ? void 0 : _a.job.refit) && ((_b = s.work) == null ? void 0 : _b.job.key) !== "style" && ["kitchen", "counter"].includes(key2))
       button(
         host,
         key2 === "kitchen" ? "Pick up food" : "Stock the counter",
@@ -1163,6 +1328,39 @@
       );
     if (key2 === "kitchen") button(host, "Watch the cook", () => m.watch("kitchen"));
     button(host, "Back to game", m.close);
+  }
+
+  // src/sim/resort.js
+  function advertise(p, s, free = false) {
+    var _a;
+    if (!s.marketing || s.campaign > 0 || ((_a = s.work) == null ? void 0 : _a.job.key) === "style") return false;
+    const price = campaignPrice(s);
+    if (!free && p.cash < price) return false;
+    if (!free) p.cash -= price;
+    s.campaign = 90;
+    return true;
+  }
+  var campaignPrice = (s) => Math.min(155, 32 + 3 * cafeLevel(s));
+  var resortRates = {
+    terrace: { time: 16, income: 60, name: "Beach dining" },
+    pool: { time: 22, income: 88, name: "Swim passes" },
+    lodge: { time: 58, income: 360, name: "Cottage stays" }
+  };
+  function resortTick(p, dt) {
+    const s = p.shops[0];
+    if (!(s == null ? void 0 : s.beach)) return;
+    s.bookings ??= {};
+    for (const [key2, rate] of Object.entries(resortRates)) {
+      if (!s[key2]) continue;
+      const booking = s.bookings[key2] ??= { elapsed: 0, visits: 0, total: 0 };
+      booking.elapsed += dt;
+      if (booking.elapsed < rate.time) continue;
+      booking.elapsed -= rate.time;
+      booking.visits++;
+      booking.total += rate.income;
+      p.till += rate.income;
+      p.sales += rate.income;
+    }
   }
 
   // src/sim/grid.js
@@ -1180,13 +1378,14 @@
     for (const [x, z] of fixturesAt(s, "counter")) rect(x, z, 3.39, 1.13);
     if (s.wash) rect(-8, -2.85, 1.52, 1.24);
     if (s.counter) rect(8, -2.85, 1.5, 1.24);
-    if (hasLead(p, s)) rect(-8, -6.8, 2, 3.6);
+    if (s.restroom) rect(-8.25, 9.5 * wcSide(s), 1.64, 1.58);
+    if (hasLead(p, s) || s.counter) rect(-8, -6.8, 2, 3.6);
     if (dispatchOpen(p, s)) rect(8, -6.8, 1.62, 2);
     s.tables.forEach((rank2, i) => {
       if (!rank2) return;
       const [x, z] = seatAt(venues[s.id], i);
       rect(x, z, tableWidth(venues[s.id], rank2), 1.23);
-      rect(x, z - 0.96, rank2 === 3 ? 1.8 : 1.32, 0.72);
+      rect(x, z - 0.96, rank2 >= 3 ? rank2 * 0.79 : rank2 === 2 ? 1.55 : 1.32, 0.72);
     });
     const job = (_a = s.work) == null ? void 0 : _a.job;
     if (job && ["kitchen", "counter", "table", "wash"].includes(job.key)) {
@@ -1200,7 +1399,16 @@
     return true;
   }
   function walkable(sim, x, z) {
-    if (Math.abs(x) > 38.45 || z < -8 || z > 40.3) return false;
+    if (Math.abs(x) > 38.45 || z > 40.3) return false;
+    if (z < -8) {
+      const s = sim.p.shops[0];
+      if (!(s == null ? void 0 : s.beach) || z < -19.6 || x < -34.5) return false;
+      if (z < -11 && x < -18 && !s.poolPlot) return false;
+      if (s.pool && x < -20.5 && x > -29.5 && z < -12 && z > -18) return false;
+      if (s.lodge && x > 15 && x < 31 && z < -13.3) return false;
+      if (s.terrace && Math.abs(x) < 10 && z < -13) return false;
+      return true;
+    }
     const v = originOf(x, z);
     if (!v) return true;
     const shop = sim.shifts[v.id];
@@ -1288,7 +1496,7 @@
       sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
       for (const w of sh.workers) w.path = null;
     }
-    sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -9, 159, 102);
+    sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -20.5, 159, 124);
     sim.player.path = null;
   }
 
@@ -1424,21 +1632,31 @@
     }
     return distance(o, to) < range;
   }
-  function giveWay(sim, blocker, g, dx, dz, people, dt, depth = 0) {
+  function giveWay(sim, blocker, g, dx, dz, people2, dt, depth = 0) {
     if (blocker.movedAt === sim.time || depth > 3) return;
+    if (g.blocked > 0.8 && blocker.kind === "staff") {
+      for (let r = 0.24; r < 2.6; r += 0.16)
+        for (let i = 0; i < 24; i++) {
+          const x = blocker.x + r * Math.cos(i * Math.PI / 12), z = blocker.z + r * Math.sin(i * Math.PI / 12);
+          if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z, 0.79)) continue;
+          if (Math.abs((x - g.x) * dz - (z - g.z) * dx) < 0.85) continue;
+          Object.assign(blocker, { x, z, yieldUntil: sim.time + 0.62, path: null, movedAt: sim.time });
+          return;
+        }
+    }
     const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
-    const ahead = obstacle(people, blocker, advancePoint.x, advancePoint.z);
+    const ahead = obstacle(people2, blocker, advancePoint.x, advancePoint.z);
     if (ahead && ahead !== g && ahead.kind !== "guest" && (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0) {
-      giveWay(sim, ahead, blocker, dx, dz, people, dt, depth + 1);
+      giveWay(sim, ahead, blocker, dx, dz, people2, dt, depth + 1);
     }
     const cross = (blocker.x - g.x) * dz - (blocker.z - g.z) * dx;
     const side = cross < 0 ? -1 : 1;
     const step = dt * 3.4;
     for (const sign2 of [side, -side]) {
-      for (const advance of [0.45, 1.2, 2, 0, 12, 1e4]) {
+      for (const advance of [0.45, 1.2, 2, 0, 12, 1e4, -0.35, -0.75, -1.25, -3, -12]) {
         let f = step / Math.hypot(advance, 1);
         const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
-        if (!walkable(sim, x, z) || obstacle(people, blocker, x, z)) continue;
+        if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z)) continue;
         blocker.movedAt = sim.time;
         blocker.x = x;
         blocker.z = z;
@@ -1448,7 +1666,7 @@
       }
     }
   }
-  function lane(sim, g, people, dt) {
+  function lane(sim, g, people2, dt) {
     const a = g.path[0];
     if (!a) return true;
     const d = distance(a, g), len = Math.min(d, dt * (g.stage === "leave" ? 2.95 : 2.57));
@@ -1460,7 +1678,7 @@
       const joinsRow = g.path.length === 4;
       const stopAt = joinsRow ? 1.08 : 1.28;
       if (d >= stopAt && d - len < stopAt) {
-        const conflict = people.some(
+        const conflict = people2.some(
           (o) => o !== g && o.kind === "guest" && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
         );
         if (conflict) {
@@ -1471,7 +1689,7 @@
     }
     const dx = (a.x - g.x) / d, dz = (a.z - g.z) / d;
     const x = g.x + dx * len, z = g.z + dz * len;
-    for (const other of people) {
+    for (const other of people2) {
       if (other === g || other.stage !== "leave") continue;
       const n = other.path.length;
       if (n !== 3 && n !== 4) continue;
@@ -1483,7 +1701,7 @@
         return false;
       }
     }
-    if (dx < -0.99 && people.some(
+    if (dx < -0.99 && people2.some(
       (other) => {
         var _a;
         return other.kind === "guest" && other.stage === "arrive" && ((_a = other.path) == null ? void 0 : _a.length) === 1 && other !== g && other.x < g.x && g.x - other.x < 2.06 && Math.abs(other.z - g.z) < 0.94;
@@ -1492,9 +1710,9 @@
       g.blocked += dt;
       return false;
     }
-    const block2 = obstacle(people, g, x, z);
+    const block2 = obstacle(people2, g, x, z);
     if (block2) {
-      if (block2.kind !== "guest") giveWay(sim, block2, g, dx, dz, people, dt);
+      if (block2.kind !== "guest") giveWay(sim, block2, g, dx, dz, people2, dt);
       g.blocked += dt;
       return false;
     }
@@ -1525,22 +1743,30 @@
   }
 
   // src/sim/guests.js
+  function waitingGuests(sh) {
+    return sh.guests.filter((g) => g.stage === "wait").sort((a, b) => (sh.s.vipFirst ? Number(b.vip) - Number(a.vip) : 0) || a.since - b.since);
+  }
+  function demandFactor(p, s) {
+    const pressure = Math.min(0.42, Math.max(0, Math.log2(1 + p.cash / 4500) * 0.075));
+    return (1 + pressure) * (s.campaign > 0 ? 0.53 : 1);
+  }
   function demand(p, s) {
     const count = tables(s), lv = level(p);
     return {
       line: Math.min(3, 1 + Math.floor(count / 3) + Number(lv >= 4)),
-      interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv),
+      interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv) * demandFactor(p, s),
       vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
     };
   }
-  function arrivals(sim, sh, people, dt) {
+  function arrivals(sim, sh, people2, dt) {
     const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge = 11.55 * side;
+    if (restoring(s, "style")) return;
     sh.spawn -= dt;
     const line = guests.filter((g) => g.stage === "queue");
     const settings = demand(sim.p, s);
     if (sh.spawn <= 0 && line.length < settings.line) {
       const start = spot(v, 12.5, edge);
-      if (!obstacle(people, null, start.x, start.z, 1.27)) {
+      if (!obstacle(people2, null, start.x, start.z, 1.27)) {
         sh.arrivals = (sh.arrivals || 0) + 1;
         const g = actor(start, "guest", sim.seq++);
         const vip = !!settings.vipEvery && (s.untilVip ?? 0) === 0;
@@ -1548,48 +1774,66 @@
         Object.assign(g, {
           stage: "queue",
           vip,
+          rate: vip ? vipRate(sim.p, s) : 1,
           angle: -Math.PI / 2,
-          path: [spot(v, 9.95, edge)],
+          path: [spot(v, vip && s.vipFirst ? 10.8 : 9.95, edge)],
           joined: sim.time
         });
         line.push(g);
         guests.push(g);
-        people.push(g);
+        people2.push(g);
         sh.spawn = settings.interval;
       }
     }
-    for (const [n, g] of line.entries()) {
-      const goal = spot(v, 9.95, side * (8.08 + n * 1.09));
-      if (g.path.length && g.path[0].x === goal.x && g.path[0].z !== v.z + edge) g.path[0] = goal;
-      if (!g.path.length && Math.abs(g.z - goal.z) > 0.01) g.path.push(goal);
+    const priority = line.find((g) => g.vip && s.vipFirst);
+    let regular = 0;
+    for (const g of line) {
+      const fast = g === priority;
+      const x = fast ? 10.8 : 9.95;
+      const goal = spot(v, x, side * (8.08 + (fast ? 0 : regular++) * 1.09));
+      if (g.path.length && g.path[0].z === v.z + edge) g.path[0].x = v.x + x;
+      else if (!g.path.length || g.path[0].z !== v.z + edge) {
+        if (Math.hypot(g.x - goal.x, g.z - goal.z) > 0.01) g.path = [goal];
+        else g.path = [];
+      }
       if (g.path.length) {
-        lane(sim, g, people, dt);
+        lane(sim, g, people2, dt);
         continue;
       }
       face(g, side === 1 ? Math.PI : 0, dt);
-      if (n !== 0 || sim.time < (sh.admitAt || 0)) continue;
+      if (g !== (priority || line[0]) || sim.time < (sh.admitAt || 0)) continue;
       for (let k = 0; k < 6; k++) {
         const i = (sh.cursor + k) % 6;
-        if (!s.tables[i] || s.dirty[i] || guests.some((o) => o.seat === i)) continue;
-        const [x, z] = seatAt(v, i);
+        if (!s.tables[i] || s.dirty[i] || restoring(s, "table", i)) continue;
+        const slots = capacity(s.tables[i]);
+        let chair = 0;
+        while (chair < slots && guests.some((o) => o.seat === i && o.chair === chair)) chair++;
+        if (chair === slots) continue;
+        const [left, z] = seatAt(v, i), cx = left + chairOffset(slots, chair);
         g.stage = "arrive";
         g.seat = i;
-        g.path = [spot(v, 9.95, aisle(v, i)), spot(v, x, aisle(v, i)), spot(v, x, z - 0.96)];
+        g.chair = chair;
+        g.path = [spot(v, x, aisle(v, i)), spot(v, cx, aisle(v, i)), spot(v, cx, z - 0.96)];
         sh.cursor = (i + 1) % 6;
-        sh.admitAt = sim.time + 3.8 - 0.37 * s.counter;
+        sh.admitAt = sim.time + Math.max(1.36, (3.8 - 0.37 * s.counter) * demandFactor(sim.p, s));
         break;
       }
     }
   }
   function depart(sim, sh, g) {
     const { v, s } = sh, i = g.seat;
-    const [x] = seatAt(v, i);
-    if (g.stage === "eat") s.dirty[i] = true;
+    const x = g.x - v.x;
+    if (g.stage === "eat" && !restoring(s, "table", i) && !restoring(s, "style")) {
+      s.dirty[i] = true;
+      s.mealsFinished = (s.mealsFinished || 0) + 1;
+      if (s.mealsFinished % 6 === 0 && !s.spill) s.spill = { x: 3.8, z: -0.63 };
+      if (s.restroom && s.mealsFinished % 3 === 0 && !sh.guests.some((a) => a.wc)) g.wc = true;
+    }
     g.stage = "leave";
     g.left = sim.time;
     g.sitting = false;
     g.blocked = 0;
-    const edge = (v.z < 10 ? -1 : 1) * 11.4;
+    const edge = wcSide(s) * (g.wc ? 10.83 : 11.4);
     g.path = [
       spot(v, x, aisle(v, i)),
       spot(v, -9.9, aisle(v, i)),
@@ -1598,7 +1842,7 @@
     ];
   }
   function serve(sim, sh, g, o) {
-    if (g.stage !== "wait") return false;
+    if (g.stage !== "wait" || restoring(sh.s, "table", g.seat) || restoring(sh.s, "style")) return false;
     g.stage = "eat";
     g.finish = sim.time + 5.8;
     g.received = sim.time;
@@ -1612,19 +1856,65 @@
     sim.effect("sale", g, amount);
     return true;
   }
-  function diners(sim, sh, people, dt) {
-    arrivals(sim, sh, people, dt);
+  function diners(sim, sh, people2, dt) {
+    var _a;
+    const work = (_a = sh.s.work) == null ? void 0 : _a.job;
+    if (work && (work.key === "style" || work.key === "table")) {
+      for (const guest2 of sh.guests) {
+        if (work.key === "table" && guest2.seat !== work.index) continue;
+        if (guest2.stage === "arrive" && !guest2.divert) {
+          guest2.divert = true;
+          if (guest2.path.length > 1) guest2.path.splice(guest2.path.length - 1, 1);
+        } else if (guest2.stage === "eat" || guest2.stage === "wait") depart(sim, sh, guest2);
+      }
+      if (work.key === "table") sh.s.dirty[work.index] = false;
+    }
+    arrivals(sim, sh, people2, dt);
     for (const g of sh.guests) {
       if (g.stage === "queue") continue;
+      if (g.stage === "washroom") {
+        if (g.path.length) {
+          lane(sim, g, people2, dt);
+          continue;
+        }
+        if (!g.outAt) {
+          const amount = fee(sh.s);
+          sh.s.wcVisits = (sh.s.wcVisits || 0) + 1;
+          sim.p.sales += amount;
+          sh.s.sales += amount;
+          sim.p.till += amount;
+          g.outAt = sim.time + 2.8;
+          g.paid = amount;
+          g.received = sim.time;
+          continue;
+        }
+        if (sim.time >= g.outAt) {
+          g.wc = false;
+          g.stage = "leave";
+          const far = 12.39 * wcSide(sh.s);
+          g.path = [spot(sh.v, -8.25, far), spot(sh.v, -12.55, far)];
+        }
+        continue;
+      }
       if (g.stage === "arrive") {
-        if (lane(sim, g, people, dt)) {
+        if (lane(sim, g, people2, dt)) {
+          if (g.divert) {
+            depart(sim, sh, g);
+            continue;
+          }
           g.sitting = true;
           g.stage = "wait";
           g.since = sim.time;
         }
       } else if (g.stage === "leave") {
         if (sh.s.server === false && g.path.length < 4) delete g.seat;
-        if (lane(sim, g, people, dt)) {
+        if (g.wc && g.path.length === 1) {
+          delete g.seat;
+          g.stage = "washroom";
+          g.path = [spot(sh.v, -8.25, g.z - sh.v.z)];
+          continue;
+        }
+        if (lane(sim, g, people2, dt)) {
           g.stage = "gone";
           sh.departures++;
           sh.longest = Math.max(sh.longest, sim.time - g.left);
@@ -1649,12 +1939,12 @@
       sh.workers.push(o);
     }
   }
-  var nearSeat = (v, i) => {
+  var nearSeat = (v, i, rank2 = 1) => {
     const [x, z] = seatAt(v, i);
-    return spot(v, x + Math.max(1.54, tableWidth(v, 3) / 2 + 0.61), z - 0.53);
+    return spot(v, x + Math.max(1.54, tableWidth(v, rank2) / 2 + 0.61), z - 0.53);
   };
   function serviceSide(sim, v, i) {
-    const right = nearSeat(v, i);
+    const right = nearSeat(v, i, sim.shifts[v.id].s.tables[i]);
     if (distance(sim.player, right) > 1.1) return right;
     const [x] = seatAt(v, i);
     return { x: 2 * (v.x + x) - right.x, z: right.z };
@@ -1664,26 +1954,28 @@
     serve: "Serving table ",
     clean: "Clearing table ",
     pack: "Packing courier order",
+    mop: "Mopping the floor",
     wash: "Returning plates",
     put: "Placing meals"
   };
   function assign(sim, sh, w) {
+    var _a, _b;
     const { s, v, workers } = sh;
     const auto = hasLead(sim.p, s);
     const count = (kind) => workers.filter((a) => {
-      var _a;
-      return ((_a = a.job) == null ? void 0 : _a.kind) === kind;
+      var _a2;
+      return ((_a2 = a.job) == null ? void 0 : _a2.kind) === kind;
     }).length;
     const reserved = (kind, i) => workers.some((a) => {
-      var _a;
-      return ((_a = a.job) == null ? void 0 : _a.kind) === kind && a.job.i === i;
+      var _a2;
+      return ((_a2 = a.job) == null ? void 0 : _a2.kind) === kind && a.job.i === i;
     });
     const can = (role) => auto || s.role === role || s.role === "Service";
-    const waiting = sh.guests.filter((g) => g.stage === "wait").sort((a, b) => a.since - b.since);
+    const waiting = waitingGuests(sh);
     const pending = waiting.find((g) => !reserved("serve", g.seat));
     const needStock = s.stock < Math.max(2, waiting.length + 1);
     const canStock = auto || s.role === "Stock";
-    const deliverable = dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
+    const deliverable = !restoring(s, "delivery") && !(((_a = s.work) == null ? void 0 : _a.job.refit) && restoring(s, "kitchen")) && dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
     function job(kind, to, i, extra) {
       w.job = { kind, to, i, ...extra };
       w.task = jobNames[kind] + (kind === "serve" || kind === "clean" ? i + 1 : "");
@@ -1702,12 +1994,14 @@
       return slots.sort((a, b) => score(a) - score(b))[0];
     }
     const supply = () => {
+      var _a2;
+      if (((_a2 = s.work) == null ? void 0 : _a2.job.refit) && ["kitchen", "counter"].includes(s.work.job.key)) return false;
       if (!canStock || !s.ready || s.stock >= passCap(s) || count("supply") + count("put") >= s.counter)
         return false;
       job("supply", station("kitchen"));
       return true;
     };
-    if (pending && s.stock > count("serve") && can("Wait tables")) {
+    if (!(((_b = s.work) == null ? void 0 : _b.job.refit) && restoring(s, "counter")) && pending && s.stock > count("serve") && can("Wait tables")) {
       job("serve", station("counter"), pending.seat, { guest: pending });
       return;
     }
@@ -1716,7 +2010,11 @@
       job("pack", station("kitchen"));
       return;
     }
-    const dirty = s.dirty.findIndex((d, i) => d && !reserved("clean", i));
+    if (s.spill && can("Clean") && !count("mop")) {
+      job("mop", spot(v, s.spill.x, s.spill.z));
+      return;
+    }
+    const dirty = restoring(s, "wash") ? -1 : s.dirty.findIndex((d, i) => d && !reserved("clean", i));
     if (dirty !== -1 && can("Clean")) {
       job("clean", serviceSide(sim, v, dirty), dirty);
       return;
@@ -1735,6 +2033,11 @@
       w.task = jobNames[kind] + (kind === "serve" ? j.i + 1 : "");
     }
     w.reach = sim.time;
+    if (j.kind === "mop") {
+      if (!j.until) j.until = sim.time + 2.4;
+      if (sim.time < j.until) return;
+      s.spill = null;
+    }
     if (j.kind === "supply" && s.ready) {
       w.load = Math.min(s.ready, passCap(s) - s.stock, 2 + Math.floor(s.training / 2));
       if (w.load > 0) {
@@ -1775,8 +2078,26 @@
     w.load = 0;
     w.available = sim.time + (j.kind === "wash" ? 1.22 / s.wash : 0.3);
   }
-  function runTeam(sim, sh, people, dt) {
+  function runTeam(sim, sh, people2, dt) {
+    var _a;
     for (const w of sh.workers) {
+      const work = (_a = sh.s.work) == null ? void 0 : _a.job;
+      if (work && w.job && (work.key === "style" || work.key === "table" && w.job.i === work.index || work.key === "wash" && ["wash", "clean"].includes(w.job.kind) || work.key === "delivery" && w.job.kind === "pack" || work.refit && (work.key === "counter" && ["supply", "serve", "put"].includes(w.job.kind) || work.key === "kitchen" && ["supply", "pack", "put"].includes(w.job.kind)))) {
+        if (w.load > 0) {
+          if (w.job.kind === "serve") sh.s.stock += w.load;
+          else sh.s.ready += w.load;
+        }
+        w.load = 0;
+        w.job = null;
+        w.path = null;
+        w.task = "Moving clear";
+      }
+      if (restoring(sh.s, "style")) {
+        w.task = "Waiting outside renovation";
+        w.idle = true;
+        follow(sim, w, spot(sh.v, [-5, 5, -2.5, 2.5, 0][w.id], -4.51), sh.grid, people2, 3, dt, 0.5);
+        continue;
+      }
       if (sim.time < w.available) continue;
       if (!w.job && (!w.retryJob || sim.time > w.retryJob)) {
         assign(sim, sh, w);
@@ -1796,7 +2117,7 @@
         continue;
       }
       const speed = 3.25 + 0.24 * sh.s.training + 0.11 * sim.p.skill;
-      if (follow(sim, w, (j == null ? void 0 : j.to) ?? w.home, sh.grid, people, speed, dt, (j == null ? void 0 : j.carrying) ? 0.57 : 0.47)) {
+      if (follow(sim, w, (j == null ? void 0 : j.to) ?? w.home, sh.grid, people2, speed, dt, (j == null ? void 0 : j.carrying) ? 0.57 : 0.47)) {
         if (j) {
           if (j.kind === "clean" || j.kind === "serve" && j.carrying)
             w.angle = (j.to.x > sh.v.x + seatAt(sh.v, j.i)[0] ? -1 : 1) * Math.PI / 2;
@@ -1812,7 +2133,7 @@
   }) {
     const sim = {
       time: 0,
-      now: clock(),
+      now: p.playTime ?? clock(),
       p,
       player: actor({ x: -2.5, z: -0.8 }, "owner", 0),
       shifts: [],
@@ -1894,6 +2215,7 @@
     sim.effect("collect", sim.player, amount);
   }
   function owner(sim, all, dt) {
+    var _a;
     const { player: o, stick, p } = sim, speed = 5.4 + p.skill * 0.3;
     if (clearing(p.shops[0]) || o.yieldUntil > sim.time) return;
     if (stick[0] || stick[1]) {
@@ -1910,7 +2232,7 @@
     if (sim.time < sim.nextAction) return;
     for (const sh of sim.shifts) {
       const { v, s } = sh;
-      if (!isOpen(s)) continue;
+      if (!isOpen(s) || restoring(s, "style")) continue;
       if (Math.abs(v.x - o.x) > 11.8 || Math.abs(v.z - o.z) > 10) continue;
       const close2 = (x, z, d = 1.9) => distance(o, spot(v, x, z)) < d;
       const kitchen2 = fixturesAt(s, "kitchen").slice(0, s.cooks).some(([x, z]) => close2(x, z, 1.85));
@@ -1919,15 +2241,21 @@
       const plated = p.plated === s.id;
       if (sim.selected && (sim.goal || sim.manualUntil <= sim.time) || !solo && sim.goal || hasLead(p, s) && !(sim.manualUntil > sim.time))
         continue;
-      const waiting = sh.guests.find((g) => g.stage === "wait" && distance(g, o) < 2.45);
-      const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.42);
+      if (s.spill && close2(s.spill.x, s.spill.z, 0.95) && !sim.goal) {
+        s.spill = null;
+        sim.effect("cleanfloor", o);
+      }
+      const waiting = waitingGuests(sh).find((g) => distance(g, o) < 2.55);
+      if (((_a = s.work) == null ? void 0 : _a.job.refit) && (counter2 && restoring(s, "counter") || kitchen2 && restoring(s, "kitchen")))
+        continue;
+      const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.55);
       const index = p.bag.indexOf(s.id);
       const trigger = () => {
         sim.nextAction = sim.time + 0.24;
         o.reach = sim.time;
       };
       if (close2(8, -2.85) || counter2) collect(sim);
-      if (close2(-8, -2.85) && p.bag.includes(-1)) {
+      if (!restoring(s, "wash") && close2(-8, -2.85) && p.bag.includes(-1)) {
         p.bag.splice(p.bag.indexOf(-1), 1);
         trigger();
       } else if (index >= 0 && waiting && (!solo || plated)) {
@@ -1949,7 +2277,7 @@
         p.bag.push(s.id);
         p.plated = s.id;
         trigger();
-      } else if (dirty >= 0 && p.bag.length < bagCap(p)) {
+      } else if (!restoring(s, "wash") && dirty >= 0 && p.bag.length < bagCap(p)) {
         p.bag.push(-1);
         s.dirty[dirty] = false;
         trigger();
@@ -1994,6 +2322,7 @@
     sim.time += dt;
     sim.now += dt;
     if (finishDue(sim)) refresh(sim);
+    resortTick(sim.p, dt);
     if (!sim.p.shops.length) return;
     const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
     for (const actor2 of all) startMotion(actor2);
@@ -2001,10 +2330,11 @@
     if (workAtSite(sim, dt)) refresh(sim);
     for (const sh of sim.shifts) {
       const { s, v } = sh;
-      const people = [...sh.guests, ...sh.workers];
+      const people2 = [...sh.guests, ...sh.workers];
       if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
-        people.push(sim.player);
-      if (s.ready < kitchenCap(s)) {
+        people2.push(sim.player);
+      if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
+      if (!restoring(s, "style") && !(restoring(s, "kitchen") && s.work.job.refit) && s.ready < kitchenCap(s)) {
         sh.production += dt * s.cooks * (1 + 0.06 * sim.p.skill) / 2.9;
         if (sh.production >= 1) {
           s.ready++;
@@ -2012,9 +2342,9 @@
         }
       }
       if (!isOpen(s)) continue;
-      diners(sim, sh, people, dt);
-      runTeam(sim, sh, people, dt);
-      delivery(sim, sh, dt);
+      diners(sim, sh, people2, dt);
+      runTeam(sim, sh, people2, dt);
+      if (!restoring(s, "style") && !restoring(s, "delivery")) delivery(sim, sh, dt);
     }
     for (const o of all) endMotion(o, dt);
     if (level(sim.p) !== sim.lv) {
@@ -2022,6 +2352,44 @@
       refresh(sim);
       sim.effect("level", sim.player, lv);
     }
+  }
+
+  // src/ui/shore.js
+  function shorePanel(m) {
+    var _a, _b, _c;
+    const { s, p, host } = m;
+    const ready = p.shops.filter((x) => x.server && x.cooks && cafeLevel(x) >= 3).length;
+    element(host, "small", "", ready + " / 6 caf\xE9s at level 3 with servers");
+    button(host, "View the beach", () => m.watch("beach"), "wide hot");
+    button(host, "View the waterfall", () => m.watch({ x: -31, z: -15, view: "resort" }));
+    copy(
+      host,
+      "Build on the sand one project at a time. The waterfall lot, pool and cottages have separate prices. All sales go to Collect."
+    );
+    for (const key2 of coastKeys) {
+      const [title, info, , x, z] = coast[key2], rate = resortRates[key2];
+      const earning = rate ? " \xB7 " + money(rate.income) + " every " + rate.time + "s" : "";
+      if (s[key2]) {
+        const visits = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
+        card(
+          host,
+          title,
+          info + earning + (rate ? " \xB7 " + visits + " bookings" : ""),
+          "View",
+          () => m.watch({ x, z, view: "resort" }),
+          "plot",
+          true
+        );
+        continue;
+      }
+      const job = project(p, s, key2), q = quote(p, s, key2);
+      const price = job ? balanceDue(s, job) : q.cost;
+      const label = ((_c = s.work) == null ? void 0 : _c.job.key) === key2 ? "Building" : q.lock || (m.free ? "Free" : money(price));
+      const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
+      const b = card(host, title, info + earning + note, label, () => m.pay(key2), "build", !!job);
+      b.disabled = !job;
+    }
+    if (p.till) button(host, "Collect " + money(p.till), m.collect);
   }
 
   // src/ui/training.js
@@ -2095,7 +2463,10 @@
       if (task)
         button(host, task.starter ? task.name : "Help clear \xB7 \u221225s", () => m.walk(task), "wide hot");
     }
-    copy(host, "You can leave the site. Work continues while you play elsewhere or close the game.");
+    copy(
+      host,
+      "You can leave the site. Work continues on other plots while you play. Leaving the game pauses all timers."
+    );
     if (p.shops.length > 1) button(host, "Visit first restaurant", () => m.visit(0));
     button(host, "Back to game", m.close);
   }
@@ -2224,7 +2595,7 @@
     element(host, "small", "", "Growing the team");
     copy(
       host,
-      "Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes only, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site."
+      "Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site."
     );
     copy(
       host,
@@ -2233,7 +2604,21 @@
     element(host, "small", "", "Growing profits");
     copy(
       host,
-      "New restaurants earn less per dish. Serving orders builds reputation. VIP guests join the same line and pay a premium. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress."
+      "New restaurants earn less per dish. Serving orders builds reputation. Tap the multiplier over a VIP to serve them first. Tap again to restore the regular queue. Team also has this switch. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress."
+    );
+    element(host, "small", "", "Tables and facilities");
+    copy(
+      host,
+      "Tap a table to add a seat, up to four. Diners move out during work. Raise the caf\xE9 level for premium refits. Build \u2192 Interior adds walls, corner booths and a paid washroom. Walk to a spill to mop it."
+    );
+    copy(
+      host,
+      "Upgrade two tables and hire HR to recruit promoters. Start another 90-second flyer campaign from Team."
+    );
+    element(host, "small", "", "Beach & lodging");
+    copy(
+      host,
+      "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the waterfall lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game."
     );
     button(host, "Back to game", m.close);
   }
@@ -2290,7 +2675,11 @@
     var _a;
     try {
       const saved = JSON.parse(localStorage.getItem(key));
-      if (Array.isArray(saved == null ? void 0 : saved.shops)) return normalize(saved);
+      if (Array.isArray(saved == null ? void 0 : saved.shops)) {
+        if (saved.playTime === void 0 && saved.stamp)
+          saved.playTime = saved.stamp > 1e11 ? saved.stamp / 1e3 : saved.stamp;
+        return normalize(saved);
+      }
       for (const k of legacy) {
         const old = JSON.parse(localStorage.getItem(k));
         if ((_a = old == null ? void 0 : old.places) == null ? void 0 : _a.length) return migrate(old);
@@ -2302,6 +2691,7 @@
   function store(state) {
     if (state.sandbox) return;
     state.progress.stamp = Date.now();
+    state.progress.playTime = state.sim.now;
     try {
       localStorage.setItem(key, JSON.stringify(state.progress));
     } catch {
@@ -2312,21 +2702,6 @@
     for (const k of [key, ...legacy]) localStorage.removeItem(k);
     return fresh();
   }
-  function away(p) {
-    const seconds = Math.max(0, Math.min(900, (Date.now() - p.stamp) / 1e3));
-    p.stamp = Date.now();
-    if (seconds < 30) return 0;
-    let total = 0;
-    for (const s of p.shops) {
-      if (!isOpen(s) || !hasLead(p, s)) continue;
-      const pay = Math.floor(seconds * orderValue(p, s) * (6e-3 + 15e-4 * s.hires + 1e-3 * s.training));
-      total += pay;
-      s.sales += pay;
-    }
-    p.sales += total;
-    p.till += total;
-    return total;
-  }
 
   // src/ui/business.js
   function purchase(m, key2, index) {
@@ -2335,10 +2710,18 @@
     const job = project(p, s, key2, index), due = job ? balanceDue(s, job) : q.cost;
     const ready = !q.lock && (free || p.cash >= due);
     const price = q.lock || (free ? "Free" : (job ? "Walk \xB7 " : "") + money(due));
-    const label = ["cook", "manager", "hr"].includes(key2) ? "Hire " + q.label.toLowerCase() : key2 === "skill" ? q.label : (key2 === "table" ? "Table " + (index + 1) : q.label) + " \xB7 " + (key2 === "hire" ? workerCount(p, s) + " on shift" : r ? "Rank " + r : "New");
+    const label = names(
+      key2,
+      r,
+      index,
+      (job == null ? void 0 : job.refit) || ["counter", "kitchen", "style", "wash", "delivery"].includes(key2) && r >= 3
+    ) || (["cook", "manager", "hr"].includes(key2) ? "Hire " + q.label.toLowerCase() : key2 === "skill" ? q.label : (key2 === "table" ? "Table " + (index + 1) : q.label) + " \xB7 " + (key2 === "hire" ? workerCount(p, s) + " on shift" : r ? "Rank " + r : "New"));
     let detail = key2 === "skill" ? "Skill " + (p.skill + 1) + " improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
     const model = materialName(venues[s.id], key2, Math.min(3, r + 1));
     if (model && key2 !== "cook") detail = (r === 3 ? "Installed \xB7 " : "Next \xB7 ") + model + "<br>" + detail;
+    if (job == null ? void 0 : job.refit)
+      detail = "Premium refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings. The footprint stays the same.";
+    if (key2 === "restroom") detail = "Guests pay " + money(fee(s)) + " at the exit washroom.";
     if (job && !free && secondsFor(job, level(p)))
       detail += " \xB7 " + durationText(secondsFor(job, level(p)));
     const e = card(
@@ -2358,7 +2741,11 @@
   function upgrades(m) {
     const { host, s, p, tab: tab2, seat: seat2 } = m;
     venuesPicker(m);
-    copy(host, "Select a project to walk to its grid. Stand still to pay.");
+    element(host, "small", "", "Caf\xE9 level " + cafeLevel(s) + " \xB7 " + s.orders + " orders");
+    copy(
+      host,
+      "Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each."
+    );
     const pages = element(host, "div", "tabs", "");
     for (const name of ["Dining", "Kitchen", "Interior"])
       button(pages, name, () => m.page(name), name === tab2 ? "selected" : "");
@@ -2386,7 +2773,7 @@
         plan(venues[s.id])[key2].forEach(([x, z], n) => {
           const el = button(
             grid,
-            icon(n < s[key2] ? key2 === "kitchen" ? "kitchen" : "cash" : "plus") + (key2 === "kitchen" ? "Cook " : "Pass ") + (n + 1),
+            icon(n < s[key2] ? key2 === "kitchen" ? "kitchen" : "cash" : "plus") + (key2 === "kitchen" ? "Stove " : "Bill ") + (n + 1),
             () => m.pay(key2),
             n < s[key2] ? "built" : n === s[key2] ? "selected" : ""
           );
@@ -2402,6 +2789,14 @@
     } else {
       purchase(m, "style");
       purchase(m, "wash");
+      if (!s.restroom) purchase(m, "restroom");
+      else copy(host, "Washroom \xB7 " + (s.wcVisits || 0) + " visits \xB7 " + money(fee(s)) + " per visit");
+      if (s.spill)
+        button(
+          host,
+          "Walk over and mop",
+          () => m.route({ x: venues[s.id].x + s.spill.x, z: venues[s.id].z + s.spill.z })
+        );
       card(
         host,
         "Guest spend",
@@ -2418,6 +2813,32 @@
   function team(m) {
     const { p, s, host, sh } = m;
     venuesPicker(m);
+    if (level(p) >= 4)
+      button(
+        host,
+        s.vipFirst ? "VIP priority \xB7 On" : "VIP priority \xB7 Off",
+        () => {
+          s.vipFirst = !s.vipFirst;
+          m.go("team", s.id);
+        },
+        s.vipFirst ? "wide hot" : "wide"
+      ).id = "vipPriority";
+    if (s.marketing) {
+      const campaign = button(
+        host,
+        "",
+        () => {
+          if (advertise(p, s, m.free)) m.close();
+        },
+        "wide hot"
+      );
+      campaign.id = "promote";
+      m.live(() => {
+        campaign.textContent = s.campaign > 0 ? "Flyers outside \xB7 " + durationText(s.campaign) : "Advertise for 90s \xB7 " + (m.free ? "Free" : money(campaignPrice(s)));
+        campaign.disabled = s.campaign > 0 || !m.free && p.cash < campaignPrice(s);
+      });
+      copy(host, "Promoters attract more guests. As your wallet grows, walk-in demand slows gradually.");
+    }
     if (s.server === false) {
       copy(
         host,
@@ -2505,6 +2926,8 @@
     else copy(host, "All courses completed");
     purchase(m, "hire");
     purchase(m, "training");
+    if (!s.marketing) purchase(m, "marketing");
+    else button(host, "Manage promoters", () => m.go("team", s.id));
     if (hasHR(p, s))
       copy(
         host,
@@ -2514,11 +2937,9 @@
   function expansion(m) {
     const { p, host } = m;
     const v = venues[p.shops.length];
+    button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
     if (!v) {
-      copy(
-        host,
-        "Every restaurant is open. Keep building kitchen lines, improving service and training the team."
-      );
+      copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
       button(host, "View property", m.land, "hot wide");
       return;
     }
@@ -2625,6 +3046,7 @@
   var seat = 0;
   var restore = null;
   var titles = {
+    shore: "Beach & lodging",
     item: "Site details",
     works: "Work in progress",
     help: "Player guide",
@@ -2697,6 +3119,34 @@
       );
       return;
     }
+    button(
+      host,
+      "Master key \xB7 Unlock resort",
+      () => {
+        const estate = sample(30, true);
+        estate.shops.forEach((s) => {
+          s.tables.fill(4);
+          s.orders = Math.max(140, s.orders);
+          s.marketing = 1;
+          s.campaign = 90;
+          s.restroom = 1;
+        });
+        Object.assign(estate.shops[0], { beach: 1, terrace: 1, poolPlot: 1, pool: 1, lodge: 1 });
+        estate.night = !!runtime.progress.night;
+        replace(estate);
+        close();
+        target({ x: 0, z: -14 }, "shore");
+      },
+      "wide hot"
+    ).id = "unlockCoast";
+    button(host, "Test beach construction", () => {
+      const estate = sample(30, true);
+      estate.shops.forEach((s) => {
+        s.orders = Math.max(100, s.orders);
+      });
+      replace(estate);
+      menu("shore", 0);
+    });
     button(host, "Free purchases \xB7 " + (runtime.unlimited ? "On" : "Off"), () => {
       runtime.unlimited = !runtime.unlimited;
       menu("dev");
@@ -2765,7 +3215,7 @@
   }
   function firstPurchase() {
     const p = runtime.progress;
-    if (!p.shops.length && buy(p, null, "land", 0, runtime.unlimited)) startPlot(0);
+    if (!p.shops.length && buy(p, null, "land", 0, runtime.unlimited, runtime.sim.now)) startPlot(0);
   }
   function menu(id, focus, section, item) {
     if (focus !== void 0) interfaceState.focus = focus;
@@ -2777,6 +3227,7 @@
     interfaceState.stick = [0, 0];
     $("#joystick").hidden = true;
     const sim = runtime.sim, p = sim.p, s = p.shops[interfaceState.focus] || p.shops[0], sh = sim.shifts[(s == null ? void 0 : s.id) ?? 0], v = (sh == null ? void 0 : sh.v) ?? venues[0];
+    if (id === "shore" && !p.shops.length) id = "expand";
     if (id === "expand" && plotInProgress(p)) id = "help";
     if (s && !isOpen(s) && s.work && ["build", "team", "hr"].includes(id)) id = "works";
     const opening2 = s && !isOpen(s) && ["build", "hr", "team"].includes(id);
@@ -2811,7 +3262,7 @@
         if (job) walkToJob(job);
         return;
       }
-      if (!buy(p, s, key2, i, runtime.unlimited)) {
+      if (!buy(p, s, key2, i, runtime.unlimited, sim.now)) {
         notify("Need " + money(q.cost - p.cash) + " more" + (p.till ? " \xB7 Collect the till" : ""));
         return;
       }
@@ -2887,18 +3338,31 @@
       },
       watch: (what) => {
         close();
-        if (what === "room") target(spot(v, 0, 0), "restaurant");
+        if (what === "beach") target({ x: 0, z: -14 }, "shore");
+        else if (what === "room") target(spot(v, 0, 0), "restaurant");
         else if (what === "plot") target(spot(venues[p.shops.length], 0, 0), "restaurant");
         else if (what === "office") target(spot(v, -8, -6.46));
         else if (what === "kitchen") target(firstAt(v, "kitchen"), "kitchen");
+        else if (what == null ? void 0 : what.view) target(what, what.view);
         else target(what, "worker");
       }
     };
-    if (id === "item") itemPanel(tools, item);
+    if (id === "shore") shorePanel(tools);
+    else if (id === "item") itemPanel(tools, item);
     else if (opening2) lesson(tools, id);
     else if (training) roleLesson(tools);
     else if (id === "works") workList(tools);
     else if (id === "pause") {
+      button(
+        host,
+        p.night ? "Switch to daylight" : "Switch to night",
+        () => {
+          p.night = !p.night;
+          close();
+        },
+        "wide hot"
+      ).id = "nightMode";
+      if (s) button(host, "Beach & lodging", () => menu("shore", 0));
       card(
         host,
         "Sound",
@@ -2911,11 +3375,11 @@
         "next"
       );
       button(host, "Player guide", () => menu("help"));
-      button(host, "Developer \xB7 " + (runtime.sandbox ? "Test controls" : "Test mode"), () => menu("dev"));
+      button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.15 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.16 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "erase") {
@@ -2970,7 +3434,7 @@
           "work-clock",
           atTimer,
           land ? 1.87 : 2.52,
-          durationText(remaining(w, Math.max(clock(), sim.now))),
+          durationText(remaining(w, sim.now)),
           null
         );
         const job = cleanupJob(s);
@@ -3006,8 +3470,39 @@
           );
         }
       }
+      if (!["style", "counter"].includes(w == null ? void 0 : w.job.key) && s.counter && sim.p.till && interfaceState.mode !== "land" && s.id === interfaceState.focus) {
+        pin(
+          "till-" + s.id,
+          "till-pin",
+          { x: v.x + 8, z: v.z - 2.85 },
+          2.04,
+          compact(sim.p.till),
+          () => collect(sim),
+          "Collect shared till " + compact(sim.p.till)
+        );
+      }
+      if (s.campaign > 0 && interfaceState.mode !== "land")
+        pin(
+          "ads-" + s.id,
+          "work-clock",
+          { x: v.x, z: v.z + (s.id < 3 ? -12.5 : 12.5) },
+          2.5,
+          "Flyers " + durationText(s.campaign)
+        );
       for (const g of sh.guests) {
-        if (g.vip) pin("vip-" + g.id, "vip-pin", g, g.sitting ? 1.91 : 2.18, "VIP");
+        if (g.vip && !["dining", "land"].includes(interfaceState.mode) && !["leave", "washroom"].includes(g.stage))
+          pin(
+            "vip-" + g.id,
+            "vip-pin" + (s.vipFirst ? " priority" : ""),
+            g,
+            g.sitting ? 2.41 : 2.36,
+            (s.vipFirst ? "\u2605 " : "") + "VIP \xD7" + Number(g.rate.toFixed(2)),
+            () => {
+              s.vipFirst = !s.vipFirst;
+              notify(s.vipFirst ? "VIP priority enabled" : "Normal queue restored");
+            },
+            "Toggle VIP priority for " + v.name
+          );
         if (interfaceState.mode !== "land" && g.paid && sim.time - g.received < 1.45)
           pin("pay-" + g.id, "pay-pin", g, 2.28 + (sim.time - g.received) * 0.62, "+\u20B9" + g.paid);
       }
@@ -3033,6 +3528,16 @@
     if (key2 === "land") {
       title = "Land cleared";
       detail += " \xB7 Ready to build";
+    } else if (key2 === "marketing") {
+      point = { x: v.x + 4.63, z: v.z + 12.33 * wcSide(v) };
+      title = "Promoters hired";
+      detail += " \xB7 Flyers for 90 seconds";
+    } else if (key2 in coast) {
+      title = coast[key2][0] + " ready";
+      detail = "Seafront \xB7 Beach & lodging";
+    } else if (job.refit) {
+      title = "Premium refit complete";
+      detail += " \xB7 +3% base earnings";
     } else if (key2 === "cook") {
       point = cookPosition(v, index);
       title = "Cook hired";
@@ -3114,8 +3619,590 @@
     return normal;
   }
 
+  // src/art/people.js
+  function person(p, index, chef2 = false, staff2 = false, uniform = 24924, rank2 = 1) {
+    let g = group(p), pelvis = group(g, 0, 0.79, 0), spine = group(pelvis), body2 = group(spine), head = group(spine, 0, 0.575, 0);
+    let skin = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886][index % 6], shirt = chef2 ? 16775655 : [12272185, 1472883, 15902003, 3232634, 9713233, 6715961][(index * 7 + Math.floor(index / 6)) % 6];
+    if (staff2) shirt = rank2 >= 3 ? 16774876 : 16767378;
+    if (staff2 === "manager") shirt = 1650246;
+    if (staff2 === "hr") shirt = 10896717;
+    let pants = chef2 || staff2 ? 2372666 : 2898247;
+    shadow(g, 0.07, -0.03, 1.04, 0.73);
+    oval(body2, shirt, 0, 0.245, 0, 0.245, 0.34, 0.156);
+    oval(body2, pants, 0, -4e-3, 0, 0.193, 0.14, 0.14);
+    cyl(body2, skin, 0, 0.546, 0, 0.081, 0.146);
+    oval(head, skin, 0, 0.132, 6e-3, 0.154, 0.202, 0.168);
+    oval(head, skin, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
+    const hair = [2300439, 4598301, 1643540, 6631969, 11632971, 3154464][index % 6];
+    oval(head, hair, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
+    if (index % 2) {
+      body2.scale.x = 0.904;
+      oval(head, hair, 0, 0.134, -0.139, 0.16, 0.19, 0.11);
+      oval(head, hair, 0, 0.182, -0.236, 0.116, 0.115, 0.126);
+      if (index % 4 === 1) oval(head, hair, 0, 0.041, -0.234, 0.081, 0.169, 0.089);
+      for (const a of [-1, 1]) oval(head, gold, 0.164 * a, 0.072, 0.018, 0.021, 0.031);
+      if (!chef2 && !staff2) cyl(body2, shirt, 0, 0.021, 0, 0.264, 0.235, 0.69).scale.z = 0.179;
+    } else if (!chef2 && !staff2) {
+      if (index % 4 === 0) oval(head, hair, 0, 0.033, 0.071, 0.139, 0.112, 0.102);
+      for (let k = -1; k <= 1; k++) oval(head, hair, k * 0.088, 0.299, 0.062, 0.091, 0.086, 0.084);
+    }
+    for (let i of [-1, 1]) {
+      oval(head, skin, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
+      oval(head, 3218194, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 9e-3);
+      oval(head, 3744798, 0.062 * i, 0.183, 0.15, 0.036, 7e-3, 9e-3);
+    }
+    oval(head, 7618098, 0, 0.055, 0.164, 0.037, 6e-3, 7e-3);
+    if (chef2) {
+      cyl(head, 16184031, 0, 0.372, 0, 0.174, 0.166, 1.12);
+      oval(head, 16776433, 0, 0.474, 0, 0.213, 0.097, 0.207);
+      oval(body2, uniform, 0, 0.164, 0.095, 0.232, 0.317, 0.097);
+      cyl(body2, 12214320, 0, 0.126, 0, 0.247, 0.05).scale.z = 0.193;
+      for (let i of [-1, 1]) box(body2, uniform, 0.118 * i, 0.413, 0.128, 0.04, 0.24, 0.03);
+      box(body2, 13866314, 0, 0.126, 0.193, 0.085, 0.053, 0.016);
+    } else if (staff2 === "manager" || staff2 === "hr") {
+      box(body2, cream, 0, 0.348, 0.139, 0.13, 0.23, 0.034);
+      box(body2, gold, 0, 0.316, 0.17, 0.05, 0.234, 0.024);
+      box(body2, cream, 0.146, 0.33, 0.111, 0.09, 0.05, 0.027);
+      if (staff2 === "hr") oval(head, 3153950, 0, 0.22, -0.17, 0.143, 0.154, 0.136);
+    } else if (staff2) {
+      cyl(head, uniform, 0, 0.303, -0.01, 0.187, 0.145, 1.05);
+      oval(head, 410695, 0, 0.263, 0.148, 0.174, 0.026, 0.125);
+      box(head, gold, 0, 0.326, 0.181, 0.093, 0.052, 0.026);
+      oval(body2, uniform, 0, 0.167, 0.084, 0.233, 0.297, 0.107);
+      box(body2, uniform, 0, 0.076, -0.151, 0.36, 0.241, 0.057);
+      for (let i of [-1, 1]) {
+        box(body2, 410955, 0.125 * i, 0.426, 0, 0.041, 0.228, 0.266);
+        box(body2, 16035394, i * 0.224, 0.138, 0, 0.044, 0.062, 0.164);
+      }
+      box(body2, 15047734, 0, 0.153, 0.181, 0.437, 0.046, 0.046);
+      box(body2, cream, 0.094, 0.319, 0.175, 0.105, 0.059, 0.026);
+    }
+    if (rank2 >= 2 && (staff2 || chef2)) {
+      for (let j = 0; j < rank2 - 1; j++)
+        box(body2, gold, -0.13 + j * 0.05, 0.324, 0.183, 0.03, 0.068, 0.02);
+      if (rank2 >= 3) box(body2, uniform, 0, 0.46, 0.142, 0.27, 0.06, 0.042);
+    }
+    bake(body2);
+    bake(head);
+    let limbs = [-1, 1].map((i) => {
+      let hip = group(pelvis, i * 0.101, 0, 0), thigh = group(hip), knee = group(hip, 0, -0.36, 0), shin = group(knee);
+      cyl(thigh, pants, 0, -0.167, 0, 0.081, 0.332, 1.19);
+      oval(thigh, pants, 0, -0.343, 0, 0.082, 0.094, 0.083);
+      cyl(shin, pants, 0, -0.164, 0, 0.064, 0.34, 1.28);
+      oval(shin, 2694940, 0, -0.36, 0.054, 0.084, 0.067, 0.154);
+      oval(shin, 6505778, 0, -0.401, 0.054, 0.086, 0.026, 0.155);
+      let arm = group(spine, i * 0.255, 0.432, 0), sleeve = group(arm), elbow = group(arm, 0, -0.261, 0), fore = group(elbow);
+      oval(sleeve, shirt, 0, -0.069, 0, 0.087, 0.157, 0.097);
+      cyl(sleeve, skin, 0, -0.207, 0, 0.056, 0.12, 1.16);
+      oval(sleeve, skin, 0, -0.26, 0, 0.056, 0.058);
+      cyl(fore, skin, 0, -0.11, 0, 0.042, 0.236, 1.38);
+      oval(fore, skin, 0, -0.257, 0.018, 0.051, 0.079, 0.056);
+      for (let segment of [thigh, shin, sleeve, fore]) bake(segment);
+      return { i, hip, knee, arm, elbow };
+    });
+    let bite = oval(g, 15177011, 0, 0, 0, 0.045, 0.037);
+    bite.visible = false;
+    g.grip = () => limbs[0].elbow.localToWorld(new T.Vector3(0, -0.25, 0.02));
+    g.cuisine = (c, flip, working) => {
+      let a = limbs[0], b = limbs[1];
+      spine.rotation.x = 0.08 + 0.13 * working + 0.044 * Math.sin(c * 2);
+      spine.rotation.y = 0.135 * Math.sin(c * 2) * working;
+      head.rotation.x = 0.28 - 0.14 * flip;
+      a.arm.rotation.x = -0.4 - working * (0.43 + flip * 0.47 + 0.11 * Math.cos(c * 2));
+      a.arm.rotation.z = 0.19 * Math.sin(c * 2) * working;
+      a.elbow.rotation.x = -0.54 - 0.3 * working - 0.25 * flip;
+      b.arm.rotation.x = -0.46 - 0.18 * Math.cos(c * 2);
+      b.elbow.rotation.x = -0.73;
+    };
+    g.sit = (v) => g.seated = v;
+    g.reach = (target2) => {
+      g.handoff = runtime.time;
+      if (target2) g.turn = Math.atan2(target2[0] - g.position.x, target2[1] - g.position.z);
+    };
+    g.pose = (dt, loaded) => {
+      let ease2 = 1 - Math.exp(-dt * 10), phase = g.phase || 0, walk = g.gait || 0;
+      g.lower = (g.lower || 0) + ((g.seated ? 1 : 0) - (g.lower || 0)) * ease2;
+      g.hold = (g.hold || 0) + ((loaded ? 1 : 0) - (g.hold || 0)) * ease2;
+      let sit = g.lower, hold = g.hold * (1 - sit), step = walk * (1 - sit), reach = Math.sin(Math.PI * Math.min(1, (runtime.time - (g.handoff ?? -9)) / 0.52));
+      let mouth = g.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g.mealTime || 0)) * 3.5));
+      pelvis.position.y = 0.79 - 0.034 * step * Math.cos(phase * 2) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
+      spine.rotation.set(
+        0.095 * step + 0.17 * reach + 0.14 * mouth,
+        0.115 * step * Math.sin(phase) * (1 - hold),
+        0.035 * step * Math.cos(phase)
+      );
+      if (g.turn !== void 0 && reach > 0.01) {
+        let delta = g.turn - g.rotation.y;
+        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach;
+      }
+      head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
+      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
+      for (let { i, hip, knee, arm, elbow } of limbs) {
+        let swing = i * Math.sin(phase) * step, bend = 0.63 * Math.max(0, i * Math.cos(phase)) * step;
+        hip.rotation.x = -0.56 * swing - bend * 0.5 - 1.51 * sit;
+        knee.rotation.x = 0.075 + bend + 1.32 * sit;
+        let eat = i < 0 ? mouth : 0;
+        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach - 0.22 * eat;
+        arm.rotation.z = i * (0.055 - 0.126 * hold - 0.12 * eat);
+        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach;
+        if (i < 0 && eat > 0.13) {
+          let pt = elbow.localToWorld(new T.Vector3(0, -0.265, 0.044));
+          bite.position.copy(g.worldToLocal(pt));
+        }
+      }
+      bite.visible = mouth > 0.2 && mouth < 0.96;
+      g.trayY = pelvis.position.y + 0.362 + 0.14 * reach;
+    };
+    return g;
+  }
+
+  // src/art/details.js
+  var brass = 12416567;
+  var copper = 13328438;
+  function ring(p, c, x, y, z, r, t, vertical = false) {
+    const o = shape(p, geo["ring" + t] ??= new T.TorusGeometry(1, t, 5, 24), c, x, y, z, r, r, r);
+    if (!vertical) o.rotation.x = Math.PI / 2;
+    return o;
+  }
+  function hexagon(p, c, x, y, z, r, h) {
+    return shape(p, geo.hex ??= new T.CylinderGeometry(1, 1, 1, 6), c, x, y, z, r, h, r);
+  }
+  function pot(p, x, y, z, r, liquid, c = copper) {
+    cyl(p, c, x, y + 0.41 * r, z, 0.8 * r, r * 0.84, 1.21);
+    ring(p, gold, x, y + 0.83 * r, z, r * 0.97, 0.08);
+    cyl(p, liquid, x, y + 0.855 * r, z, r * 0.882, 0.015);
+    for (const k of [-1, 1]) ring(p, brass, x + k * 0.975 * r, y + r * 0.59, z, r * 0.261, 0.22, true);
+  }
+  function loaf(p, x, y, z, r) {
+    oval(p, 11886632, x, y, z, r, 0.54 * r, 0.76 * r);
+    for (let i = -1; i <= 1; i++)
+      oval(p, 16758115, x + i * 0.53 * r, y + 0.22 * r, z, r * 0.408, r * 0.44, r * 0.716);
+  }
+  function chai(p, x, y, z, r) {
+    cyl(p, cream, x, y + 0.58 * r, z, 0.77 * r, 1.16 * r, 1.22);
+    cyl(p, 11426337, x, y + 1.18 * r, z, 0.831 * r, 0.014);
+    ring(p, cream, x + 0.89 * r, y + 0.68 * r, z, r * 0.383, 0.24, true);
+  }
+  function jalebi(p, x, y, z, r) {
+    for (let k = 0; k < 5; k++)
+      ring(
+        p,
+        k % 2 ? 16093969 : 16755475,
+        x + 0.42 * r * Math.sin(k * 1.257),
+        y + 0.018 * (k % 2),
+        z + 0.42 * r * Math.cos(k * 1.257),
+        r * 0.501,
+        0.274
+      );
+  }
+  function leaf(p, x, y, z, r) {
+    oval(p, 4488249, x, y, z, 0.71 * r, 0.023, 0.414 * r);
+    box(p, 10140240, x, y + 0.025, z, r * 1.32, 0.019, 0.03);
+    for (let side of [-1, 1])
+      for (let k = -2; k <= 2; k++)
+        box(
+          p,
+          8234304,
+          x + k * r * 0.212,
+          y + 0.021,
+          z + side * r * 0.159,
+          0.018,
+          0.012,
+          r * 0.294
+        ).rotation.y = 0.43 * side;
+  }
+  function shade(p, x, y, z, color, r) {
+    cyl(p, brass, x, y + 0.025, z, 0.121, 0.059);
+    cyl(p, gold, x, y + 0.207, z, 0.024, 0.348);
+    oval(p, bulb, x, y + 0.426, z, r * 0.671, r * 0.83);
+    cyl(p, color, x, y + 0.52, z, r, r * 1.32, 0.597);
+    ring(p, gold, x, y + 0.521 - r * 0.66, z, r, 0.068);
+  }
+
+  // src/art/kitchen.js
+  function bowl(g, x, z, r, c) {
+    cyl(g, steel, x, 0.097, z, r * 0.82, 0.092, 1.27);
+    cyl(g, c, x, 0.145, z, r * 0.92, 0.016);
+  }
+  function garnish(g, x, y, z, c) {
+    for (let i = 0; i < 5; i++)
+      oval(
+        g,
+        c,
+        x + 0.052 * Math.cos(i * 2.52),
+        y,
+        z + 0.05 * Math.sin(i * 2.52),
+        0.018,
+        0.011,
+        9e-3
+      ).rotation.y = i;
+  }
+  function meal(p, id, n) {
+    const g = group(p);
+    cyl(g, steel, 0, 0.03, 0, 0.303, 0.046, 1.1);
+    cyl(g, cream, 0, 0.056, 0, 0.308, 0.012);
+    if (id === 4) {
+      loaf(g, -0.096, 0.143, 0, 0.184);
+      box(g, 16767843, -0.096, 0.146, 0.07, 0.314, 0.025, 0.18);
+      chai(g, 0.184, 0.065, -0.023, 0.097);
+    } else if (id === 1) {
+      chai(g, -0.106, 0.06, -0.067, 0.145);
+      for (let i = 0; i < 3; i++) cyl(g, 14258746, 0.143, 0.086 + i * 0.036, 0.1, 0.085, 0.033);
+      cyl(g, 14785070, 0.143, 0.149, -0.103, 0.103, 0.179, 0.068).rotation.z = -0.23;
+    } else if (id === 0 && !n) {
+      oval(g, 13930817, -0.081, 0.098, -0.03, 0.175, 0.052);
+      oval(g, 4816941, -0.081, 0.14, -0.03, 0.182, 0.026);
+      oval(g, 13529107, -0.081, 0.177, -0.03, 0.168, 0.079);
+      oval(g, 15904595, -0.081, 0.238, -0.03, 0.181, 0.081);
+      garnish(g, -0.081, 0.316, -0.03, cream);
+      bowl(g, 0.191, -0.092, 0.084, 3572785);
+      bowl(g, 0.184, 0.093, 0.081, 12468766);
+      oval(g, 3502890, -0.048, 0.092, 0.202, 0.143, 0.027, 0.024).rotation.y = -0.144;
+    } else if (id === 0) {
+      leaf(g, 0, 0.067, 0, 0.411);
+      cyl(g, 14850358, -8e-3, 0.157, -0.071, 0.098, 0.455, 0.74).rotation.z = 1.57;
+      for (let j = -1; j <= 1; j++)
+        bowl(g, j * 0.158, 0.123, 0.073, [15593423, 13853218, 4494635][j + 1]);
+    } else if (id === 3) {
+      jalebi(g, -0.079, 0.111, 0, 0.17);
+      bowl(g, 0.167, 0.031, 0.115, 16772541);
+      garnish(g, 0.167, 0.16, 0.031, 8754745);
+    } else {
+      bowl(g, -0.113, -0.034, 0.147, 11680533);
+      box(g, 16769898, -0.13, 0.16, -0.046, 0.071, 0.035, 0.067);
+      garnish(g, -0.113, 0.16, -0.034, 3635260);
+      for (let a of [-1, 1]) loaf(g, 0.132, 0.116, 0.093 * a, 0.123);
+      oval(g, 16764710, -0.089, 0.093, 0.184, 0.053, 0.031, 0.051);
+      garnish(g, 5e-3, 0.088, 0.175, 14585277);
+    }
+    return g;
+  }
+
+  // src/art/shore.js
+  var uniforms = { clock: { value: 0 }, night: { value: 0 } };
+  function sea(p) {
+    const sheet = new T.Mesh(
+      new T.PlaneGeometry(400, 160),
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: `varying vec2 world;
+ void main(){
+ vec4 pos=modelMatrix*vec4(position,1.0);world=pos.xz;
+ gl_Position=projectionMatrix*viewMatrix*pos;}`,
+        fragmentShader: `varying vec2 world; uniform float clock,night;
+ void main(){
+ float x=world.x,z=world.y,t=clock;
+ float d=-z-20.5+0.37*sin(.7*x+t)+0.55*sin(.18*x-t*.63)+.39*cos(t*1.4);
+ if(d<0.0)discard;
+ float r=sin(x*2.3+z*7.0+t)+sin(z*4.6-t*2.1+x*.39)+cos(x*3.0+sin(z*9.0-t));
+ float wave=sin(d*2.7+.24*r+t*2.);
+ float foam=1.-smoothstep(.10,.65,d-.12*r);
+ foam+=.32*smoothstep(.81,1.,wave)*exp(-d*.21);
+ vec3 blue=mix(vec3(.19,.88,.81),vec3(.024,.36,.62),smoothstep(0.,17.,d));
+ blue+=.021*r+.033*wave;
+ blue=mix(blue,vec3(.016,.10,.24)+blue*.23,night);
+ vec3 crest=mix(vec3(.94,1.,.97),vec3(.5,.86,.98),night);
+ gl_FragColor=vec4(mix(blue,crest,clamp(foam+smoothstep(2.42,2.96,r),0.,1.)),1.);
+ }`
+      })
+    );
+    sheet.rotation.x = -Math.PI / 2;
+    sheet.position.set(0, -0.065, -96);
+    p.add(sheet);
+  }
+  var ribbons = [];
+  var spray = [];
+  var people = [];
+  var lots = {};
+  var lights = [];
+  var sky;
+  var warm;
+  var halo;
+  function glow(p, x, y, z, size) {
+    if (!halo) {
+      const c = document.createElement("canvas");
+      c.width = c.height = 64;
+      const ctx = c.getContext("2d"), g = ctx.createRadialGradient(32, 32, 0, 32, 32, 31);
+      g.addColorStop(0, "#fffad5");
+      g.addColorStop(0.22, "#ffb0349c");
+      g.addColorStop(1, "#f98b1800");
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 64, 64);
+      halo = new T.SpriteMaterial({
+        map: new T.CanvasTexture(c),
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+        transparent: true
+      });
+    }
+    const o = new T.Sprite(halo);
+    o.position.set(x, y, z + 0.12);
+    o.scale.setScalar(size);
+    p.add(o);
+    lights.push(o);
+  }
+  function lamp(p, x, y, z) {
+    cyl(p, wood, x, y * 0.5, z, 0.065, y);
+    cyl(p, gold, x, y, z, 0.21, 0.15);
+    oval(p, bulb, x, y + 0.18, z, 0.16, 0.21);
+    glow(p.parent, x, y + 0.18, z, 2.3);
+  }
+  function palm(p, x, z, h) {
+    shadow(p, x, z, 3.7, 2.4);
+    for (let j = 0; j < 9; j++)
+      cyl(
+        p,
+        j % 2 ? 9719850 : 11301178,
+        x + j * 0.055,
+        h * (j + 0.5) / 9,
+        z,
+        0.23 - 0.012 * j,
+        h / 8.4,
+        0.86
+      ).rotation.z = -0.1;
+    const crown = group(p, x + 0.49, h, z);
+    for (let j = 0; j < 10; j++) {
+      const stem = group(crown);
+      stem.rotation.y = j * 2.4;
+      stem.rotation.z = 0.62 - j % 4 * 0.21;
+      for (let k = 0; k < 3; k++) {
+        oval(
+          stem,
+          [1860946, 3642963, 6072908][j % 3],
+          0.42 + k * 0.69,
+          0.21 - 0.22 * k * k,
+          0,
+          0.62,
+          0.079,
+          0.33 - k * 0.051
+        ).rotation.z = -0.56 * k;
+      }
+    }
+    for (let j = -1; j <= 1; j++) oval(crown, 7946789, j * 0.21, -0.17, 0.22, 0.165, 0.2);
+  }
+  function falls(p, world) {
+    for (let i = 0; i < 38; i++) {
+      const a = i * 2.39996, h = 1.2 + (1 + Math.cos(1.79 * i)) * 2.4;
+      const x = -37.22 + 3.58 * Math.cos(a);
+      const z = -17.43 + 2.32 * Math.sin(a);
+      const edge = Math.abs(x + 36.4) > 2.25;
+      oval(
+        p,
+        [6708305, 6643540, 7630169][i % 3],
+        x,
+        h * 0.35,
+        edge ? z : Math.min(z, -16.98),
+        1.42,
+        h * 0.63,
+        1.36
+      );
+      if (i % 2 === 1) oval(p, 5277001, x, h * 0.935, edge ? z : Math.min(z, -16.98), 1.04, 0.36, 0.85);
+    }
+    oval(p, 2330542, -36, 2e-3, -13.83, 3.53, 0.042, 2.18);
+    oval(p, 4637641, -36, 0.028, -13.83, 3.18, 0.033, 1.82);
+    for (let j = 0; j < 10; j++) {
+      const x = -34.78 + 2.54 * Math.sin(j * 0.267);
+      oval(p, 3781309, x, 0.021, -13.6 - j * 0.94, 0.91, 0.031, 1.57);
+      oval(p, 9560035, x + 0.193, 0.05, -13.4 - j * 0.94, 0.103, 0.019, 0.56);
+    }
+    oval(p, 5554896, -36.47, 5.088, -16.33, 2.56, 0.219, 1.358);
+    for (let i = 0; i < 17; i++) {
+      const x = -38.33 + i * 0.236, z = -15.26 + Math.sin(i * 0.2) * 0.28;
+      const stream = box(p, [8643822, 4832724, 6016218][i % 3], x, 2.616, z + 0.46, 0.267, 5.29, 0.45);
+      stream.rotation.x = -0.185;
+      oval(p, 9496303, x, 5.13, z, 0.212, 0.196, 0.29);
+      ribbons.push(oval(world, i % 3 ? 11725807 : 16383999, x, 3, z, 0.087, 0.81, 0.126));
+    }
+    for (let j = 0; j < 31; j++)
+      spray.push(oval(world, j % 2 ? 15071995 : 10345953, -36, 0, -14, 0.326, 0.28));
+  }
+  function guest(p, id, x, z, mode) {
+    const g = person(p, id);
+    g.position.set(x, 0, z);
+    g.lower = 1;
+    g.sit(true);
+    g.waiting = mode !== "eat";
+    if (mode === "rest") {
+      g.rotation.x = -0.99;
+      g.position.y = 0.39;
+    }
+    if (mode === "swim") {
+      g.rotation.x = 1.13;
+      g.sit(false);
+      g.lower = 0;
+      g.scale.setScalar(0.9);
+    }
+    people.push({ g, x, z, mode, id });
+  }
+  function deck(p, x, z, w, d) {
+    box(p, timber, x, 0.018, z, w, 0.124, d);
+    for (let i = 0; i < w; i++) box(p, 9066552, x - w / 2 + i, 0.082, z, 0.019, 8e-3, d);
+  }
+  function terrace(parent) {
+    const p = group(parent);
+    for (const x of [-9, -3, 3, 9]) {
+      deck(p, x, -14.42, 4.1, 3.1);
+      cyl(p, wood, x, 0.54, -14.55, 0.135, 0.94);
+      cyl(p, cream, x, 1, -14.55, 0.86, 0.14);
+      cyl(p, wood, x, 1.53, -15.18, 0.073, 3.03);
+      cyl(p, x > 0 ? 956558 : 14110253, x, 2.86, -15.18, 1.94, 0.79, 0.081);
+      cyl(p, cream, x, 2.69, -15.18, 1.43, 0.063);
+      oval(p, gold, x, 3.29, -15.18, 0.12, 0.14);
+      for (const side of [-1, 1]) {
+        box(p, wood, x + side * 1.1, 0.35, -14.51, 0.62, 0.59, 0.77);
+        box(p, 14851660, x + side * 1.1, 0.61, -14.51, 0.7, 0.139, 0.79);
+        const plate = meal(p, side === 1 ? 1 : 0, 0);
+        plate.position.set(x + side * 0.44, 1.08, -14.52);
+        guest(parent, (x + 10 + side) % 12, x + side * 1.09, -14.5, "eat");
+        people.at(-1).g.rotation.y = -side * Math.PI / 2;
+      }
+      for (const side of [-1, 1]) {
+        const u = x + side;
+        box(p, wood, u, 0.25, -18.63, 1, 0.22, 2.37);
+        box(p, cream, u, 0.403, -18.63, 0.92, 0.135, 2.26);
+        box(p, x < 0 ? 16557371 : 1547923, u, 0.62, -19.39, 0.93, 0.15, 1.15).rotation.x = 0.46;
+        if (x * side < 0) guest(parent, (x + 11) % 12, u, -18.88, "rest");
+      }
+    }
+    for (let j = -12; j <= 12; j += 6) lamp(p, j, 2.4, -16.69);
+    for (let n = -11; n < 12; n++) {
+      const y = 2.54 - 0.58 * Math.abs(Math.sin(n * Math.PI / 6));
+      box(p, wood, n, y, -16.69, 1.09, 0.035, 0.035).rotation.z = -0.25 * Math.sin(n * Math.PI / 3);
+      if (n % 6) {
+        oval(p, bulb, n, y - 0.12, -16.69, 0.084, 0.134);
+        glow(parent, n, y - 0.11, -16.65, 1.3);
+      }
+    }
+    bake(p);
+  }
+  function hotel(p) {
+    for (let x = 16; x <= 30; x += 7) {
+      deck(p, x, -15.76, 6, 6);
+      box(p, 14130272, x, 1.47, -16.2, 5.32, 2.86, 4.7);
+      for (let n = -3; n <= 3; n++) box(p, wood, x + n * 0.84, 1.51, -13.83, 0.096, 2.91, 0.14);
+      for (const a of [-1, 1]) {
+        box(p, 1592916, x + a * 1.68, 1.56, -13.749, 1.53, 1.49, 0.122);
+        box(p, cream, x + a * 1.68, 1.56, -13.671, 0.052, 1.53, 0.08);
+        for (let j = 0; j < 6; j++)
+          box(
+            p,
+            j % 2 ? 10377260 : 11430964,
+            x + a * (0.32 + j * 0.547),
+            4.32 - 0.301 * j,
+            -16,
+            0.706,
+            0.217,
+            5.84
+          ).rotation.z = -a * 0.5;
+      }
+      box(p, 2118983, x, 1.23, -13.72, 1.29, 2.38, 0.18);
+      oval(p, gold, x + 0.41, 1.2, -13.6, 0.079, 0.079);
+      lamp(p, x - 2.5, 2.1, -13);
+      for (let a of [-1, 1]) {
+        const pane = box(p.parent, bulb, x + a * 1.68, 1.56, -13.656, 1.364, 1.25, 0.024);
+        lights.push(pane);
+        glow(p.parent, x + a * 1.68, 1.56, -13.62, 3.7);
+      }
+    }
+  }
+  function pool(parent) {
+    const p = group(parent);
+    deck(p, -24.7, -15.42, 13, 8);
+    const water = new T.Mesh(
+      new T.PlaneGeometry(9, 5.78),
+      new T.ShaderMaterial({
+        uniforms,
+        vertexShader: "varying vec2 v; void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+        fragmentShader: "uniform float clock,night; varying vec2 v;void main(){float a=sin(50.*v.x+3.*sin(v.y*32.+clock))+sin(53.*v.y+2.*sin(v.x*54.-clock));vec3 col=mix(vec3(.11,.77,.82),vec3(.04,.48,.76),night);col+=.037*a+.27*smoothstep(1.55,2.,a);gl_FragColor=vec4(col,1.);}"
+      })
+    );
+    water.rotation.x = -Math.PI / 2;
+    water.position.set(-24.7, 0.151, -15.42);
+    parent.add(water);
+    for (let a of [-1, 1]) {
+      box(p, cream, -24.7 + a * 4.75, 0.18, -15.42, 0.5, 0.26, 6.49);
+      box(p, cream, -24.7, 0.18, -15.42 + a * 3, 9.51, 0.26, 0.41);
+      for (let b of [-1, 1]) lamp(p, -24.7 + a * 5.68, 2.08, -15.42 + b * 3.4);
+    }
+    bake(p);
+    for (let j = 0; j < 3; j++) guest(parent, j + 6, -24.7, -17.3 + j * 1.74, "swim");
+  }
+  function setupBeach(world) {
+    const p = group(world);
+    box(p, 16174472, 0, -0.293, -15.4, 164, 0.42, 13.4);
+    for (let j = 0; j < 230; j++)
+      oval(
+        p,
+        j % 3 ? 16768934 : 13937779,
+        Math.sin(j * 2.53) * 39,
+        -0.082,
+        -15.5 + 5.9 * Math.cos(j * 1.72),
+        0.06 + 0.036 * (j % 4),
+        0.017,
+        0.058
+      );
+    for (let x of [-38, -31, -14, -12, 12, 14, 32, 38])
+      palm(p, x, -17.5 + Math.sin(x) * 1.76, 4.19 + 0.96 * Math.cos(x));
+    falls(p, world);
+    sea(world);
+    bake(p);
+    for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots[key2] = group(world);
+    const entry = group(lots.beach);
+    deck(entry, 0, -10.76, 4, 3.42);
+    for (let a of [-1, 1]) lamp(entry, a * 2, 2.17, -11);
+    bake(entry);
+    for (let a of [-1, 1])
+      for (let b of [-1, 1]) cyl(lots.poolPlot, wood, -24.7 + a * 6.51, 0.39, -15.42 + 4 * b, 0.118, 0.87);
+    const huts = group(lots.lodge);
+    hotel(huts);
+    bake(huts);
+    terrace(lots.terrace);
+    pool(lots.pool);
+    sky = scene.children.find((o) => o.isHemisphereLight);
+    warm = new T.PointLight(16759657, 0, 23, 1.5);
+    scene.add(warm);
+  }
+  function drawBeach(sim, dt) {
+    const t = runtime.time, night = !!sim.p.night, s = sim.p.shops[0];
+    uniforms.clock.value = t;
+    for (const lamp2 of lights) lamp2.visible = night;
+    uniforms.night.value = Number(night);
+    sky.intensity = night ? 0.91 : 1.78;
+    sky.color.setHex(night ? 8559321 : 16775930);
+    sun.intensity = night ? 1.09 : 1.87;
+    sun.color.setHex(night ? 9486335 : 16773084);
+    scene.background.setHex(night ? 1386571 : 9225425);
+    warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
+    warm.intensity = night ? 22 : 0;
+    for (const k in lots) lots[k].visible = !!(s == null ? void 0 : s[k]);
+    lots.poolPlot.visible = lots.poolPlot.visible && !(s == null ? void 0 : s.pool);
+    ribbons.forEach((o, i) => {
+      o.position.y = 4.9 - 4.54 * ((i * 0.39 + t * 0.73) % 1);
+      o.position.z = -14.023 + Math.sin(i * 0.2) * 0.28 - 0.185 * o.position.y;
+    });
+    spray.forEach((o, i) => {
+      o.position.set(
+        -36.44 + 2.08 * Math.sin(i * 2.7 + t * 0.52),
+        0.27 + 0.18 * Math.sin(i * 2.91 + t * 6),
+        -13.93 + 0.47 * Math.cos(i * 5.71 + t * 1.55)
+      );
+    });
+    for (const { g, x, z, mode, id } of people) {
+      if (!g.parent.visible) continue;
+      if (mode === "swim") {
+        g.position.y = -0.207 + 0.052 * Math.sin(t * 3 + id);
+        g.position.x = x + 2.81 * Math.sin(0.52 * t + id);
+        g.rotation.order = "YXZ";
+        g.rotation.y = 1.57 * Math.tanh(6 * Math.cos(t * 0.52 + id));
+        g.gait = 1;
+        g.phase = t * 5;
+      }
+      g.pose(dt, false);
+    }
+  }
+
   // src/art/overgrowth.js
-  var lots = [];
+  var lots2 = [];
   function sapling(root, x, z, h) {
     const tree = group(root, x, 0, z);
     cyl(tree, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
@@ -3132,7 +4219,7 @@
     return bake(tree);
   }
   function patch(root, i, id) {
-    const x = [-7.15, 7.7, 6.7, -7.7][i], z = [-5.4, -4.5, 5.45, 4.85][i];
+    const [x, z] = debris[i];
     const g = group(root, x, 0, z);
     const tree = sapling(g, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
     const junk = group(g);
@@ -3164,7 +4251,7 @@
     for (let n = 0; n < 3; n++)
       box(junk, 8869424, dir * 1.93, 0.112 + n * 0.105, 1.43, 1.8, 0.105, 0.24).rotation.y = 0.49 * n;
     bake(junk);
-    return { g, tree };
+    return { g, tree, junk };
   }
   function create(world, v) {
     const root = group(world, v.x, 0, v.z);
@@ -3175,18 +4262,20 @@
     for (const v of venues) {
       const s = sim.p.shops[v.id];
       if (s && !clearing(s)) {
-        if (lots[v.id]) lots[v.id].root.visible = false;
+        if (lots2[v.id]) lots2[v.id].root.visible = false;
         continue;
       }
-      const { root, patches } = lots[v.id] ??= create(world, v);
+      const { root, patches } = lots2[v.id] ??= create(world, v);
       root.visible = true;
-      const progress = s ? 1 - remaining(s.work, sim.now) / s.work.seconds : 0;
-      patches.forEach(({ g, tree }, i) => {
+      const progress = s ? clearedFraction(sim, s) : 0;
+      patches.forEach(({ g, tree, junk }, i) => {
         const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
         g.visible = r > 0;
         if (!r) return;
-        g.scale.setScalar(r);
-        tree.rotation.z = 0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
+        junk.position.set(Math.sign(-debris[i][0]) * (1 - r) * 1.5, -(1 - r) * 0.59, 0);
+        junk.scale.setScalar(r);
+        tree.scale.setScalar(Math.min(1, r * 1.4));
+        tree.rotation.z = (1 - r) * Math.sign(debris[i][0]) * 1.33 + 0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
         tree.rotation.x = 0.026 * Math.cos(sim.time * 1.4 + i);
       });
     }
@@ -3219,14 +4308,14 @@
         m.instanceColor.needsUpdate = true;
       }
   }
-  var skinTones = [9523244, 12284490, 6305568, 15115635, 11561280, 7619377];
+  var skinTones = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886];
   var colors = [15029563, 4041376, 16759864, 5401805, 13258866, 7774530];
   function distant(kind, id, x, z, yaw, v, t, a, load2 = 0) {
-    const guest = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office2 = !guest && !crew2 && !chef2;
+    const guest2 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office2 = !guest2 && !crew2 && !chef2;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const skin = skinTones[id % 6], hair = id % 4 === 0 ? 7353878 : 2431254;
-    const shirt = guest ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
-    const apron = guest || office2 ? shirt : v.ink;
+    const shirt = guest2 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
+    const apron = guest2 || office2 ? shirt : v.ink;
     const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
     const phase = (a == null ? void 0 : a.phase) || 0, swing = Math.sin(phase) * walking2;
     const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
@@ -3306,7 +4395,7 @@
     }
     part(ellipsoid, skin, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
     part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
-    if (guest && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
+    if (guest2 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
     if (office2) part(block, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
     if (chef2 || crew2) {
       const cap = chef2 ? 16776169 : apron;
@@ -3365,9 +4454,23 @@
       }
       return bake(patch2);
     });
+    const dust = Array.from({ length: 9 }, () => oval(vehicle2, 14595185, 0, 0, 0, 0.11, 0.11));
     return (t, r, work) => {
-      vehicle2.position.set(7.6 * Math.sin(t * 0.44), 0, -6.85 + 1.08 * Math.sin(t * 0.88));
-      vehicle2.rotation.y = Math.atan2(Math.cos(t * 0.44), 0.28 * Math.cos(t * 0.88));
+      const k = Math.min(3, Math.floor(4 * r)), f = r * 4 - k, [x, z] = debris[k], [px, pz] = k ? debris[k - 1] : [0, 0];
+      const dir = Math.sign(x);
+      const fraction = Math.min(1, f / 0.77);
+      const u = (k ? px - Math.sign(px) * 1.4 : 0) * (1 - fraction) + (x - dir * 2.63) * fraction;
+      vehicle2.position.set(
+        u + dir * 1.4 * Math.max(0, (f - 0.77) / 0.23),
+        0,
+        pz + (z - pz) * fraction + 0.38 * Math.sin(4 * Math.PI * f)
+      );
+      vehicle2.rotation.y = Math.atan2(x - px, (z - pz) * (1 - fraction));
+      dust.forEach((o, j) => {
+        const a = (j / 9 + t * 1.45) % 1;
+        o.position.set(0.78 * Math.sin(j * 4), 0.16 + a * 0.55, 0.75 - a * 1.45);
+        o.scale.setScalar(0.133 * (1 - a));
+      });
       brushes[0].rotation.y = t * 10;
       brushes[1].rotation.y = -t * 10;
       beacon.visible = Math.sin(9 * t) > 0.05;
@@ -3404,7 +4507,7 @@
     const sparks = Array.from({ length: 7 }, () => oval(root, 16763473, 0, 0, 0, 0.067, 0.061));
     return (t, r, work) => {
       const key2 = work.job.key, plumbing = key2 === "wash";
-      const lift = key2 === "table" && work.job.token.endsWith("-0") || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
+      const lift = key2 === "table" || key2 === "restroom" || ["pool", "lodge", "poolPlot", "beach", "terrace"].includes(key2) || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
       const height = lift + 0.18 + 0.176 * Math.floor(r * 6);
       stack.forEach((o, n) => {
         o.visible = n < 1 + r * 6;
@@ -3443,7 +4546,7 @@
       fx2.base.position.set(at.x, 0, at.z);
       fx2.clear.visible = land;
       fx2.build.visible = !land;
-      const t = sim.time + s.id, r = 1 - remaining(w, sim.now) / w.seconds;
+      const t = sim.time + s.id, r = land ? clearedFraction(sim, s) : 1 - remaining(w, sim.now) / w.seconds;
       if (land) fx2.sweep(t, r, w);
       else fx2.fit(t, r, w);
     }
@@ -3531,11 +4634,15 @@
           }
           break;
         case 1:
-          tiles(c, r === 1 ? ["#c66d3b", "#d98a4d"] : ["#c6814f", "#bf6131"], 128);
-          ornate(c, w / 2, h * 0.435, 152 + r * 17, "#872620", r === 3 ? "#ffbf37" : "#eb8736", 16);
+          tiles(
+            c,
+            r === 1 ? ["#dbc69c", "#ecdabd"] : r === 2 ? ["#c6dfcd", "#ebedda"] : ["#dfefe1", "#b7cdba"],
+            128
+          );
+          ornate(c, w / 2, h * 0.435, 152 + r * 17, "#194438", r === 3 ? "#ffbf37" : "#eb8736", 16);
           if (r > 1)
             for (let i = 0; i < 24; i++)
-              for (const y of [19, 1004]) ornate(c, 22 + i * 42.6, y, 18, "#773715", accent, 6);
+              for (const y of [19, 1004]) ornate(c, 22 + i * 42.6, y, 18, "#1d5441", accent, 6);
           break;
         case 2:
           c.fillStyle = "#efdeb5";
@@ -3773,13 +4880,13 @@
   function drawUpgrade(world, sim) {
     if (!fx) {
       const root = group(world);
-      const glow = new T.MeshBasicMaterial({
+      const glow2 = new T.MeshBasicMaterial({
         color: 16764247,
         transparent: true,
         depthWrite: false,
         side: T.DoubleSide
       });
-      const ring2 = new T.Mesh(new T.RingGeometry(0.962, 1, 56), glow);
+      const ring2 = new T.Mesh(new T.RingGeometry(0.962, 1, 56), glow2);
       root.add(ring2);
       ring2.rotation.x = -Math.PI / 2;
       ring2.position.y = 0.131;
@@ -3787,7 +4894,7 @@
         { length: 28 },
         (_, i) => box(root, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
       );
-      fx = { root, ring: ring2, glow, flakes };
+      fx = { root, ring: ring2, glow: glow2, flakes };
     }
     const event = sim.upgrade;
     const age = event ? sim.time - event.start : 10;
@@ -3809,69 +4916,6 @@
       const size = Math.max(0, Math.sin(Math.PI * u)) * (event.wide ? 2 : 1);
       m.scale.set(size * 0.089, size * 0.208, size * 0.056);
     });
-  }
-
-  // src/art/details.js
-  var brass = 12416567;
-  var copper = 13328438;
-  function ring(p, c, x, y, z, r, t, vertical = false) {
-    const o = shape(p, geo["ring" + t] ??= new T.TorusGeometry(1, t, 5, 24), c, x, y, z, r, r, r);
-    if (!vertical) o.rotation.x = Math.PI / 2;
-    return o;
-  }
-  function hexagon(p, c, x, y, z, r, h) {
-    return shape(p, geo.hex ??= new T.CylinderGeometry(1, 1, 1, 6), c, x, y, z, r, h, r);
-  }
-  function pot(p, x, y, z, r, liquid, c = copper) {
-    cyl(p, c, x, y + 0.41 * r, z, 0.8 * r, r * 0.84, 1.21);
-    ring(p, gold, x, y + 0.83 * r, z, r * 0.97, 0.08);
-    cyl(p, liquid, x, y + 0.855 * r, z, r * 0.882, 0.015);
-    for (const k of [-1, 1]) ring(p, brass, x + k * 0.975 * r, y + r * 0.59, z, r * 0.261, 0.22, true);
-  }
-  function loaf(p, x, y, z, r) {
-    oval(p, 11886632, x, y, z, r, 0.54 * r, 0.76 * r);
-    for (let i = -1; i <= 1; i++)
-      oval(p, 16758115, x + i * 0.53 * r, y + 0.22 * r, z, r * 0.408, r * 0.44, r * 0.716);
-  }
-  function chai(p, x, y, z, r) {
-    cyl(p, cream, x, y + 0.58 * r, z, 0.77 * r, 1.16 * r, 1.22);
-    cyl(p, 11426337, x, y + 1.18 * r, z, 0.831 * r, 0.014);
-    ring(p, cream, x + 0.89 * r, y + 0.68 * r, z, r * 0.383, 0.24, true);
-  }
-  function jalebi(p, x, y, z, r) {
-    for (let k = 0; k < 5; k++)
-      ring(
-        p,
-        k % 2 ? 16093969 : 16755475,
-        x + 0.42 * r * Math.sin(k * 1.257),
-        y + 0.018 * (k % 2),
-        z + 0.42 * r * Math.cos(k * 1.257),
-        r * 0.501,
-        0.274
-      );
-  }
-  function leaf(p, x, y, z, r) {
-    oval(p, 4488249, x, y, z, 0.71 * r, 0.023, 0.414 * r);
-    box(p, 10140240, x, y + 0.025, z, r * 1.32, 0.019, 0.03);
-    for (let side of [-1, 1])
-      for (let k = -2; k <= 2; k++)
-        box(
-          p,
-          8234304,
-          x + k * r * 0.212,
-          y + 0.021,
-          z + side * r * 0.159,
-          0.018,
-          0.012,
-          r * 0.294
-        ).rotation.y = 0.43 * side;
-  }
-  function shade(p, x, y, z, color, r) {
-    cyl(p, brass, x, y + 0.025, z, 0.121, 0.059);
-    cyl(p, gold, x, y + 0.207, z, 0.024, 0.348);
-    oval(p, bulb, x, y + 0.426, z, r * 0.671, r * 0.83);
-    cyl(p, color, x, y + 0.52, z, r, r * 1.32, 0.597);
-    ring(p, gold, x, y + 0.521 - r * 0.66, z, r, 0.068);
   }
 
   // src/art/furniture.js
@@ -3924,7 +4968,7 @@
 
   // src/art/stations.js
   var cookHeight = [1.34, 1.58, 1.26, 1.216, 1.573, 1.44];
-  var body = [1064512, 7744790, 1656424, 13197935, 3416373, 553578];
+  var body = [1064512, 1524791, 1656424, 13197935, 3416373, 553578];
   function stove(root, v, s, x, z) {
     const r = s.kitchen, g = group(root, x, 0, z);
     cabinets(g, 0, 0, 3.36, r === 1 ? wood : body[v.id], r);
@@ -4005,6 +5049,24 @@
       }
     } else if (v.id === 1) {
       for (let k = 0; k < r + 1; k++) chai(g, -1.34 + 0.364 * k, 1.164, 0.427, 0.132);
+      for (let j = 0; j < 2; j++) {
+        const h = 1.2 + 0.29 * j;
+        cyl(g, gold, 0.39, h, 0.33, 0.292, 0.034);
+        cyl(g, wood, 0.39, h + 0.12, 0.33, 0.021, 0.266);
+        for (let k = 0; k < 5; k++) {
+          const a = 1.257 * k;
+          cyl(
+            g,
+            j ? 14256423 : 15711079,
+            0.39 + 0.171 * Math.cos(a),
+            h + 0.06,
+            0.33 + 0.17 * Math.sin(a),
+            0.091,
+            j ? 0.163 : 0.068,
+            j ? 0.11 : 1
+          );
+        }
+      }
       ring(g, gold, 0, 0.624, 0.603, 0.306, 0.154, true);
     } else if (v.id === 2) {
       leaf(g, 0.329, 1.161, 0.329, 0.58);
@@ -4072,12 +5134,13 @@
   }
 
   // src/art/dining.js
-  function table(root, v, i, r) {
-    const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, r), rich = r === 3;
+  function table(root, v, i, tier, style) {
+    const r = Math.min(3, tier);
+    const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
     shadow(p, 0, -0.27, w * 1.59, 2.74);
     const top = [timber, timber, stone, 1651768][r];
     const trim2 = rich ? gold : wood;
-    const chair = r === 1 ? 0.7 : r === 2 ? 1.18 : 1.68;
+    const chair = r === 1 ? 0.7 : tier * 0.79;
     const fabric = [v.ink, wood, v.accent, v.ink][r];
     const legs = v.id === 2 || v.id === 4 || v.id === 0;
     if (legs)
@@ -4099,8 +5162,8 @@
         cyl(p, cream, -0.438 + j * 0.178, 1.382, 0.34, 0.041, 0.094, 0.42);
       }
     } else if (v.id === 1) {
-      cyl(p, trim2, 0, 1.007, 0, w / 2, 0.15);
-      cyl(p, rich ? 16772046 : top, 0, 1.083, 0, w * 0.476, 0.027);
+      cyl(p, trim2, 0, 1.007, 0, w / 2, 0.15).scale.z = Math.min(1, 1.38 / w);
+      cyl(p, rich ? 16772046 : top, 0, 1.083, 0, w * 0.476, 0.027).scale.z = Math.min(1, 1.38 / w);
       if (rich)
         for (let k = 0; k < 10; k++) {
           const a = k * Math.PI / 5;
@@ -4141,8 +5204,8 @@
         }
       }
     } else if (v.id === 3) {
-      cyl(p, trim2, 0, 0.988, 0, w * 0.5, 0.147).scale.z = 0.78;
-      cyl(p, r === 1 ? timber : stone, 0, 1.069, 0, w * 0.483, 0.056).scale.z = 0.77;
+      cyl(p, trim2, 0, 0.988, 0, w * 0.5, 0.147).scale.z = Math.min(0.78, 1.32 / w);
+      cyl(p, r === 1 ? timber : stone, 0, 1.069, 0, w * 0.483, 0.056).scale.z = Math.min(0.78, 1.32 / w);
       if (r > 1) box(p, rich ? 13453153 : 16234657, 0, 1.103, 0, 0.38, 0.01, 1.008);
       oval(p, wood, -0.32, 1.14, 0.26, 0.214, 0.071, 0.183);
       loaf(p, -0.32, 1.258, 0.26, 0.184);
@@ -4161,7 +5224,28 @@
       if (r > 1) hexagon(p, cream, 0, 1.11, 0, 0.405, 0.031);
       jalebi(p, -0.34, 1.171, 0.187, 0.157);
     }
-    if (r === 1) {
+    if (style >= 2 && Math.abs(x) > 3.3 && z > 1) {
+      const side = Math.sign(x), u = side * (w / 2 - 0.06);
+      box(p, v.ink, u, 0.78, -0.94, 0.15, 1.42, 0.82);
+      box(p, gold, u, 1.5, -0.94, 0.18, 0.06, 0.86);
+      box(p, wood, 0, 0.81, -1.31, w, 1.53, 0.119);
+      box(p, v.accent, 0, 1.59, -1.31, w, 0.065, 0.13);
+    }
+    if (tier === 4) {
+      box(p, gold, 0, 0.996, 0, w, 0.154, 1.17);
+      box(p, v.ink, 0, 1.079, 0, w - 0.065, 0.045, 1.126);
+      for (let j = 0; j < 4; j++) {
+        const u = (j - 1.5) * 0.79;
+        box(p, cream, u, 1.112, -0.072, 0.695, 0.017, 0.72);
+        box(p, gold, u, 1.113, 0.46, 0.59, 0.017, 0.045);
+        box(p, wood, u, 0.23, -1, 0.768, 0.46, 0.69);
+        oval(p, v.accent, u, 0.485, -0.99, 0.405, 0.115, 0.395);
+        box(p, v.ink, u, 1, -1.307, 0.792, 1.12, 0.132);
+        oval(p, v.accent, u, 1.03, -1.217, 0.388, 0.525, 0.1);
+        for (let a of [-1, 1]) oval(p, gold, u + 0.162 * a, 1.32, -1.142, 0.029, 0.035);
+        box(p, gold, u, 1.58, -1.31, 0.787, 0.08, 0.18);
+      }
+    } else if (r === 1) {
       cyl(p, dark, 0, 0.252, -0.96, 0.108, 0.48);
       cyl(p, wood, 0, 0.487, -0.96, 0.359, 0.148);
       if (v.id === 2 || v.id === 4) box(p, wood, 0, 0.821, -1.263, 0.712, 0.663, 0.109);
@@ -4249,8 +5333,19 @@
   }
   function facade(p, v, s, lv) {
     const r = s.style;
+    if (v.id === 1) {
+      for (let j = -18; j <= 18; j++) box(p, wood, j * 0.45, 1.62, -8.906, 0.066, 3.28, 0.097);
+      for (let a of [-1, 1]) {
+        for (let j = 0; j < 3; j++) {
+          const x = a * (4.82 + j * 1.423);
+          cyl(p, wood, x, 3.22, -7.73, 0.019, 1.2);
+          cyl(p, gold, x, 2.67, -7.73, 0.366, 0.39, 0.3);
+          oval(p, bulb, x, 2.46, -7.73, 0.158, 0.14);
+        }
+      }
+    }
     box(p, v.ink, 0, 1.53, -9.341, 17.96, 3.154, 0.49);
-    const c = [wood, 10306598, 1263684, 14187120, 3676975, 29541][v.id];
+    const c = [wood, 6569513, 1263684, 14187120, 3676975, 29541][v.id];
     for (let j = -12; j <= 12; j++) {
       const x = j * 0.708;
       box(p, j % 2 ? c : v.ink, x, 1.56, -9.015, 0.661, 3.08, 0.107);
@@ -4579,7 +5674,9 @@
   }
 
   // src/art/street.js
-  function highStreet(p) {
+  function highStreet(root) {
+    const p = group(root, 0, 0, 32.3);
+    p.rotation.y = Math.PI;
     const asphalt = grain("asphalt", "#384452", "#0c1623", 0);
     box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
     for (let side of [-1, 1]) {
@@ -4635,7 +5732,7 @@
       const distance2 = runtime.time * (lane2 ? 6.1 : 7.4);
       const x = dir * ((offset + distance2) % length - length / 2);
       g.visible = Math.abs(x - visuals.cameraTarget.x) < Math.max(22, visuals.radius * camera.aspect * 0.65 + 5);
-      g.position.set(x, -0.135, -11.72 - lane2 * 3.02);
+      g.position.set(x, -0.135, 44.02 + lane2 * 3.02);
       if (!g.visible) continue;
       for (const pair of axles) pair.rotation.z = -distance2 / radius;
     }
@@ -4685,9 +5782,35 @@
     if (((_b = s.work) == null ? void 0 : _b.job.key) !== "land") outlines(part, s);
     kitchen(part, v, s);
     s.tables.forEach((r, i) => {
-      if (r) table(part, v, i, r, s.style);
+      if (r && !restoring(s, "table", i)) table(part, v, i, r, s.style);
     });
-    if (hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
+    if (s.restroom) {
+      const z = wcSide(s) * 9.66;
+      box(part, v.ink, -8.25, 1.23, z, 2.16, 2.5, 1.46);
+      box(part, cream, -8.25, 2.58, z, 2.37, 0.19, 1.63);
+      for (let a of [-1, 1]) {
+        box(part, wood, -8.25, 1.11, z + a * 0.74, 1.26, 2.14, 0.07);
+        box(part, gold, -7.84, 1.13, z + a * 0.8, 0.074, 0.24, 0.07);
+      }
+      sign(part, "WC", -8.25, 2.28, z + 0.84, 1.37, 0.53);
+    }
+    if (s.style >= 2) {
+      for (const side of [-1, 1]) {
+        const u = side * 11.31;
+        for (let j = -1; j <= 2; j++) {
+          const z = j * 3.24;
+          box(part, v.ink, u, 0.56, z, 0.21, 1.18, 3.23);
+          box(part, s.style === 3 ? gold : wood, u, 1.18, z, 0.26, 0.07, 3.25);
+          for (let i = -2; i <= 2; i++) box(part, wood, u, 0.59, z + 0.62 * i, 0.233, 1.09, 0.06);
+          if (s.style === 3) {
+            box(part, wood, u, 1.38, z, 0.28, 2.76, 0.32);
+            oval(part, gold, u, 2.82, z, 0.17, 0.22);
+          }
+        }
+      }
+    }
+    if (s.counter && !hasLead(p, s)) sign(part, "STAFF", -8, 1.95, -5.64, 1.6, 0.46);
+    if (s.counter || hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
     if (hasLead(p, s))
       sign(part, hasHR(p, s) ? "HR  /  OFFICE" : "OFFICE", -7.924, 2.06, -8.01, 2.16, 0.5);
     if (dispatchOpen(p, s)) sign(part, "DELIVERY", 8, 2.05, -7.3, 2.13, 0.491);
@@ -4697,9 +5820,7 @@
     const root = group(parent);
     box(root, 7840627, 0, -0.648, 13, 400, 0.4, 300);
     box(root, 14141867, 0, -0.228, 16, 80, 0.36, 50);
-    box(root, 3491158, 0, -0.194, 44.55, 162, 0.185, 6.88);
     for (let i = -40; i <= 40; i++) {
-      box(root, cream, i * 2, -0.082, 44.55, 0.98, 0.017, 0.075);
       for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
     }
     for (let x of [-39.7, 39.7])
@@ -4737,159 +5858,6 @@
     highStreet(root);
     bake(root);
     return root;
-  }
-
-  // src/art/people.js
-  function person(p, index, chef2 = false, staff2 = false, uniform = 24924, rank2 = 1) {
-    let g = group(p), pelvis = group(g, 0, 0.79, 0), spine = group(pelvis), body2 = group(spine), head = group(spine, 0, 0.575, 0);
-    let skin = [9786162, 12417360, 6633247, 14459507, 11559488, 7422764][index % 6], shirt = chef2 ? 16775655 : [12272185, 1472883, 15902003, 3232634, 9713233, 6715961][(index * 7 + Math.floor(index / 6)) % 6];
-    if (staff2) shirt = rank2 >= 3 ? 16774876 : 16767378;
-    if (staff2 === "manager") shirt = 1650246;
-    if (staff2 === "hr") shirt = 10896717;
-    let pants = chef2 || staff2 ? 2372666 : 2898247;
-    shadow(g, 0.07, -0.03, 1.04, 0.73);
-    oval(body2, shirt, 0, 0.245, 0, 0.245, 0.34, 0.156);
-    oval(body2, pants, 0, -4e-3, 0, 0.193, 0.14, 0.14);
-    cyl(body2, skin, 0, 0.546, 0, 0.081, 0.146);
-    oval(head, skin, 0, 0.132, 6e-3, 0.154, 0.202, 0.168);
-    oval(head, skin, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
-    oval(head, 2890522, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
-    for (let i of [-1, 1]) {
-      oval(head, skin, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
-      oval(head, 3218194, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 9e-3);
-      oval(head, 3744798, 0.062 * i, 0.183, 0.15, 0.036, 7e-3, 9e-3);
-    }
-    oval(head, 7618098, 0, 0.055, 0.164, 0.037, 6e-3, 7e-3);
-    if (chef2) {
-      cyl(head, 16184031, 0, 0.372, 0, 0.174, 0.166, 1.12);
-      oval(head, 16776433, 0, 0.474, 0, 0.213, 0.097, 0.207);
-      oval(body2, uniform, 0, 0.164, 0.095, 0.232, 0.317, 0.097);
-      cyl(body2, 12214320, 0, 0.126, 0, 0.247, 0.05).scale.z = 0.193;
-      for (let i of [-1, 1]) box(body2, uniform, 0.118 * i, 0.413, 0.128, 0.04, 0.24, 0.03);
-      box(body2, 13866314, 0, 0.126, 0.193, 0.085, 0.053, 0.016);
-    } else if (staff2 === "manager" || staff2 === "hr") {
-      box(body2, cream, 0, 0.348, 0.139, 0.13, 0.23, 0.034);
-      box(body2, gold, 0, 0.316, 0.17, 0.05, 0.234, 0.024);
-      box(body2, cream, 0.146, 0.33, 0.111, 0.09, 0.05, 0.027);
-      if (staff2 === "hr") oval(head, 3153950, 0, 0.22, -0.17, 0.143, 0.154, 0.136);
-    } else if (staff2) {
-      cyl(head, uniform, 0, 0.303, -0.01, 0.187, 0.145, 1.05);
-      oval(head, 410695, 0, 0.263, 0.148, 0.174, 0.026, 0.125);
-      box(head, gold, 0, 0.326, 0.181, 0.093, 0.052, 0.026);
-      oval(body2, uniform, 0, 0.167, 0.084, 0.233, 0.297, 0.107);
-      box(body2, uniform, 0, 0.076, -0.151, 0.36, 0.241, 0.057);
-      for (let i of [-1, 1]) {
-        box(body2, 410955, 0.125 * i, 0.426, 0, 0.041, 0.228, 0.266);
-        box(body2, 16035394, i * 0.224, 0.138, 0, 0.044, 0.062, 0.164);
-      }
-      box(body2, 15047734, 0, 0.153, 0.181, 0.437, 0.046, 0.046);
-      box(body2, cream, 0.094, 0.319, 0.175, 0.105, 0.059, 0.026);
-    } else if (index % 3 === 0) oval(head, 2956057, 0, 0.069, -0.139, 0.165, 0.24, 0.093);
-    if (rank2 >= 2 && (staff2 || chef2)) {
-      for (let j = 0; j < rank2 - 1; j++)
-        box(body2, gold, -0.13 + j * 0.05, 0.324, 0.183, 0.03, 0.068, 0.02);
-      if (rank2 >= 3) box(body2, uniform, 0, 0.46, 0.142, 0.27, 0.06, 0.042);
-    }
-    bake(body2);
-    bake(head);
-    let limbs = [-1, 1].map((i) => {
-      let hip = group(pelvis, i * 0.101, 0, 0), thigh = group(hip), knee = group(hip, 0, -0.36, 0), shin = group(knee);
-      cyl(thigh, pants, 0, -0.167, 0, 0.081, 0.332, 1.19);
-      oval(thigh, pants, 0, -0.343, 0, 0.082, 0.094, 0.083);
-      cyl(shin, pants, 0, -0.164, 0, 0.064, 0.34, 1.28);
-      oval(shin, 2694940, 0, -0.36, 0.054, 0.084, 0.067, 0.154);
-      oval(shin, 6505778, 0, -0.401, 0.054, 0.086, 0.026, 0.155);
-      let arm = group(spine, i * 0.255, 0.432, 0), sleeve = group(arm), elbow = group(arm, 0, -0.261, 0), fore = group(elbow);
-      oval(sleeve, shirt, 0, -0.069, 0, 0.087, 0.157, 0.097);
-      cyl(sleeve, skin, 0, -0.207, 0, 0.056, 0.12, 1.16);
-      oval(sleeve, skin, 0, -0.26, 0, 0.056, 0.058);
-      cyl(fore, skin, 0, -0.11, 0, 0.042, 0.236, 1.38);
-      oval(fore, skin, 0, -0.257, 0.018, 0.051, 0.079, 0.056);
-      for (let segment of [thigh, shin, sleeve, fore]) bake(segment);
-      return { i, hip, knee, arm, elbow };
-    });
-    let bite = oval(g, 15177011, 0, 0, 0, 0.045, 0.037);
-    bite.visible = false;
-    g.grip = () => limbs[0].elbow.localToWorld(new T.Vector3(0, -0.25, 0.02));
-    g.cuisine = (c, flip, working) => {
-      let a = limbs[0], b = limbs[1];
-      spine.rotation.x = 0.08 + 0.13 * working + 0.044 * Math.sin(c * 2);
-      spine.rotation.y = 0.135 * Math.sin(c * 2) * working;
-      head.rotation.x = 0.28 - 0.14 * flip;
-      a.arm.rotation.x = -0.4 - working * (0.43 + flip * 0.47 + 0.11 * Math.cos(c * 2));
-      a.arm.rotation.z = 0.19 * Math.sin(c * 2) * working;
-      a.elbow.rotation.x = -0.54 - 0.3 * working - 0.25 * flip;
-      b.arm.rotation.x = -0.46 - 0.18 * Math.cos(c * 2);
-      b.elbow.rotation.x = -0.73;
-    };
-    g.sit = (v) => g.seated = v;
-    g.reach = (target2) => {
-      g.handoff = runtime.time;
-      if (target2) g.turn = Math.atan2(target2[0] - g.position.x, target2[1] - g.position.z);
-    };
-    g.pose = (dt, loaded) => {
-      let ease2 = 1 - Math.exp(-dt * 10), phase = g.phase || 0, walk = g.gait || 0;
-      g.lower = (g.lower || 0) + ((g.seated ? 1 : 0) - (g.lower || 0)) * ease2;
-      g.hold = (g.hold || 0) + ((loaded ? 1 : 0) - (g.hold || 0)) * ease2;
-      let sit = g.lower, hold = g.hold * (1 - sit), step = walk * (1 - sit), reach = Math.sin(Math.PI * Math.min(1, (runtime.time - (g.handoff ?? -9)) / 0.52));
-      let mouth = g.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g.mealTime || 0)) * 3.5));
-      pelvis.position.y = 0.79 - 0.034 * step * Math.cos(phase * 2) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
-      spine.rotation.set(
-        0.095 * step + 0.17 * reach + 0.14 * mouth,
-        0.115 * step * Math.sin(phase) * (1 - hold),
-        0.035 * step * Math.cos(phase)
-      );
-      if (g.turn !== void 0 && reach > 0.01) {
-        let delta = g.turn - g.rotation.y;
-        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach;
-      }
-      head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
-      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
-      for (let { i, hip, knee, arm, elbow } of limbs) {
-        let swing = i * Math.sin(phase) * step, bend = 0.63 * Math.max(0, i * Math.cos(phase)) * step;
-        hip.rotation.x = -0.56 * swing - bend * 0.5 - 1.51 * sit;
-        knee.rotation.x = 0.075 + bend + 1.32 * sit;
-        let eat = i < 0 ? mouth : 0;
-        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach - 0.22 * eat;
-        arm.rotation.z = i * (0.055 - 0.126 * hold - 0.12 * eat);
-        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach;
-        if (i < 0 && eat > 0.13) {
-          let pt = elbow.localToWorld(new T.Vector3(0, -0.265, 0.044));
-          bite.position.copy(g.worldToLocal(pt));
-        }
-      }
-      bite.visible = mouth > 0.2 && mouth < 0.96;
-      g.trayY = pelvis.position.y + 0.362 + 0.14 * reach;
-    };
-    return g;
-  }
-
-  // src/art/kitchen.js
-  function meal(p, id, n) {
-    let g = group(p);
-    cyl(g, cream, 0, 0.03, 0, 0.26, 0.052, 1.08);
-    if (id === 4) {
-      loaf(g, 0, 0.162, 0, 0.221);
-    } else if (id === 1) {
-      chai(g, 0, 0.06, 0, 0.142);
-    } else if (!n && !id) {
-      oval(g, 13930817, 0, 0.095, 0, 0.205, 0.061);
-      oval(g, 4809510, 0, 0.14, 0, 0.217, 0.025);
-      oval(g, 11623187, 0, 0.17, 0, 0.19, 0.08);
-      oval(g, 15840600, 0, 0.239, 0, 0.205, 0.092);
-      for (let j = 0; j < 8; j++)
-        oval(g, cream, Math.sin(j * 4) * 0.105, 0.319, Math.cos(j * 4) * 0.09, 0.016, 6e-3, 8e-3);
-    } else if (n === 2 && !id) {
-      leaf(g, 0, 0.079, 0, 0.424);
-      cyl(g, 14126389, 0, 0.15, 0, 0.096, 0.55, 0.8).rotation.z = 1.57;
-    } else if (id === 3) {
-      jalebi(g, 0, 0.115, 0, 0.221);
-    } else {
-      cyl(g, steel, -0.1, 0.1, 0, 0.103, 0.11, 1.1);
-      cyl(g, 10369041, -0.1, 0.16, 0, 0.105, 9e-3);
-      for (let i of [-1, 1]) oval(g, n === 2 ? cream : 15116896, 0.1, 0.12, 0.105 * i, 0.122, 0.08, 0.106);
-    }
-    return g;
   }
 
   // src/art/render.js
@@ -4937,7 +5905,7 @@
   }
   function character(kind, id, x, z, v, rank2, angle) {
     const c = kind === "guest" ? [12274489, 2721921, 14324262, 5522037, 5534364, 11163748][id % 6] : kind === "chef" ? v.ink : kind === "manager" ? 2178643 : kind === "owner" ? 11945e3 : v.ink;
-    const key2 = kind + "-" + (kind === "guest" ? id % 12 : c) + "-" + rank2;
+    const key2 = kind + "-" + (kind === "guest" ? id % 12 : c + "-" + id % 6) + "-" + rank2;
     const o = use(
       key2,
       (p) => person(
@@ -5042,8 +6010,29 @@
     );
     tool.scale.y = axis.length();
     tool.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
-    for (let j = 0; j < 3; j++) {
-      let t = (runtime.time * 0.88 + j / 3) % 1;
+    for (let j = 0; j < 5; j++) {
+      const f = 0.5 + 0.5 * Math.sin(runtime.time * 17 + j * 4.2);
+      const flame = use(
+        "fire" + j % 2,
+        (p) => cyl(
+          p,
+          new T.MeshBasicMaterial({ color: j % 2 ? 16757504 : 16736544 }),
+          0,
+          0,
+          0,
+          0.11,
+          0.25,
+          0.06
+        ),
+        x - 1.04 + j * 0.209,
+        h - 0.17,
+        surfaceZ + 0.293
+      );
+      flame.scale.y = 0.66 + f * 1.06;
+      flame.rotation.z = 0.45 - f * 0.84;
+    }
+    for (let j = 0; j < 4; j++) {
+      let t = (runtime.time * 0.74 + j / 4) % 1;
       const steam = use(
         "steam",
         (p) => oval(
@@ -5060,20 +6049,97 @@
           1,
           1
         ),
-        x - 0.62 + 0.129 * Math.cos(j * 5 + t * 3),
-        h + 0.23 + t * 0.58,
+        x - 0.62 + 0.192 * Math.cos(j * 5 + t * 3) + t * 0.24,
+        h + 0.23 + t * 1.14,
         surfaceZ + 0.055
       );
-      steam.scale.setScalar(0.081 * Math.sin(t * Math.PI));
+      steam.scale.setScalar(0.152 * Math.sin(t * Math.PI));
       steam.scale.y *= 1.64;
     }
   }
   function stock(sh, dt) {
+    var _a;
     const { v, s } = sh;
-    for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
+    if (restoring(s, "style")) return;
+    const closed = (k) => {
+      var _a2;
+      return ((_a2 = s.work) == null ? void 0 : _a2.job.refit) && restoring(s, k);
+    };
+    if (!closed("kitchen")) for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
+    if (s.counter && !closed("counter") && runtime.progress.till && inView(v.x + 8, v.z - 2.85)) {
+      const count = Math.min(5, Math.ceil(runtime.progress.till / 120));
+      for (let j = 0; j < count; j++)
+        use(
+          "cash",
+          (p) => {
+            const g = group(p);
+            box(g, 5746811, 0, 0, 0, 0.434, 0.085, 0.214);
+            box(g, cream, 0, 6e-3, 0, 0.098, 0.09, 0.224);
+            cyl(g, gold, 0.292, 0, 0.01, 0.077, 0.094);
+            return bake(g);
+          },
+          v.x + 8.29,
+          1.209 + j * 0.085,
+          v.z - 2.53
+        ).rotation.y = j % 2 ? 0.14 : -0.06;
+    }
+    if (s.spill)
+      use(
+        "spill",
+        (p) => {
+          const g = group(p);
+          for (let j = 0; j < 7; j++)
+            oval(g, 10048301, 0.28 * Math.cos(j * 4), 0.012, 0.18 * Math.sin(j * 4), 0.13, 0.012, 0.14);
+          return bake(g);
+        },
+        v.x + s.spill.x,
+        0.07,
+        v.z + s.spill.z
+      );
+    if (s.campaign > 0) {
+      for (const a of [-1, 1]) {
+        const t = runtime.time + a, x = v.x + a * (4.63 + 2.54 * Math.sin(0.64 * t)), z = v.z + 12.33 * wcSide(s);
+        if (!inView(x, z)) continue;
+        const angle = 1.14 * a * Math.cos(0.64 * t), o = character("promoter", a + 4, x, z, v, 2, angle);
+        o.phase = t * 6;
+        o.gait = 0.78;
+        o.pose(dt, true);
+        const flyer = use(
+          "flyer",
+          (p) => {
+            const g = group(p);
+            box(g, cream, 0, 0, 0, 0.48, 0.37, 0.024);
+            box(g, 15422758, 0, 0.076, 0.014, 0.47, 0.17, 0.022);
+            for (let i = 0; i < 2; i++) box(g, 1593419, 0, -0.061 - 0.049 * i, 0.014, 0.31, 0.026, 0.02);
+            return bake(g);
+          },
+          x + 0.48 * Math.sin(angle),
+          1.234 + 0.073 * Math.sin(t * 7),
+          z + 0.48 * Math.cos(angle)
+        );
+        flyer.rotation.set(-0.34, angle, 0.22 * Math.cos(t * 7));
+      }
+    }
+    for (const w of sh.workers)
+      if (((_a = w.job) == null ? void 0 : _a.kind) === "mop") {
+        const mop = use(
+          "mop",
+          (p) => {
+            const g = group(p);
+            cyl(g, wood, 0, 0.755, 0, 0.032, 1.49);
+            box(g, 1874326, 0, 0.068, 0, 0.567, 0.104, 0.23);
+            return bake(g);
+          },
+          w.x + 0.42 * Math.cos(runtime.time * 3),
+          0.046,
+          w.z + 0.36
+        );
+        mop.rotation.z = 0.32 * Math.cos(runtime.time * 3);
+      }
     if (visuals.radius > 52) return;
     for (const key2 of ["ready", "stock"]) {
       const n = key2 === "ready" ? s.cooks : s.counter;
+      if (!n || closed(key2 === "ready" ? "kitchen" : "counter")) continue;
       for (let j = 0; j < s[key2]; j++) {
         const k = Math.floor(j / n);
         const [u, t] = plan(v)[key2 === "ready" ? "kitchen" : "counter"][j % n];
@@ -5083,11 +6149,12 @@
       }
     }
     s.tables.forEach((r, i) => {
-      if (!r) return;
+      if (!r || restoring(s, "table", i)) return;
       const [x, z] = seatAt(v, i), a = v.x + x, b = v.z + z;
       if (!inView(a, b)) return;
       if (s.dirty[i]) drawMeal(-1, a, 1.107, b);
-      else if (sh.guests.some((g) => g.seat === i && g.stage === "eat")) drawMeal(v.id, a, 1.111, b);
+      for (const g of sh.guests)
+        if (g.seat === i && g.stage === "eat") drawMeal(v.id, g.x, 1.139, b - 0.08);
     });
   }
   function officeTeam(sh, dt) {
@@ -5137,6 +6204,7 @@
   function setup() {
     visuals.world = group(scene);
     grounds(visuals.world);
+    setupBeach(visuals.world);
     setupTraffic();
     deliveryVan();
     for (let i = 0; i < 10; i++) {
@@ -5150,13 +6218,17 @@
     }
   }
   function draw(sim, dt) {
-    var _a, _b;
+    var _a, _b, _c;
     const p = sim.p;
     for (const v of venues) {
       const s = p.shops[v.id];
       const stamp = s ? [
         s.style,
         (_a = s.work) == null ? void 0 : _a.job.key,
+        (_b = s.work) == null ? void 0 : _b.job.index,
+        s.restroom,
+        s.refits,
+        s.marketing,
         s.tables,
         s.kitchen,
         s.counter,
@@ -5187,12 +6259,12 @@
         continue;
       stock(sh, dt);
       officeTeam(sh, dt);
-      for (const a of sh.guests) walking(a, v, s, dt, []);
+      for (const a of sh.guests) if (a.stage !== "washroom" || !a.outAt) walking(a, v, s, dt, []);
       for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
     }
     if (p.shops.length) walking(sim.player, venues[0], p.shops[0], dt, p.bag);
     for (const list of models2.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
-    const c = ((_b = sim.shifts[0]) == null ? void 0 : _b.courier) ?? { phase: "away", x: 0 };
+    const c = ((_c = sim.shifts[0]) == null ? void 0 : _c.courier) ?? { phase: "away", x: 0 };
     visuals.rider.visible = c.phase !== "away";
     visuals.rider.position.set(c.x, 0, -9.315);
     visuals.rider.rotation.y = -Math.PI;
@@ -5202,6 +6274,7 @@
     route(sim, drawSite(visuals.world, sim));
     icons[0].visible = p.shops.length > 0;
     traffic();
+    drawBeach(sim, dt);
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
     sun.position.set(x - 10, 26, z + 13);
     sun.target.position.set(x, 0, z);
@@ -5314,7 +6387,7 @@
         "collect",
         "Collect"
       );
-    const guest = sh.guests.find((g) => g.stage === "wait");
+    const guest2 = sh.guests.find((g) => g.stage === "wait");
     const atCounter = firstAt2(v, "counter", -1.26);
     if (p.bag.includes(-1))
       return walk(
@@ -5333,12 +6406,12 @@
           firstAt2(v, "counter"),
           "Stock"
         );
-      if (guest)
+      if (guest2)
         return walk(
-          "Serve table " + (guest.seat + 1),
+          "Serve table " + (guest2.seat + 1),
           "Tap Serve to bring the meal to your guest.",
-          nearSeat(v, guest.seat),
-          guest,
+          nearSeat(v, guest2.seat),
+          guest2,
           "Serve"
         );
       return walk(
@@ -5364,7 +6437,7 @@
       return walk("Clear table " + (dirty + 1), "Tap here to pick up the used plate.", nearSeat(v, dirty));
     if (s.stock)
       return walk(
-        guest ? "Pick up the plated meal" : "Wait at the counter",
+        guest2 ? "Pick up the plated meal" : "Wait at the counter",
         "Your character picks up the meal here once a guest sits down.",
         atCounter,
         firstAt2(v, "counter")
@@ -5395,11 +6468,11 @@
       );
     if (!next)
       return instruction(
-        "All restaurants open",
-        "Review your sales",
-        "Tap Sales to compare all six restaurants.",
-        () => menu("progress"),
-        "progress"
+        "Six restaurants open",
+        "Explore the beach",
+        "Open seating, pool and cottages await.",
+        () => menu("shore", 0),
+        "expand"
       );
     const prev = p.shops[next.id - 1], v = venues[prev.id];
     const label = "Unlock plot 0" + (next.id + 1);
@@ -5436,6 +6509,14 @@
           showTables(v)
         );
       }
+      if (title === "Caf\xE9 level")
+        return instruction(
+          label,
+          "Grow this caf\xE9 to level 3",
+          "Build three tables and staff a second stove.",
+          () => menu("build", prev.id),
+          "build"
+        );
       if (title === "Orders served")
         return instruction(
           label,
@@ -5495,6 +6576,7 @@
     );
   }
   function objective(sim, s) {
+    var _a;
     const { p } = sim, v = venues[s.id], sh = sim.shifts[s.id];
     const job = sim.selected;
     if (job && interfaceState.mode === "follow") {
@@ -5519,6 +6601,13 @@
         () => walkToJob(job)
       );
     }
+    if (["shore", "resort"].includes(interfaceState.mode))
+      return instruction(
+        "Seafront",
+        "Beach & lodging",
+        ((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "See your bookings and build on the shore." : "Grow six staffed caf\xE9s to level 3 to lease the beach.",
+        () => menu("shore", 0)
+      );
     if (interfaceState.mode === "land")
       return instruction(
         "Property view",
@@ -5662,7 +6751,7 @@
     };
   }
   function hud(sim) {
-    var _a;
+    var _a, _b;
     const p = sim.p, v = originOf(sim.player.x, sim.player.z);
     if (interfaceState.mode === "follow" && v && sim.shifts[v.id] && $("#veil").hidden) interfaceState.focus = v.id;
     const s = p.shops[interfaceState.focus] ?? p.shops[0];
@@ -5685,9 +6774,15 @@
     }
     text(
       "stage",
-      (runtime.sandbox ? "TEST \xB7 " : "") + (isOpen(s) ? venues[s.id].dish : "Preparing to open")
+      (runtime.sandbox ? "TEST \xB7 " : "") + (isOpen(s) ? venues[s.id].dish + (s.server ? " \xB7 Caf\xE9 " + cafeLevel(s) : "") : "Preparing to open")
     );
-    text("location", interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name);
+    const coastal = ["shore", "resort"].includes(interfaceState.mode);
+    if (coastal)
+      text(
+        "stage",
+        (runtime.sandbox ? "Test \xB7 " : "") + (((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "Beach & lodging" : "Coastal preview")
+      );
+    text("location", coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name);
     text("balance", runtime.unlimited ? "\u20B9 \u221E" : compact(p.cash));
     html("collect", icon("cash") + "Collect " + compact(p.till));
     $("#collect").classList.toggle("hot", !!p.till);
@@ -5714,7 +6809,7 @@
     $("#goal").disabled = !fn;
     const count = setup2 ? s.step : s.selfServed;
     const track = $("#steps");
-    track.hidden = !learning || ((_a = s.work) == null ? void 0 : _a.job.key) === "land";
+    track.hidden = !learning || ((_b = s.work) == null ? void 0 : _b.job.key) === "land";
     if (!track.hidden)
       for (const [i, part] of Array.from(track.children).entries()) {
         part.classList.toggle("done", i < count);
@@ -5777,6 +6872,8 @@
     const dest = survey ? v : dining ? spot(v, 0, 5) : wide ? interfaceState.pan : interfaceState.mode === "follow" ? player : interfaceState.tracked;
     const a = camera.aspect;
     const width = {
+      shore: Math.min(72, 42 * a),
+      resort: 17,
       survey: 27,
       dining: 18,
       land: turned ? 60 : 87,
@@ -5787,6 +6884,8 @@
       follow: 14.4
     }[interfaceState.mode];
     const height = {
+      shore: 29,
+      resort: 18,
       survey: 30,
       dining: 18,
       land: turned ? 108 : 83,
@@ -5856,12 +6955,17 @@
     return [(x * c + z * s) / d, (z * c - x * s) / d];
   }
   function tap(x, y) {
+    var _a;
     const sim = runtime.sim, ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), camera);
     const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     if (!pos) return;
     if (!sim.shifts.length) {
       menu("expand");
+      return;
+    }
+    if (pos.z < -9 && (interfaceState.mode === "land" || interfaceState.mode === "shore" || !((_a = sim.p.shops[0]) == null ? void 0 : _a.beach))) {
+      menu("shore", 0);
       return;
     }
     const v = originOf(pos.x, pos.z);
@@ -5990,7 +7094,7 @@
         const f = visuals.radius * 0.83 / innerHeight, c = Math.cos(visuals.angle), s = Math.sin(visuals.angle);
         const dx = (prev.x - point.x) * f, dz = (prev.z - point.z) * f;
         interfaceState.pan.x = T.MathUtils.clamp(interfaceState.pan.x + dx * c + dz * s, -38, 38);
-        interfaceState.pan.z = T.MathUtils.clamp(interfaceState.pan.z + dz * c - dx * s, -8, 40);
+        interfaceState.pan.z = T.MathUtils.clamp(interfaceState.pan.z + dz * c - dx * s, -18, 40);
       } else {
         if (interfaceState.mode !== "follow") follow2();
         const d = Math.max(36, distance(point, drag));
@@ -6063,27 +7167,29 @@
     visuals.radius = 0;
   };
   runtime.restart(load());
-  var income = away(runtime.progress);
   if (runtime.progress.imported) {
     notify("Previous earnings and refit credit transferred to Tawa House");
     delete runtime.progress.imported;
-  } else if (income) notify("While away \xB7 " + money(income) + " earned");
+  }
   setup();
   wireHUD();
   wireCamera();
+  var suspended = document.hidden;
   var last = 0;
   var hudAt = 0;
   var saveAt = 0;
   function frame2(now) {
-    const dt = Math.min(0.15, Math.max(0, (now - last) / 1e3));
+    const elapsed = last ? Math.max(0, (now - last) / 1e3) : 0;
+    const dt = Math.min(0.15, elapsed);
     last = now;
+    if (suspended || document.hidden) return requestAnimationFrame(frame2);
     if (runtime.paused && !document.hidden && now >= hudAt) {
       updatePanel();
       hudAt = now + 180;
     }
     if (!document.hidden && !runtime.paused) {
       const sim = runtime.sim;
-      sim.now = Math.max(sim.now, clock() - dt);
+      sim.now += Math.max(0, elapsed - dt);
       sim.stick = axes();
       sim.unlimited = runtime.unlimited;
       const steps = Math.max(1, Math.ceil(dt / 0.032));
@@ -6108,16 +7214,23 @@
     release();
     store(runtime);
   }
-  window.save = persist;
-  window.onpagehide = persist;
-  window.onblur = persist;
-  document.onvisibilitychange = () => {
-    if (document.hidden) persist();
-    else if (!runtime.sandbox) {
-      const n = away(runtime.progress);
-      if (n) notify(money(n) + " in the till");
+  function suspend() {
+    suspended = true;
+    persist();
+  }
+  function resume() {
+    if (!document.hidden) {
+      last = 0;
+      suspended = false;
     }
-  };
+  }
+  window.save = suspend;
+  window.resumeGame = resume;
+  window.onpagehide = suspend;
+  window.onpageshow = resume;
+  window.onblur = suspend;
+  window.onfocus = resume;
+  document.onvisibilitychange = () => document.hidden ? suspend() : resume();
   hud(runtime.sim);
   requestAnimationFrame(frame2);
 })();

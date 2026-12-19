@@ -1,3 +1,4 @@
+import { coast, wcSide } from '../content/expansion.js';
 import { venues } from '../content/venues.js';
 import { cookPosition, officePosition } from '../content/layouts.js';
 import { recruiting, siteFor } from '../content/opening.js';
@@ -20,6 +21,16 @@ export function subject(sim, { job, opened }) {
   if (key === 'land') {
     title = 'Land cleared';
     detail += ' · Ready to build';
+  } else if (key === 'marketing') {
+    point = { x: v.x + 4.63, z: v.z + 12.33 * wcSide(v) };
+    title = 'Promoters hired';
+    detail += ' · Flyers for 90 seconds';
+  } else if (key in coast) {
+    title = coast[key][0] + ' ready';
+    detail = 'Seafront · Beach & lodging';
+  } else if (job.refit) {
+    title = 'Premium refit complete';
+    detail += ' · +3% base earnings';
   } else if (key === 'cook') {
     point = cookPosition(v, index);
     title = 'Cook hired';

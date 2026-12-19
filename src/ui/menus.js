@@ -1,3 +1,4 @@
+import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
 import { collect } from '../sim/shift.js';
 import { clearing } from '../content/projects.js';
@@ -20,6 +21,7 @@ let live = [],
   seat = 0,
   restore = null;
 const titles = {
+  shore: 'Beach & lodging',
   item: 'Site details',
   works: 'Work in progress',
   help: 'Player guide',
@@ -92,6 +94,34 @@ function developer(host) {
     );
     return;
   }
+  button(
+    host,
+    'Master key · Unlock resort',
+    () => {
+      const estate = sample(30, true);
+      estate.shops.forEach((s) => {
+        s.tables.fill(4);
+        s.orders = Math.max(140, s.orders);
+        s.marketing = 1;
+        s.campaign = 90;
+        s.restroom = 1;
+      });
+      Object.assign(estate.shops[0], { beach: 1, terrace: 1, poolPlot: 1, pool: 1, lodge: 1 });
+      estate.night = !!state.progress.night;
+      replace(estate);
+      close();
+      target({ x: 0, z: -14 }, 'shore');
+    },
+    'wide hot',
+  ).id = 'unlockCoast';
+  button(host, 'Test beach construction', () => {
+    const estate = sample(30, true);
+    estate.shops.forEach((s) => {
+      s.orders = Math.max(100, s.orders);
+    });
+    replace(estate);
+    menu('shore', 0);
+  });
   button(host, 'Free purchases · ' + (state.unlimited ? 'On' : 'Off'), () => {
     state.unlimited = !state.unlimited;
     menu('dev');
@@ -164,7 +194,7 @@ function startPlot(id) {
 }
 export function firstPurchase() {
   const p = state.progress;
-  if (!p.shops.length && buy(p, null, 'land', 0, state.unlimited)) startPlot(0);
+  if (!p.shops.length && buy(p, null, 'land', 0, state.unlimited, state.sim.now)) startPlot(0);
 }
 export function menu(id, focus, section, item) {
   if (focus !== undefined) ui.focus = focus;
@@ -181,6 +211,7 @@ export function menu(id, focus, section, item) {
     s = p.shops[ui.focus] || p.shops[0],
     sh = sim.shifts[s?.id ?? 0],
     v = sh?.v ?? venues[0];
+  if (id === 'shore' && !p.shops.length) id = 'expand';
   if (id === 'expand' && plotInProgress(p)) id = 'help';
   if (s && !isOpen(s) && s.work && ['build', 'team', 'hr'].includes(id)) id = 'works';
   const opening = s && !isOpen(s) && ['build', 'hr', 'team'].includes(id);
@@ -219,7 +250,7 @@ export function menu(id, focus, section, item) {
       if (job) walkToJob(job);
       return;
     }
-    if (!buy(p, s, key, i, state.unlimited)) {
+    if (!buy(p, s, key, i, state.unlimited, sim.now)) {
       notify('Need ' + money(q.cost - p.cash) + ' more' + (p.till ? ' · Collect the till' : ''));
       return;
     }
@@ -295,18 +326,31 @@ export function menu(id, focus, section, item) {
     },
     watch: (what) => {
       close();
-      if (what === 'room') target(spot(v, 0, 0), 'restaurant');
+      if (what === 'beach') target({ x: 0, z: -14 }, 'shore');
+      else if (what === 'room') target(spot(v, 0, 0), 'restaurant');
       else if (what === 'plot') target(spot(venues[p.shops.length], 0, 0), 'restaurant');
       else if (what === 'office') target(spot(v, -8, -6.46));
       else if (what === 'kitchen') target(firstAt(v, 'kitchen'), 'kitchen');
+      else if (what?.view) target(what, what.view);
       else target(what, 'worker');
     },
   };
-  if (id === 'item') itemPanel(tools, item);
+  if (id === 'shore') shorePanel(tools);
+  else if (id === 'item') itemPanel(tools, item);
   else if (opening) lesson(tools, id);
   else if (training) roleLesson(tools);
   else if (id === 'works') workList(tools);
   else if (id === 'pause') {
+    button(
+      host,
+      p.night ? 'Switch to daylight' : 'Switch to night',
+      () => {
+        p.night = !p.night;
+        close();
+      },
+      'wide hot',
+    ).id = 'nightMode';
+    if (s) button(host, 'Beach & lodging', () => menu('shore', 0));
     card(
       host,
       'Sound',
@@ -319,11 +363,12 @@ export function menu(id, focus, section, item) {
       'next',
     );
     button(host, 'Player guide', () => menu('help'));
-    button(host, 'Developer · ' + (state.sandbox ? 'Test controls' : 'Test mode'), () => menu('dev'));
+    button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
+
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.15 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.16 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

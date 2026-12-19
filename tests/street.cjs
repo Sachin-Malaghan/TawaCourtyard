@@ -28,8 +28,8 @@ const { chromium } = require('playwright');
           }));
         };
         window.viewStreet=(distance) => {
-          camera.position.set(distance*0.32,distance*0.38,-12.6+distance*0.88);
-          camera.lookAt(0,0.98,-12.6);
+          camera.position.set(distance*0.32,distance*0.38,45.55-distance*0.88);
+          camera.lookAt(0,0.98,45.55);
           renderer.render(scene,camera);
           return renderer.info.render.triangles;
         };`,

@@ -1,4 +1,4 @@
-# Rights and privacy review · test build 0.15
+# Rights and privacy review · test build 0.16
 
 ## Asset record
 
@@ -14,8 +14,18 @@ The bundled third-party runtime is [Three.js 0.160.1](https://www.npmjs.com/pack
 
 ## Local data
 
-The game stores plot ownership, partial grid payments, construction deadlines, cleanup and tutorial progress, VIP order counts, owner-served order counts, plated meals and server hires, restaurant progression, table layouts, equipment, skills, staffing, sales, food inventory, sound preference and local timestamps on this device under `tawa.property.3`. When the new key is absent, the game can import a legacy `tawa.estate.2` or `tawa.local.1` save. Legacy keys remain until the player erases local progress or clears site or app data. Developer tests use temporary progress in memory. It uses the clock to estimate income while away. Use Pause → Erase local progress → Delete permanently to replace the current save with a fresh one. Clearing browser site data or application storage also removes the save.
+The game stores plot ownership, partial grid payments, construction deadlines, cleanup and tutorial progress, VIP order counts, owner-served order counts, plated meals and server hires, restaurant progression, table layouts, equipment, skills, staffing, sales, food inventory, sound preference and local timestamps on this device under `tawa.property.3`. When the new key is absent, the game can import a legacy `tawa.estate.2` or `tawa.local.1` save. Legacy keys remain until the player erases local progress or clears site or app data. Developer tests use temporary progress in memory. It also saves play time, refit counts, VIP priority, night preference, spills, campaigns, washroom visits and beach bookings. The game awards no income while closed. Use Pause → Erase local progress → Delete permanently to replace the current save with a fresh one. Clearing browser site data or application storage also removes the save.
 
 No account, analytics, crash reporting, ads, payment SDK or remote save is included. The APK declares no permissions and disables Android app backup. Its WebView maps a reserved HTTPS origin to bundled files and blocks network loading. The local browser test requested only bundled files. Android network behavior has not been instrumented on a device. Browser, OS, distribution service or future web hosting data practices are outside this code review.
 
 Before publication, supply publisher and privacy contact details, check actual data flows including any future SDKs, and complete a public privacy policy and accurate disclosures under [Google Play's User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311). These notes describe the test version only.
+
+## Food presentation references
+
+The food meshes use original code and simple shapes. The following references informed ingredient combinations and serving styles. No images, logos, menu text or textures from these sources are shipped with the game.
+
+* Tawa House serves [vada pav with garlic and green chutney and a chilli](https://www.indianhealthyrecipes.com/vada-pav-recipe/).
+* Marigold combines [chai with biscuits and a savoury snack](https://nitanchai.com/blogs/chai-flavours/the-perfect-pairing-what-to-serve-with-chai).
+* Palm & Rice uses a leaf and side bowls for [dosa](https://dfe.gov.in/uploads/documents/flavours_of_the_indian_food_coimbatore.pdf#page=102). Copper Pot pairs [pav bhaji with butter, onion and lemon](https://dfe.gov.in/uploads/documents/flavours_of_the_indian_food_coimbatore.pdf#page=138).
+* Butterfold pairs a [buttered bun and tea](https://www.swiggy.com/city/mumbai/qutuz-irani-cafe-malad-west-chincholi-bunder-road-rest63452?query=Bun&source=collection&subSource=seo_dish_city).
+* Honey Spiral serves [jalebi with rabri and pistachios](https://1947eatery.co.nz/wp-content/uploads/2023/11/1947-eatery-Dessert-Menu.pdf#page=1).

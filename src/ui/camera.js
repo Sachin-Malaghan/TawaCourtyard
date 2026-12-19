@@ -87,6 +87,8 @@ export function cameraStep(sim, dt) {
           : ui.tracked;
   const a = camera.aspect;
   const width = {
+    shore: Math.min(72, 42 * a),
+    resort: 17,
     survey: 27,
     dining: 18,
     land: turned ? 60 : 87,
@@ -97,6 +99,8 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
+    shore: 29,
+    resort: 18,
     survey: 30,
     dining: 18,
     land: turned ? 108 : 83,
@@ -188,6 +192,10 @@ function tap(x, y) {
   if (!pos) return;
   if (!sim.shifts.length) {
     menu('expand');
+    return;
+  }
+  if (pos.z < -9 && (ui.mode === 'land' || ui.mode === 'shore' || !sim.p.shops[0]?.beach)) {
+    menu('shore', 0);
     return;
   }
   const v = originOf(pos.x, pos.z);
@@ -322,7 +330,7 @@ export function wireCamera() {
       const dx = (prev.x - point.x) * f,
         dz = (prev.z - point.z) * f;
       ui.pan.x = T.MathUtils.clamp(ui.pan.x + dx * c + dz * s, -38, 38);
-      ui.pan.z = T.MathUtils.clamp(ui.pan.z + dz * c - dx * s, -8, 40);
+      ui.pan.z = T.MathUtils.clamp(ui.pan.z + dz * c - dx * s, -18, 40);
     } else {
       if (ui.mode !== 'follow') follow();
       const d = Math.max(36, distance(point, drag));

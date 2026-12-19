@@ -1,3 +1,13 @@
+import {
+  coast,
+  extras,
+  refinable,
+  refinements,
+  finishKey,
+  expansionLock,
+  names,
+  cafeLevel,
+} from '../content/expansion.js';
 import { level, ordersLeft } from './revenue.js';
 export { level, orderValue } from './revenue.js';
 import { clock, beginWork, secondsFor } from '../content/projects.js';
@@ -69,10 +79,20 @@ function fixturePrice(s, key, rank, lv) {
   const plot = 1 + 0.52 * s.id;
   return scale(base * multiplier * plot, lv);
 }
+// Cap the cash component at 38% of base. Deposits protect the quote.
+function growthPrice(p, s, base) {
+  if (!s.id) return base;
+  return Math.round(
+    base * (1 + Math.min(0.38, 0.12 + 0.035 * s.id + (0.16 * p.cash) / (base * 10 + p.cash))),
+  );
+}
 export function landPrice(p, v) {
   const { land, open } = pricedPlot(v);
   if (!v.id) return { land, open };
-  return { land: scale(350 + land + 240 * v.id * v.id, level(p)), open: scale(150 + open, level(p)) };
+  return {
+    land: growthPrice(p, v, scale(350 + land + 240 * v.id * v.id, level(p))),
+    open: growthPrice(p, v, scale(150 + open, level(p))),
+  };
 }
 // New plots depend on the restaurant the player just opened. Counts include
 // completed fixtures only, so a pending construction cannot unlock a new lot.
@@ -88,6 +108,7 @@ export function goals(p, id) {
     ['HR officer', Number(hasHR(p, s)), 1, 'hr'],
     ['Orders served', s.orders, [0, 18, 24, 32, 40, 50][id], null],
   ];
+  if (id >= 2) rows.push(['Café level', cafeLevel(s), 3, null]);
   if (id >= 4) rows.push(['Interior rank', s.style, id === 5 ? 3 : 2, 'Interior']);
   return rows;
 }
@@ -137,8 +158,11 @@ export function quote(p, s, key, index) {
     cook: 1,
     delivery: deliveryLevel + r * 3,
   }[key];
-  let lock = '';
-  if (!Number.isInteger(r) || r >= maxRank(key)) lock = 'Complete';
+  const refit = r >= maxRank(key) && refinable(key);
+  let lock = expansionLock(p, s, key, r, index, refit);
+  if (!Number.isInteger(r) || (r >= maxRank(key) && !refit)) lock = 'In service';
+  else if (lock) return { label: info[0], cost: 0, lock };
+  else if (key in extras) lock = '';
   else if (s.work && !recruiting(key) && key !== 'training') lock = 'Work in progress';
   else if (lv < min) lock = ordersLeft(p, min) + ' orders left';
   else if (key === 'server' && s.selfServed < helperOrders)
@@ -150,9 +174,18 @@ export function quote(p, s, key, index) {
   else if (['hire', 'hr', 'training'].includes(key) && !hasLead(p, s)) lock = 'Hire manager';
   else if ((key === 'training' || (key === 'hire' && s.hires > 0)) && !hasHR(p, s)) lock = 'Hire HR';
 
-  const token = key + '-' + (key === 'table' ? index : r) + '-' + r;
+  const token =
+    key +
+    '-' +
+    (key === 'table' ? index : r) +
+    '-' +
+    r +
+    (refit ? '-' + refinements(s, key, index) : '');
   const base = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
-  const cost = s.payments?.[token] ? (s.prices?.[token] ?? base) : fixturePrice(s, key, r, lv);
+  const regular = key in coast ? info[2] : fixturePrice(s, key, r, lv);
+  const cost = s.payments?.[token]
+    ? (s.prices?.[token] ?? base)
+    : growthPrice(p, s, Math.round(regular * (refit ? 1.3 + refinements(s, key, index) * 0.42 : 1)));
   return { label: info[0], cost, lock };
 }
 // Only land and learning are bought from menus. Physical purchases are made
@@ -161,10 +194,11 @@ export function buy(p, s, key, index, free = false, now = clock()) {
   if (!['land', 'skill', 'training'].includes(key)) return false;
   const q = quote(p, s, key, index);
   if (q.lock || (!free && p.cash < q.cost)) return false;
+  const budget = key === 'land' ? landPrice(p, venues[index]).open : 0;
   if (!free) p.cash -= q.cost;
   if (key === 'land') {
     const site = beginSite(index);
-    site.fitOut = landPrice(p, venues[index]).open;
+    site.fitOut = budget;
     p.shops.push(site);
     const job = { key: 'land', id: index, name: 'Land', index: 0 };
     if (!free) beginWork(site, job, now, secondsFor(job, level(p)));
@@ -198,7 +232,8 @@ export function project(p, s, key, i) {
     cook: 'cook ' + (r + 1),
     hire: crew[5 * s.id + workerCount(p, s)],
   }[key];
-  const name = who || materialName(v, key, r + 1) || q.label;
+  const refit = r >= maxRank(key) && refinable(key);
+  const name = who || names(key, r, index, refit) || materialName(v, key, r + 1) || q.label;
   const title = who
     ? 'Hire ' + who
     : ((key === 'table' && !r) || ['counter', 'kitchen'].includes(key) ? 'Build ' : 'Upgrade to ') +
@@ -208,10 +243,11 @@ export function project(p, s, key, i) {
     key,
     index,
     name,
-    title,
+    title: who ? title : name,
+    refit,
     cost: q.cost,
     help: fixtureInfo[key][1],
-    token: key + '-' + index + '-' + r,
+    token: key + '-' + index + '-' + r + (refit ? '-' + refinements(s, key, index) : ''),
   };
 }
 export function contribute(p, job, amount, free = false, now = clock()) {
@@ -242,6 +278,17 @@ export function contribute(p, job, amount, free = false, now = clock()) {
 function install(s, latest) {
   const { key, index } = latest;
   if (key === 'land') return false;
+  if (latest.refit) {
+    s.finish ??= {};
+    s.finish[finishKey(key, index)] = 1 + refinements(s, key, index);
+    s.refits = (s.refits || 0) + 1;
+    return false;
+  }
+  if (key in extras) {
+    s[key] = 1;
+    if (key === 'marketing') s.campaign = 90;
+    return false;
+  }
   if (key === 'table') {
     s.tables[index]++;
     delete s.tableChoice;

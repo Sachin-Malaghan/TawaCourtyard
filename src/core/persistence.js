@@ -52,7 +52,11 @@ export function normalize(saved) {
 export function load() {
   try {
     const saved = JSON.parse(localStorage.getItem(key));
-    if (Array.isArray(saved?.shops)) return normalize(saved);
+    if (Array.isArray(saved?.shops)) {
+      if (saved.playTime === undefined && saved.stamp)
+        saved.playTime = saved.stamp > 1e11 ? saved.stamp / 1000 : saved.stamp;
+      return normalize(saved);
+    }
     for (const k of legacy) {
       const old = JSON.parse(localStorage.getItem(k));
       if (old?.places?.length) return migrate(old);
@@ -63,6 +67,7 @@ export function load() {
 export function store(state) {
   if (state.sandbox) return;
   state.progress.stamp = Date.now();
+  state.progress.playTime = state.sim.now;
   try {
     localStorage.setItem(key, JSON.stringify(state.progress));
   } catch {
@@ -72,19 +77,4 @@ export function store(state) {
 export function resetSave() {
   for (const k of [key, ...legacy]) localStorage.removeItem(k);
   return fresh();
-}
-export function away(p) {
-  const seconds = Math.max(0, Math.min(900, (Date.now() - p.stamp) / 1000));
-  p.stamp = Date.now();
-  if (seconds < 30) return 0;
-  let total = 0;
-  for (const s of p.shops) {
-    if (!isOpen(s) || !hasLead(p, s)) continue;
-    const pay = Math.floor(seconds * orderValue(p, s) * (0.006 + 0.0015 * s.hires + 0.001 * s.training));
-    total += pay;
-    s.sales += pay;
-  }
-  p.sales += total;
-  p.till += total;
-  return total;
 }

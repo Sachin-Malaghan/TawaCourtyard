@@ -213,11 +213,11 @@ function growth(sim, s) {
     );
   if (!next)
     return instruction(
-      'All restaurants open',
-      'Review your sales',
-      'Tap Sales to compare all six restaurants.',
-      () => menu('progress'),
-      'progress',
+      'Six restaurants open',
+      'Explore the beach',
+      'Open seating, pool and cottages await.',
+      () => menu('shore', 0),
+      'expand',
     );
   const prev = p.shops[next.id - 1],
     v = venues[prev.id];
@@ -252,6 +252,14 @@ function growth(sim, s) {
         showTables(v),
       );
     }
+    if (title === 'Café level')
+      return instruction(
+        label,
+        'Grow this café to level 3',
+        'Build three tables and staff a second stove.',
+        () => menu('build', prev.id),
+        'build',
+      );
     if (title === 'Orders served')
       return instruction(
         label,
@@ -352,6 +360,15 @@ export function objective(sim, s) {
       () => walkToJob(job),
     );
   }
+  if (['shore', 'resort'].includes(ui.mode))
+    return instruction(
+      'Seafront',
+      'Beach & lodging',
+      p.shops[0]?.beach
+        ? 'See your bookings and build on the shore.'
+        : 'Grow six staffed cafés to level 3 to lease the beach.',
+      () => menu('shore', 0),
+    );
   if (ui.mode === 'land')
     return instruction(
       'Property view',

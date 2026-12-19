@@ -94,6 +94,19 @@ export function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
 // shoulder of the aisle instead of steering diners back into oncoming traffic.
 function giveWay(sim, blocker, g, dx, dz, people, dt, depth = 0) {
   if (blocker.movedAt === sim.time || depth > 3) return;
+  // If two guests have boxed a worker against a bench, reserve the closest
+  // open shoulder rather than letting the worker keep pushing against them.
+  if (g.blocked > 0.8 && blocker.kind === 'staff') {
+    for (let r = 0.24; r < 2.6; r += 0.16)
+      for (let i = 0; i < 24; i++) {
+        const x = blocker.x + r * Math.cos((i * Math.PI) / 12),
+          z = blocker.z + r * Math.sin((i * Math.PI) / 12);
+        if (!walkable(sim, x, z) || obstacle(people, blocker, x, z, 0.79)) continue;
+        if (Math.abs((x - g.x) * dz - (z - g.z) * dx) < 0.85) continue;
+        Object.assign(blocker, { x, z, yieldUntil: sim.time + 0.62, path: null, movedAt: sim.time });
+        return;
+      }
+  }
   const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
   const ahead = obstacle(people, blocker, advancePoint.x, advancePoint.z);
   if (
@@ -108,7 +121,7 @@ function giveWay(sim, blocker, g, dx, dz, people, dt, depth = 0) {
   const side = cross < 0 ? -1 : 1;
   const step = dt * 3.4;
   for (const sign of [side, -side]) {
-    for (const advance of [0.45, 1.2, 2, 0, 12, 10000]) {
+    for (const advance of [0.45, 1.2, 2, 0, 12, 10000, -0.35, -0.75, -1.25, -3, -12]) {
       let f = step / Math.hypot(advance, 1);
       const x = blocker.x + f * (sign * dz + advance * dx),
         z = blocker.z + f * (-sign * dx + advance * dz);

@@ -7,7 +7,7 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     spine = group(pelvis),
     body = group(spine),
     head = group(spine, 0, 0.575, 0);
-  let skin = [0x955332, 0xbd7950, 0x65371f, 0xdca273, 0xb06240, 0x71432c][index % 6],
+  let skin = [0x8b4a30, 0xf1b889, 0x4d291e, 0xc27e50, 0xffd1af, 0xa05e3e][index % 6],
     shirt = chef
       ? 0xfff9e7
       : [0xbb4239, 0x167973, 0xf2a533, 0x31537a, 0x943651, 0x667a39][
@@ -23,7 +23,19 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
   cyl(body, skin, 0, 0.546, 0, 0.081, 0.146);
   oval(head, skin, 0, 0.132, 0.006, 0.154, 0.202, 0.168);
   oval(head, skin, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
-  oval(head, 0x2c1b1a, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
+  const hair = [0x231a17, 0x462a1d, 0x191414, 0x653221, 0xb1814b, 0x302220][index % 6];
+  oval(head, hair, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
+  if (index % 2) {
+    body.scale.x = 0.904;
+    oval(head, hair, 0, 0.134, -0.139, 0.16, 0.19, 0.11);
+    oval(head, hair, 0, 0.182, -0.236, 0.116, 0.115, 0.126);
+    if (index % 4 === 1) oval(head, hair, 0, 0.041, -0.234, 0.081, 0.169, 0.089);
+    for (const a of [-1, 1]) oval(head, gold, 0.164 * a, 0.072, 0.018, 0.021, 0.031);
+    if (!chef && !staff) cyl(body, shirt, 0, 0.021, 0, 0.264, 0.235, 0.69).scale.z = 0.179;
+  } else if (!chef && !staff) {
+    if (index % 4 === 0) oval(head, hair, 0, 0.033, 0.071, 0.139, 0.112, 0.102);
+    for (let k = -1; k <= 1; k++) oval(head, hair, k * 0.088, 0.299, 0.062, 0.091, 0.086, 0.084);
+  }
   for (let i of [-1, 1]) {
     oval(head, skin, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
     oval(head, 0x311b12, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 0.009);
@@ -54,7 +66,7 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     }
     box(body, 0xe59c36, 0, 0.153, 0.181, 0.437, 0.046, 0.046);
     box(body, cream, 0.094, 0.319, 0.175, 0.105, 0.059, 0.026);
-  } else if (index % 3 === 0) oval(head, 0x2d1b19, 0, 0.069, -0.139, 0.165, 0.24, 0.093);
+  }
   if (rank >= 2 && (staff || chef)) {
     for (let j = 0; j < rank - 1; j++)
       box(body, gold, -0.13 + j * 0.05, 0.324, 0.183, 0.03, 0.068, 0.02);

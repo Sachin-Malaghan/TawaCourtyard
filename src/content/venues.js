@@ -1,7 +1,24 @@
+import { extras } from './expansion.js';
 // All positions use the same estate coordinate system. A plot occupies 23 × 20 metres.
 export const venues = [
   ['Tawa House', 'Street kitchen', 'Vada pav', 0, 3, 1, 0, 0, 0, 0x09665c, 0xdf7546, 24, 'Asha', 0, 0],
-  ['Marigold', 'Tea room', 'Masala chai', 26, 3, 5, 1, 320, 210, 0x9c422a, 0xeeaf40, 36, 'Rohan', 1, 0],
+  [
+    'Marigold',
+    'Tea room',
+    'Masala chai & snacks',
+    26,
+    3,
+    5,
+    1,
+    320,
+    210,
+    0x16433b,
+    0xc99451,
+    36,
+    'Rohan',
+    1,
+    0,
+  ],
   [
     'Palm & Rice',
     'Dosa café',
@@ -145,14 +162,15 @@ export const crew = [
   'Zoya',
 ];
 export const fixtureInfo = {
+  ...extras,
   kitchen: ['Kitchen', 'Build another stove. Hire its cook separately to increase output.', 100],
-  counter: ['Service line', 'Add a pass with a register and more pickup space.', 85],
+  counter: ['Billing counter', 'Add a counter for plating orders and collecting payments.', 85],
   table: ['Table', 'New seating or higher tips and upgraded furniture.', 50],
   wash: ['Wash station', 'Faster cleanup and a larger return station.', 65],
   style: ['Interior', 'Renovate floors, lights, walls and uniforms. +15% on orders.', 145],
   training: ['Crew training', 'Faster movement and service for this team.', 110],
   server: ['Server', 'Deliver meals from the counter and clear used plates.', 36],
-  hire: ['Recruit', 'Hire one more floor worker at the brass hiring grid.', 65],
+  hire: ['Floor worker', 'Recruit a worker at the staff desk.', 65],
   manager: ['Manager', 'Delegate stocking, service and clearing to the shift manager.', 85],
   hr: ['HR officer', 'Open local training and additional recruitment.', 65],
   cook: ['Kitchen cook', 'Staff the next cooking station to increase output.', 45],
@@ -163,7 +181,13 @@ export function rank(shop, key, index) {
   if (key === 'hire') return shop.hires;
   if (key === 'cook') return shop.cooks;
   if (key === 'manager' || key === 'hr' || key === 'server') return Number(!!shop[key]);
-  return shop[key];
+  return shop[key] ?? 0;
 }
 export const maxRank = (key) =>
-  key === 'hire' || key === 'training' ? 4 : ['hr', 'manager', 'server'].includes(key) ? 1 : 3;
+  key in extras
+    ? 1
+    : key === 'table' || key === 'hire' || key === 'training'
+      ? 4
+      : ['hr', 'manager', 'server'].includes(key)
+        ? 1
+        : 3;

@@ -17,3 +17,7 @@ Build an original mobile-first, offline 3D restaurant tycoon. The player starts 
 3. Build the browser bundle after the source changes, run the relevant tests and play through the affected steps. For game updates run the full suite. Follow the [build instructions](README.md#testing-and-rebuilding) for the Android test package. Report which environments were actually tested.
 4. Update the relevant docs, screenshots and skill guidance when player actions or development workflows change. Review the diff and stage only project changes. Keep credentials, signing material, SDKs, APKs, private reference material and personal paths out of Git.
 5. The owner's standing preference is to commit and push completed, tested updates to [Sachin-Malaghan/TawaCourtyard](https://github.com/Sachin-Malaghan/TawaCourtyard) on main. Check the current task's authorization, branch and remote first. Use a normal fast-forward push. Verify the remote commit against local HEAD. If access is blocked, keep the local commit and report exactly what remains. A source push does not publish an app to a store.
+
+## Coastal game rules
+
+See [the coastal handoff](docs/DEVELOPMENT.md#seafront-and-restaurant-progression). All areas advance during active play and pause together on focus loss. Preserve the four-chair limit and recurring refits. Keep test unlocks in the in-memory sandbox. Use the resort and resort-view regressions alongside the full game suite.

@@ -1,11 +1,11 @@
 import { drawMarkers } from './ui/markers.js';
 import { updatePanel } from './ui/menus.js';
-import { clock } from './content/projects.js';
+
 import { enqueueCompletion } from './ui/completions.js';
 
 import { runtime as state, interfaceState as ui, visuals } from './core/session.js';
 import { initialize, tick } from './sim/shift.js';
-import { store, load, away } from './core/persistence.js';
+import { store, load } from './core/persistence.js';
 import { draw, setup } from './art/render.js';
 import { sound } from './art/audio.js';
 import { hud, wireHUD } from './ui/hud.js';
@@ -49,27 +49,30 @@ state.restart = (p) => {
   visuals.radius = 0;
 };
 state.restart(load());
-const income = away(state.progress);
+
 if (state.progress.imported) {
   notify('Previous earnings and refit credit transferred to Tawa House');
   delete state.progress.imported;
-} else if (income) notify('While away · ' + money(income) + ' earned');
+}
 setup();
 wireHUD();
 wireCamera();
+let suspended = document.hidden;
 let last = 0,
   hudAt = 0,
   saveAt = 0;
 function frame(now) {
-  const dt = Math.min(0.15, Math.max(0, (now - last) / 1000));
+  const elapsed = last ? Math.max(0, (now - last) / 1000) : 0;
+  const dt = Math.min(0.15, elapsed);
   last = now;
+  if (suspended || document.hidden) return requestAnimationFrame(frame);
   if (state.paused && !document.hidden && now >= hudAt) {
     updatePanel();
     hudAt = now + 180;
   }
   if (!document.hidden && !state.paused) {
     const sim = state.sim;
-    sim.now = Math.max(sim.now, clock() - dt);
+    sim.now += Math.max(0, elapsed - dt);
     sim.stick = axes();
     sim.unlimited = state.unlimited;
     const steps = Math.max(1, Math.ceil(dt / 0.032));
@@ -94,15 +97,22 @@ function persist() {
   release();
   store(state);
 }
-window.save = persist;
-window.onpagehide = persist;
-window.onblur = persist;
-document.onvisibilitychange = () => {
-  if (document.hidden) persist();
-  else if (!state.sandbox) {
-    const n = away(state.progress);
-    if (n) notify(money(n) + ' in the till');
+function suspend() {
+  suspended = true;
+  persist();
+}
+function resume() {
+  if (!document.hidden) {
+    last = 0;
+    suspended = false;
   }
-};
+}
+window.save = suspend;
+window.resumeGame = resume;
+window.onpagehide = suspend;
+window.onpageshow = resume;
+window.onblur = suspend;
+window.onfocus = resume;
+document.onvisibilitychange = () => (document.hidden ? suspend() : resume());
 hud(state.sim);
 requestAnimationFrame(frame);

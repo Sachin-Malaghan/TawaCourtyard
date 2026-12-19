@@ -110,7 +110,7 @@ export function help(m) {
   element(host, 'small', '', 'Growing the team');
   copy(
     host,
-    'Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes only, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site.',
+    'Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site.',
   );
   copy(
     host,
@@ -119,7 +119,21 @@ export function help(m) {
   element(host, 'small', '', 'Growing profits');
   copy(
     host,
-    'New restaurants earn less per dish. Serving orders builds reputation. VIP guests join the same line and pay a premium. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress.',
+    'New restaurants earn less per dish. Serving orders builds reputation. Tap the multiplier over a VIP to serve them first. Tap again to restore the regular queue. Team also has this switch. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress.',
+  );
+  element(host, 'small', '', 'Tables and facilities');
+  copy(
+    host,
+    'Tap a table to add a seat, up to four. Diners move out during work. Raise the café level for premium refits. Build → Interior adds walls, corner booths and a paid washroom. Walk to a spill to mop it.',
+  );
+  copy(
+    host,
+    'Upgrade two tables and hire HR to recruit promoters. Start another 90-second flyer campaign from Team.',
+  );
+  element(host, 'small', '', 'Beach & lodging');
+  copy(
+    host,
+    'Raise each café to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the waterfall lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game.',
   );
   button(host, 'Back to game', m.close);
 }

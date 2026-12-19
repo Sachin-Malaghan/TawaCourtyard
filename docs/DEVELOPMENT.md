@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.15 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.16 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -29,8 +29,20 @@ The design intentionally separates a shared till from spendable cash. A new site
 
 ## Debugging and verification
 
-* Use **Pause → Developer → Start test mode** to work with an in-memory copy. Start on vacant land for onboarding, load a level for progression, or choose the full property for crowd and rendering tests. Return to the normal save afterwards. Avoid clearing the player's browser or app data.
-* The save key is `tawa.property.3`. Preserve existing job deadlines, partial payments and table choices on reload. Guests and active staff errands are reconstructed. Expect the game to resolve elapsed construction when it resumes. Check both a fresh game and a resumed one.
+* Use **Pause → Master key · Tester controls → Start test mode** to work with an in-memory copy. Start on vacant land for onboarding, load a level for progression, or choose the full property for crowd and rendering tests. Return to the normal save afterwards. Avoid clearing the player's browser or app data.
+* The save key is `tawa.property.3`. Preserve existing job deadlines, partial payments and table choices on reload. Guests and active staff errands are reconstructed. Store playTime in seconds and resume it without charging background time. Legacy stamp values may be in milliseconds. Check both a fresh game and a resumed one.
 * [tests/state.cjs](../tests/state.cjs) bundles simulation exports in memory for Node tests. Touch tests use the generated browser bundle. Rebuild after edits before interpreting browser failures. The game intentionally works from a local file URL.
 * For screenshots in PowerShell, set `$env:SHOTS='1'` before the relevant browser test. Unset it with `Remove-Item Env:SHOTS` afterwards. This writes real scene captures into the repo root. Inspect the images and stage only intended changes. [Street](../Street.png) and [close view](../Street-close.png) use a dedicated test camera.
 * For a versioned test build keep package.json, package-lock.json, Android versionCode and versionName, the pause panel and release notes consistent. Keep the preview certificate outside the project and reuse it for updates. Confirm that the signed APK contains exactly the tested browser assets. Browser touch emulation cannot verify phone performance or Android lifecycle behavior.
+
+## Seafront and restaurant progression
+
+[Expansion rules](../src/content/expansion.js) hold the project dependencies, seat count, local level, refit gates and coastal coordinates. A project has a visible asset position and a reachable payment point. Keep these aligned with [siteFor](../src/content/opening.js) and the walkable areas in [grid.js](../src/sim/grid.js). A team hire uses the office. Cooks use their own station. The first land purchase is a menu action during which the owner stays outside.
+
+Reservations use both table index and chair index. A table can serve four diners. Keep preparation, service, cleaning and guest assignment away from fixtures under renovation. A new installation can leave earlier stations running. A full interior project suspends service. Optional VIP priority changes the queue and worker order without changing the guest's quoted multiplier.
+
+[Resort simulation](../src/sim/resort.js) handles campaign spending and scheduled bookings. The first shop stores shared coastal purchases. [Beach rendering](../src/art/shore.js) handles waves, falls, deck visitors, cottages, pool and night lighting. [Beach menus](../src/ui/shore.js) use normal project payments. Render visibility must never determine sales. Android and browser lifecycle handlers pause both the simulation and work timers.
+
+Run [resort simulation tests](../tests/resort.cjs) for purchase routes, chairs, refits, priorities, marketing, washrooms and revenue. Run [resort touch tests](../tests/resort-view.cjs) for focus, tester isolation, night mode and seafront cameras. The inspection test taps the VIP control before editing a table. Keep badges outside dining edit mode to avoid capturing taps on the table.
+
+The washroom approach splits from the exit before the corner. Guests walk back onto the promenade beyond the main flow. Keep this one-way route and run the full-capacity marketing scenario at all three simulation intervals.

@@ -1,3 +1,5 @@
+import { advertise, campaignPrice } from '../sim/resort.js';
+import { cafeLevel, fee, names, refinements } from '../content/expansion.js';
 import { reputation } from '../core/revenue.js';
 import { secondsFor, durationText } from '../content/projects.js';
 import { goals, landPrice } from '../core/economy.js';
@@ -25,19 +27,32 @@ function purchase(m, key, index) {
     due = job ? balanceDue(s, job) : q.cost;
   const ready = !q.lock && (free || p.cash >= due);
   const price = q.lock || (free ? 'Free' : (job ? 'Walk · ' : '') + money(due));
-  const label = ['cook', 'manager', 'hr'].includes(key)
-    ? 'Hire ' + q.label.toLowerCase()
-    : key === 'skill'
-      ? q.label
-      : (key === 'table' ? 'Table ' + (index + 1) : q.label) +
-        ' · ' +
-        (key === 'hire' ? workerCount(p, s) + ' on shift' : r ? 'Rank ' + r : 'New');
+  const label =
+    names(
+      key,
+      r,
+      index,
+      job?.refit || (['counter', 'kitchen', 'style', 'wash', 'delivery'].includes(key) && r >= 3),
+    ) ||
+    (['cook', 'manager', 'hr'].includes(key)
+      ? 'Hire ' + q.label.toLowerCase()
+      : key === 'skill'
+        ? q.label
+        : (key === 'table' ? 'Table ' + (index + 1) : q.label) +
+          ' · ' +
+          (key === 'hire' ? workerCount(p, s) + ' on shift' : r ? 'Rank ' + r : 'New'));
   let detail =
     key === 'skill'
       ? 'Skill ' + (p.skill + 1) + ' improves movement, sales and cooking across the property.'
       : fixtureInfo[key][1];
   const model = materialName(venues[s.id], key, Math.min(3, r + 1));
   if (model && key !== 'cook') detail = (r === 3 ? 'Installed · ' : 'Next · ') + model + '<br>' + detail;
+  if (job?.refit)
+    detail =
+      'Premium refit ' +
+      (1 + refinements(s, key, index)) +
+      ' · +3% base earnings. The footprint stays the same.';
+  if (key === 'restroom') detail = 'Guests pay ' + money(fee(s)) + ' at the exit washroom.';
   if (job && !free && secondsFor(job, level(p)))
     detail += ' · ' + durationText(secondsFor(job, level(p)));
   const e = card(
@@ -59,7 +74,11 @@ function venuesPicker(m) {
 export function upgrades(m) {
   const { host, s, p, tab, seat } = m;
   venuesPicker(m);
-  copy(host, 'Select a project to walk to its grid. Stand still to pay.');
+  element(host, 'small', '', 'Café level ' + cafeLevel(s) + ' · ' + s.orders + ' orders');
+  copy(
+    host,
+    'Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each.',
+  );
   const pages = element(host, 'div', 'tabs', '');
   for (const name of ['Dining', 'Kitchen', 'Interior'])
     button(pages, name, () => m.page(name), name === tab ? 'selected' : '');
@@ -88,7 +107,7 @@ export function upgrades(m) {
         const el = button(
           grid,
           icon(n < s[key] ? (key === 'kitchen' ? 'kitchen' : 'cash') : 'plus') +
-            (key === 'kitchen' ? 'Cook ' : 'Pass ') +
+            (key === 'kitchen' ? 'Stove ' : 'Bill ') +
             (n + 1),
           () => m.pay(key),
           n < s[key] ? 'built' : n === s[key] ? 'selected' : '',
@@ -105,6 +124,12 @@ export function upgrades(m) {
   } else {
     purchase(m, 'style');
     purchase(m, 'wash');
+    if (!s.restroom) purchase(m, 'restroom');
+    else copy(host, 'Washroom · ' + (s.wcVisits || 0) + ' visits · ' + money(fee(s)) + ' per visit');
+    if (s.spill)
+      button(host, 'Walk over and mop', () =>
+        m.route({ x: venues[s.id].x + s.spill.x, z: venues[s.id].z + s.spill.z }),
+      );
     card(
       host,
       'Guest spend',
@@ -121,6 +146,35 @@ export function upgrades(m) {
 export function team(m) {
   const { p, s, host, sh } = m;
   venuesPicker(m);
+  if (level(p) >= 4)
+    button(
+      host,
+      s.vipFirst ? 'VIP priority · On' : 'VIP priority · Off',
+      () => {
+        s.vipFirst = !s.vipFirst;
+        m.go('team', s.id);
+      },
+      s.vipFirst ? 'wide hot' : 'wide',
+    ).id = 'vipPriority';
+  if (s.marketing) {
+    const campaign = button(
+      host,
+      '',
+      () => {
+        if (advertise(p, s, m.free)) m.close();
+      },
+      'wide hot',
+    );
+    campaign.id = 'promote';
+    m.live(() => {
+      campaign.textContent =
+        s.campaign > 0
+          ? 'Flyers outside · ' + durationText(s.campaign)
+          : 'Advertise for 90s · ' + (m.free ? 'Free' : money(campaignPrice(s)));
+      campaign.disabled = s.campaign > 0 || (!m.free && p.cash < campaignPrice(s));
+    });
+    copy(host, 'Promoters attract more guests. As your wallet grows, walk-in demand slows gradually.');
+  }
   if (s.server === false) {
     copy(
       host,
@@ -209,6 +263,8 @@ export function hr(m) {
   else copy(host, 'All courses completed');
   purchase(m, 'hire');
   purchase(m, 'training');
+  if (!s.marketing) purchase(m, 'marketing');
+  else button(host, 'Manage promoters', () => m.go('team', s.id));
   if (hasHR(p, s))
     copy(
       host,
@@ -218,11 +274,9 @@ export function hr(m) {
 export function expansion(m) {
   const { p, host } = m;
   const v = venues[p.shops.length];
+  button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
   if (!v) {
-    copy(
-      host,
-      'Every restaurant is open. Keep building kitchen lines, improving service and training the team.',
-    );
+    copy(host, 'Grow each café to level 3 and hire a server to open the beach.');
     button(host, 'View property', m.land, 'hot wide');
     return;
   }

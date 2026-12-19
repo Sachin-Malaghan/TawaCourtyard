@@ -82,8 +82,19 @@ function emblem(parent, v) {
 }
 export function facade(p, v, s, lv) {
   const r = s.style;
+  if (v.id === 1) {
+    for (let j = -18; j <= 18; j++) box(p, wood, j * 0.45, 1.62, -8.906, 0.066, 3.28, 0.097);
+    for (let a of [-1, 1]) {
+      for (let j = 0; j < 3; j++) {
+        const x = a * (4.82 + j * 1.423);
+        cyl(p, wood, x, 3.22, -7.73, 0.019, 1.2);
+        cyl(p, gold, x, 2.67, -7.73, 0.366, 0.39, 0.3);
+        oval(p, bulb, x, 2.46, -7.73, 0.158, 0.14);
+      }
+    }
+  }
   box(p, v.ink, 0, 1.53, -9.341, 17.96, 3.154, 0.49);
-  const c = [wood, 0x9d4426, 0x134844, 0xd87a70, 0x381b2f, 0x007365][v.id];
+  const c = [wood, 0x643e29, 0x134844, 0xd87a70, 0x381b2f, 0x007365][v.id];
   for (let j = -12; j <= 12; j++) {
     const x = j * 0.708;
     box(p, j % 2 ? c : v.ink, x, 1.56, -9.015, 0.661, 3.08, 0.107);

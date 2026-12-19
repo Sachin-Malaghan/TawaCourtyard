@@ -1,3 +1,4 @@
+import { wcSide } from '../content/expansion.js';
 import { clearing } from '../content/projects.js';
 import { siteFor } from '../content/opening.js';
 import { fixturesAt, seatAt, tableWidth } from '../content/layouts.js';
@@ -18,13 +19,14 @@ export function fixtures(p, s) {
   for (const [x, z] of fixturesAt(s, 'counter')) rect(x, z, 3.39, 1.13);
   if (s.wash) rect(-8, -2.85, 1.52, 1.24);
   if (s.counter) rect(8, -2.85, 1.5, 1.24);
-  if (hasLead(p, s)) rect(-8, -6.8, 2, 3.6);
+  if (s.restroom) rect(-8.25, 9.5 * wcSide(s), 1.64, 1.58);
+  if (hasLead(p, s) || s.counter) rect(-8, -6.8, 2, 3.6);
   if (dispatchOpen(p, s)) rect(8, -6.8, 1.62, 2);
   s.tables.forEach((rank, i) => {
     if (!rank) return;
     const [x, z] = seatAt(venues[s.id], i);
     rect(x, z, tableWidth(venues[s.id], rank), 1.23);
-    rect(x, z - 0.96, rank === 3 ? 1.8 : 1.32, 0.72);
+    rect(x, z - 0.96, rank >= 3 ? rank * 0.79 : rank === 2 ? 1.55 : 1.32, 0.72);
   });
   const job = s.work?.job;
   if (job && ['kitchen', 'counter', 'table', 'wash'].includes(job.key)) {
@@ -39,7 +41,16 @@ export function clearFloor(shop, x, z) {
   return true;
 }
 export function walkable(sim, x, z) {
-  if (Math.abs(x) > 38.45 || z < -8 || z > 40.3) return false;
+  if (Math.abs(x) > 38.45 || z > 40.3) return false;
+  if (z < -8) {
+    const s = sim.p.shops[0];
+    if (!s?.beach || z < -19.6 || x < -34.5) return false;
+    if (z < -11 && x < -18 && !s.poolPlot) return false;
+    if (s.pool && x < -20.5 && x > -29.5 && z < -12 && z > -18) return false;
+    if (s.lodge && x > 15 && x < 31 && z < -13.3) return false;
+    if (s.terrace && Math.abs(x) < 10 && z < -13) return false;
+    return true;
+  }
   const v = originOf(x, z);
   if (!v) return true;
   const shop = sim.shifts[v.id];
@@ -137,6 +148,6 @@ export function resetGrid(sim) {
     sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
     for (const w of sh.workers) w.path = null;
   }
-  sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -9, 159, 102);
+  sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -20.5, 159, 124);
   sim.player.path = null;
 }

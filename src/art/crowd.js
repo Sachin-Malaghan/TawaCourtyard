@@ -27,7 +27,7 @@ export function endCrowd() {
       m.instanceColor.needsUpdate = true;
     }
 }
-const skinTones = [0x91502c, 0xbb724a, 0x603720, 0xe6a573, 0xb06940, 0x744331];
+const skinTones = [0x8b4a30, 0xf1b889, 0x4d291e, 0xc27e50, 0xffd1af, 0xa05e3e];
 const colors = [0xe5553b, 0x3daaa0, 0xffbc38, 0x526ccd, 0xca5072, 0x76a142];
 export function distant(kind, id, x, z, yaw, v, t, a, load = 0) {
   const guest = kind === 'guest',

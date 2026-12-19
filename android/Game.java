@@ -33,6 +33,6 @@ public class Game extends Activity {
   web.loadUrl(BASE+"index.html");
  }
  protected void onPause(){web.evaluateJavascript("if(typeof save==='function')save()",null);web.onPause();super.onPause();}
- protected void onResume(){super.onResume();web.onResume();}
+ protected void onResume(){super.onResume();web.onResume();web.evaluateJavascript("if(window.resumeGame)resumeGame()",null);}
  protected void onDestroy(){web.destroy();super.onDestroy();}
 }

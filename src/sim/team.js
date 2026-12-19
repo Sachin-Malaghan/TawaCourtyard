@@ -3,7 +3,8 @@ import { actor, follow, face } from './navigation.js';
 import { workerCount, hasLead, passCap, dispatchOpen } from '../core/economy.js';
 import { spot, crew } from '../content/venues.js';
 import { distance } from './grid.js';
-import { serve } from './guests.js';
+import { restoring } from '../content/expansion.js';
+import { serve, waitingGuests } from './guests.js';
 
 export function staff(sim, sh) {
   while (sh.workers.length < workerCount(sim.p, sh.s)) {
@@ -14,13 +15,13 @@ export function staff(sim, sh) {
     sh.workers.push(o);
   }
 }
-export const nearSeat = (v, i) => {
+export const nearSeat = (v, i, rank = 1) => {
   const [x, z] = seatAt(v, i);
-  return spot(v, x + Math.max(1.54, tableWidth(v, 3) / 2 + 0.61), z - 0.53);
+  return spot(v, x + Math.max(1.54, tableWidth(v, rank) / 2 + 0.61), z - 0.53);
 };
 // An owner who just paid for a table often stands on the usual serving side.
 function serviceSide(sim, v, i) {
-  const right = nearSeat(v, i);
+  const right = nearSeat(v, i, sim.shifts[v.id].s.tables[i]);
   if (distance(sim.player, right) > 1.1) return right;
   const [x] = seatAt(v, i);
   return { x: 2 * (v.x + x) - right.x, z: right.z };
@@ -30,6 +31,7 @@ const jobNames = {
   serve: 'Serving table ',
   clean: 'Clearing table ',
   pack: 'Packing courier order',
+  mop: 'Mopping the floor',
   wash: 'Returning plates',
   put: 'Placing meals',
 };
@@ -39,12 +41,17 @@ function assign(sim, sh, w) {
   const count = (kind) => workers.filter((a) => a.job?.kind === kind).length;
   const reserved = (kind, i) => workers.some((a) => a.job?.kind === kind && a.job.i === i);
   const can = (role) => auto || s.role === role || s.role === 'Service';
-  const waiting = sh.guests.filter((g) => g.stage === 'wait').sort((a, b) => a.since - b.since);
+  const waiting = waitingGuests(sh);
   const pending = waiting.find((g) => !reserved('serve', g.seat));
   const needStock = s.stock < Math.max(2, waiting.length + 1);
   const canStock = auto || s.role === 'Stock';
   const deliverable =
-    dispatchOpen(sim.p, s) && sh.courier.phase === 'waiting' && s.ready > 0 && !count('pack');
+    !restoring(s, 'delivery') &&
+    !(s.work?.job.refit && restoring(s, 'kitchen')) &&
+    dispatchOpen(sim.p, s) &&
+    sh.courier.phase === 'waiting' &&
+    s.ready > 0 &&
+    !count('pack');
   function job(kind, to, i, extra) {
     w.job = { kind, to, i, ...extra };
     w.task = jobNames[kind] + (kind === 'serve' || kind === 'clean' ? i + 1 : '');
@@ -66,12 +73,18 @@ function assign(sim, sh, w) {
     return slots.sort((a, b) => score(a) - score(b))[0];
   }
   const supply = () => {
+    if (s.work?.job.refit && ['kitchen', 'counter'].includes(s.work.job.key)) return false;
     if (!canStock || !s.ready || s.stock >= passCap(s) || count('supply') + count('put') >= s.counter)
       return false;
     job('supply', station('kitchen'));
     return true;
   };
-  if (pending && s.stock > count('serve') && can('Wait tables')) {
+  if (
+    !(s.work?.job.refit && restoring(s, 'counter')) &&
+    pending &&
+    s.stock > count('serve') &&
+    can('Wait tables')
+  ) {
     job('serve', station('counter'), pending.seat, { guest: pending });
     return;
   }
@@ -80,7 +93,11 @@ function assign(sim, sh, w) {
     job('pack', station('kitchen'));
     return;
   }
-  const dirty = s.dirty.findIndex((d, i) => d && !reserved('clean', i));
+  if (s.spill && can('Clean') && !count('mop')) {
+    job('mop', spot(v, s.spill.x, s.spill.z));
+    return;
+  }
+  const dirty = restoring(s, 'wash') ? -1 : s.dirty.findIndex((d, i) => d && !reserved('clean', i));
   if (dirty !== -1 && can('Clean')) {
     job('clean', serviceSide(sim, v, dirty), dirty);
     return;
@@ -106,6 +123,11 @@ function finish(sim, sh, w) {
     w.task = jobNames[kind] + (kind === 'serve' ? j.i + 1 : '');
   }
   w.reach = sim.time;
+  if (j.kind === 'mop') {
+    if (!j.until) j.until = sim.time + 2.4;
+    if (sim.time < j.until) return;
+    s.spill = null;
+  }
   if (j.kind === 'supply' && s.ready) {
     w.load = Math.min(s.ready, passCap(s) - s.stock, 2 + Math.floor(s.training / 2));
     if (w.load > 0) {
@@ -148,6 +170,33 @@ function finish(sim, sh, w) {
 }
 export function runTeam(sim, sh, people, dt) {
   for (const w of sh.workers) {
+    const work = sh.s.work?.job;
+    if (
+      work &&
+      w.job &&
+      (work.key === 'style' ||
+        (work.key === 'table' && w.job.i === work.index) ||
+        (work.key === 'wash' && ['wash', 'clean'].includes(w.job.kind)) ||
+        (work.key === 'delivery' && w.job.kind === 'pack') ||
+        (work.refit &&
+          ((work.key === 'counter' && ['supply', 'serve', 'put'].includes(w.job.kind)) ||
+            (work.key === 'kitchen' && ['supply', 'pack', 'put'].includes(w.job.kind)))))
+    ) {
+      if (w.load > 0) {
+        if (w.job.kind === 'serve') sh.s.stock += w.load;
+        else sh.s.ready += w.load;
+      }
+      w.load = 0;
+      w.job = null;
+      w.path = null;
+      w.task = 'Moving clear';
+    }
+    if (restoring(sh.s, 'style')) {
+      w.task = 'Waiting outside renovation';
+      w.idle = true;
+      follow(sim, w, spot(sh.v, [-5, 5, -2.5, 2.5, 0][w.id], -4.51), sh.grid, people, 3, dt, 0.5);
+      continue;
+    }
     if (sim.time < w.available) continue;
     if (!w.job && (!w.retryJob || sim.time > w.retryJob)) {
       assign(sim, sh, w);

@@ -1,3 +1,5 @@
+import { setupBeach, drawBeach } from './shore.js';
+import { restoring, wcSide } from '../content/expansion.js';
 import { drawOvergrowth } from './overgrowth.js';
 import { startCrowd, endCrowd, distant } from './crowd.js';
 import { drawWork } from './work.js';
@@ -86,7 +88,7 @@ function character(kind, id, x, z, v, rank, angle) {
           : kind === 'owner'
             ? 0xb64428
             : v.ink;
-  const key = kind + '-' + (kind === 'guest' ? id % 12 : c) + '-' + rank;
+  const key = kind + '-' + (kind === 'guest' ? id % 12 : c + '-' + (id % 6)) + '-' + rank;
   const o = use(
     key,
     (p) =>
@@ -202,8 +204,30 @@ function chef(sh, i, dt) {
   );
   tool.scale.y = axis.length();
   tool.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
-  for (let j = 0; j < 3; j++) {
-    let t = (runtime.time * 0.88 + j / 3) % 1;
+  for (let j = 0; j < 5; j++) {
+    const f = 0.5 + 0.5 * Math.sin(runtime.time * 17 + j * 4.2);
+    const flame = use(
+      'fire' + (j % 2),
+      (p) =>
+        cyl(
+          p,
+          new T.MeshBasicMaterial({ color: j % 2 ? 0xffb300 : 0xff6120 }),
+          0,
+          0,
+          0,
+          0.11,
+          0.25,
+          0.06,
+        ),
+      x - 1.04 + j * 0.209,
+      h - 0.17,
+      surfaceZ + 0.293,
+    );
+    flame.scale.y = 0.66 + f * 1.06;
+    flame.rotation.z = 0.45 - f * 0.84;
+  }
+  for (let j = 0; j < 4; j++) {
+    let t = (runtime.time * 0.74 + j / 4) % 1;
     const steam = use(
       'steam',
       (p) =>
@@ -221,20 +245,96 @@ function chef(sh, i, dt) {
           1,
           1,
         ),
-      x - 0.62 + 0.129 * Math.cos(j * 5 + t * 3),
-      h + 0.23 + t * 0.58,
+      x - 0.62 + 0.192 * Math.cos(j * 5 + t * 3) + t * 0.24,
+      h + 0.23 + t * 1.14,
       surfaceZ + 0.055,
     );
-    steam.scale.setScalar(0.081 * Math.sin(t * Math.PI));
+    steam.scale.setScalar(0.152 * Math.sin(t * Math.PI));
     steam.scale.y *= 1.64;
   }
 }
 function stock(sh, dt) {
   const { v, s } = sh;
-  for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
+  if (restoring(s, 'style')) return;
+  const closed = (k) => s.work?.job.refit && restoring(s, k);
+  if (!closed('kitchen')) for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
+  if (s.counter && !closed('counter') && runtime.progress.till && inView(v.x + 8, v.z - 2.85)) {
+    const count = Math.min(5, Math.ceil(runtime.progress.till / 120));
+    for (let j = 0; j < count; j++)
+      use(
+        'cash',
+        (p) => {
+          const g = group(p);
+          box(g, 0x57b07b, 0, 0, 0, 0.434, 0.085, 0.214);
+          box(g, cream, 0, 0.006, 0, 0.098, 0.09, 0.224);
+          cyl(g, gold, 0.292, 0, 0.01, 0.077, 0.094);
+          return bake(g);
+        },
+        v.x + 8.29,
+        1.209 + j * 0.085,
+        v.z - 2.53,
+      ).rotation.y = j % 2 ? 0.14 : -0.06;
+  }
+  if (s.spill)
+    use(
+      'spill',
+      (p) => {
+        const g = group(p);
+        for (let j = 0; j < 7; j++)
+          oval(g, 0x99532d, 0.28 * Math.cos(j * 4), 0.012, 0.18 * Math.sin(j * 4), 0.13, 0.012, 0.14);
+        return bake(g);
+      },
+      v.x + s.spill.x,
+      0.07,
+      v.z + s.spill.z,
+    );
+  if (s.campaign > 0) {
+    for (const a of [-1, 1]) {
+      const t = runtime.time + a,
+        x = v.x + a * (4.63 + 2.54 * Math.sin(0.64 * t)),
+        z = v.z + 12.33 * wcSide(s);
+      if (!inView(x, z)) continue;
+      const angle = 1.14 * a * Math.cos(0.64 * t),
+        o = character('promoter', a + 4, x, z, v, 2, angle);
+      o.phase = t * 6;
+      o.gait = 0.78;
+      o.pose(dt, true);
+      const flyer = use(
+        'flyer',
+        (p) => {
+          const g = group(p);
+          box(g, cream, 0, 0, 0, 0.48, 0.37, 0.024);
+          box(g, 0xeb5526, 0, 0.076, 0.014, 0.47, 0.17, 0.022);
+          for (let i = 0; i < 2; i++) box(g, 0x18504b, 0, -0.061 - 0.049 * i, 0.014, 0.31, 0.026, 0.02);
+          return bake(g);
+        },
+        x + 0.48 * Math.sin(angle),
+        1.234 + 0.073 * Math.sin(t * 7),
+        z + 0.48 * Math.cos(angle),
+      );
+      flyer.rotation.set(-0.34, angle, 0.22 * Math.cos(t * 7));
+    }
+  }
+  for (const w of sh.workers)
+    if (w.job?.kind === 'mop') {
+      const mop = use(
+        'mop',
+        (p) => {
+          const g = group(p);
+          cyl(g, wood, 0, 0.755, 0, 0.032, 1.49);
+          box(g, 0x1c9996, 0, 0.068, 0, 0.567, 0.104, 0.23);
+          return bake(g);
+        },
+        w.x + 0.42 * Math.cos(runtime.time * 3),
+        0.046,
+        w.z + 0.36,
+      );
+      mop.rotation.z = 0.32 * Math.cos(runtime.time * 3);
+    }
   if (visuals.radius > 52) return;
   for (const key of ['ready', 'stock']) {
     const n = key === 'ready' ? s.cooks : s.counter;
+    if (!n || closed(key === 'ready' ? 'kitchen' : 'counter')) continue;
     for (let j = 0; j < s[key]; j++) {
       const k = Math.floor(j / n);
       const [u, t] = plan(v)[key === 'ready' ? 'kitchen' : 'counter'][j % n];
@@ -244,13 +344,14 @@ function stock(sh, dt) {
     }
   }
   s.tables.forEach((r, i) => {
-    if (!r) return;
+    if (!r || restoring(s, 'table', i)) return;
     const [x, z] = seatAt(v, i),
       a = v.x + x,
       b = v.z + z;
     if (!inView(a, b)) return;
     if (s.dirty[i]) drawMeal(-1, a, 1.107, b);
-    else if (sh.guests.some((g) => g.seat === i && g.stage === 'eat')) drawMeal(v.id, a, 1.111, b);
+    for (const g of sh.guests)
+      if (g.seat === i && g.stage === 'eat') drawMeal(v.id, g.x, 1.139, b - 0.08);
   });
 }
 function officeTeam(sh, dt) {
@@ -301,6 +402,7 @@ function route(sim, pad) {
 export function setup() {
   visuals.world = group(scene);
   grounds(visuals.world);
+  setupBeach(visuals.world);
   setupTraffic();
   deliveryVan();
   for (let i = 0; i < 10; i++) {
@@ -321,6 +423,10 @@ export function draw(sim, dt) {
       ? [
           s.style,
           s.work?.job.key,
+          s.work?.job.index,
+          s.restroom,
+          s.refits,
+          s.marketing,
           s.tables,
           s.kitchen,
           s.counter,
@@ -352,7 +458,7 @@ export function draw(sim, dt) {
       continue;
     stock(sh, dt);
     officeTeam(sh, dt);
-    for (const a of sh.guests) walking(a, v, s, dt, []);
+    for (const a of sh.guests) if (a.stage !== 'washroom' || !a.outAt) walking(a, v, s, dt, []);
     for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
   }
   if (p.shops.length) walking(sim.player, venues[0], p.shops[0], dt, p.bag);
@@ -367,6 +473,7 @@ export function draw(sim, dt) {
   route(sim, drawSite(visuals.world, sim));
   icons[0].visible = p.shops.length > 0;
   traffic();
+  drawBeach(sim, dt);
   const x = visuals.cameraTarget.x,
     z = visuals.cameraTarget.y;
   sun.position.set(x - 10, 26, z + 13);

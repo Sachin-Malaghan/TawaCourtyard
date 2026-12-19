@@ -1,3 +1,4 @@
+import { extras, coast, wcSide } from './expansion.js';
 import { pricedPlot, plan, seatAt } from './layouts.js';
 import { venues, crew } from './venues.js';
 
@@ -22,8 +23,9 @@ export const helperOrders = 3;
 export const learningService = (s) =>
   s?.id === 0 && isOpen(s) && s.server === false && s.selfServed < helperOrders;
 
-export const recruiting = (k) => ['cook', 'server', 'hire', 'manager', 'hr'].includes(k);
+export const recruiting = (k) => ['cook', 'server', 'hire', 'manager', 'hr', 'marketing'].includes(k);
 export const gridKeys = [
+  ...Object.keys(extras),
   'kitchen',
   'counter',
   'table',
@@ -104,7 +106,13 @@ export function siteFor(job) {
     layout = plan(v);
   const { key, index } = job;
   let at, walk;
-  if (key === 'land') {
+  if (key in coast) {
+    const [, , , x, z, u, t] = coast[key];
+    return { at: { x, z }, pad: { x: u, z: t } };
+  } else if (key === 'restroom') {
+    at = [-8.25, wcSide(v) * 9.5];
+    walk = [-9.65, wcSide(v) * 9];
+  } else if (key === 'land') {
     at = walk = [0, 0];
   } else if (key === 'clean') {
     at = walk = [
@@ -114,7 +122,7 @@ export function siteFor(job) {
       [-5.15, 0.45],
     ][index];
   } else if (key === 'kitchen' || key === 'counter') {
-    at = layout[key][index];
+    at = layout[key][Math.min(index, 2)];
     walk = [at[0], at[1] + 1.34];
   } else if (key === 'table') {
     at = seatAt(v, index);
@@ -130,13 +138,10 @@ export function siteFor(job) {
     walk = at;
   } else if (key === 'cook') {
     at = layout.kitchen[index];
-    walk = [at[0] + (at[0] > 3 ? -2.46 : 2.46), -4.76];
-  } else if (key === 'server') {
-    at = [4.7, -0.15];
-    walk = at;
+    walk = [at[0], at[1] + 1.39];
   } else {
     at = [-8, -6.65];
-    walk = [-5.85, -0.32];
+    walk = [-8, -4.17];
   }
   const world = ([x, z]) => ({ x: v.x + x, z: v.z + z });
   return { at: world(at), pad: world(walk) };

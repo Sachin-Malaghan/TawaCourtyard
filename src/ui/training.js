@@ -80,7 +80,10 @@ export function workList(m) {
     if (task)
       button(host, task.starter ? task.name : 'Help clear · −25s', () => m.walk(task), 'wide hot');
   }
-  copy(host, 'You can leave the site. Work continues while you play elsewhere or close the game.');
+  copy(
+    host,
+    'You can leave the site. Work continues on other plots while you play. Leaving the game pauses all timers.',
+  );
   if (p.shops.length > 1) button(host, 'Visit first restaurant', () => m.visit(0));
   button(host, 'Back to game', m.close);
 }

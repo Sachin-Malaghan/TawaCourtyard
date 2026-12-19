@@ -1,10 +1,12 @@
 import { T, camera, $ } from '../art/engine.js';
 import { interfaceState as ui } from '../core/session.js';
 import { isOpen, siteFor, learningService } from '../content/opening.js';
-import { clock, cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
+import { cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
 import { seatAt } from '../content/layouts.js';
 
 import { canPlace } from './items.js';
+import { compact, notify } from './components.js';
+import { collect } from '../sim/shift.js';
 import { menu, walkToJob } from './menus.js';
 
 // One projected marker per visible point, shared between frames. Their positions
@@ -49,7 +51,7 @@ export function drawMarkers(sim) {
         'work-clock',
         atTimer,
         land ? 1.87 : 2.52,
-        durationText(remaining(w, Math.max(clock(), sim.now))),
+        durationText(remaining(w, sim.now)),
         null,
       );
       const job = cleanupJob(s);
@@ -95,8 +97,45 @@ export function drawMarkers(sim) {
         );
       }
     }
+    if (
+      !['style', 'counter'].includes(w?.job.key) &&
+      s.counter &&
+      sim.p.till &&
+      ui.mode !== 'land' &&
+      s.id === ui.focus
+    ) {
+      pin(
+        'till-' + s.id,
+        'till-pin',
+        { x: v.x + 8, z: v.z - 2.85 },
+        2.04,
+        compact(sim.p.till),
+        () => collect(sim),
+        'Collect shared till ' + compact(sim.p.till),
+      );
+    }
+    if (s.campaign > 0 && ui.mode !== 'land')
+      pin(
+        'ads-' + s.id,
+        'work-clock',
+        { x: v.x, z: v.z + (s.id < 3 ? -12.5 : 12.5) },
+        2.5,
+        'Flyers ' + durationText(s.campaign),
+      );
     for (const g of sh.guests) {
-      if (g.vip) pin('vip-' + g.id, 'vip-pin', g, g.sitting ? 1.91 : 2.18, 'VIP');
+      if (g.vip && !['dining', 'land'].includes(ui.mode) && !['leave', 'washroom'].includes(g.stage))
+        pin(
+          'vip-' + g.id,
+          'vip-pin' + (s.vipFirst ? ' priority' : ''),
+          g,
+          g.sitting ? 2.41 : 2.36,
+          (s.vipFirst ? '★ ' : '') + 'VIP ×' + Number(g.rate.toFixed(2)),
+          () => {
+            s.vipFirst = !s.vipFirst;
+            notify(s.vipFirst ? 'VIP priority enabled' : 'Normal queue restored');
+          },
+          'Toggle VIP priority for ' + v.name,
+        );
       if (ui.mode !== 'land' && g.paid && sim.time - g.received < 1.45)
         pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+₹' + g.paid);
     }

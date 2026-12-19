@@ -1,7 +1,8 @@
+import { cafeLevel, refinements, refinable } from '../content/expansion.js';
 import { openingPlan } from '../content/opening.js';
 import { isOpen, balanceDue, openingStep } from '../content/opening.js';
 import { venues, rank, fixtureInfo, maxRank } from '../content/venues.js';
-import { firstAt, seatAt, fixturesAt, materialName } from '../content/layouts.js';
+import { firstAt, seatAt, tableWidth, fixturesAt, materialName } from '../content/layouts.js';
 import { durationText, secondsFor, clearing } from '../content/projects.js';
 import { project, quote, level, orderValue, dispatchOpen } from '../core/economy.js';
 import { reputation } from '../core/revenue.js';
@@ -21,7 +22,8 @@ export function pickFixture(p, s, x, z) {
   for (let i = 0; i < s.tables.length; i++)
     if (s.tables[i]) {
       const [a, b] = seatAt(v, i);
-      if (Math.abs(u - a) < 1.14 && Math.abs(t - b) < 0.88) return { key: 'table', index: i };
+      if (Math.abs(u - a) < Math.max(1.14, tableWidth(v, s.tables[i]) * 0.5) && Math.abs(t - b) < 0.88)
+        return { key: 'table', index: i };
     }
   for (const key of ['kitchen', 'counter']) {
     if (fixturesAt(s, key).some(([a, b]) => Math.abs(u - a) < 1.8 && Math.abs(t - b) < 0.82))
@@ -64,8 +66,21 @@ export function itemPanel(m, item) {
     button(host, 'Walk here', () => m.visit(s.id));
   }
   if (table && r) copy(host, 'Current table bonus · ' + 18 * (r - 1) + '% per meal');
-  if (r >= maxRank(key)) {
-    copy(host, 'Fully upgraded.');
+  if (table && r)
+    copy(
+      host,
+      r +
+        ' seat' +
+        (r === 1 ? '' : 's') +
+        ' · ' +
+        (r < 4
+          ? 'Next upgrade adds one seat.'
+          : 'Premium four-seat booth. Further refits improve earnings.'),
+    );
+  if (lot)
+    copy(host, 'Café level ' + cafeLevel(s) + ' · Earn levels with orders, staff and facilities.');
+  if (r >= maxRank(key) && !refinable(key)) {
+    copy(host, 'In service.');
     button(host, 'Back to game', m.close);
     return;
   }
@@ -74,21 +89,31 @@ export function itemPanel(m, item) {
   const can = !!job && (!table || r || canPlace(s, index));
   const amount = job ? balanceDue(s, job) : q.cost;
   const seconds = free ? 0 : secondsFor(job || { id: s.id, key, index }, level(p));
-  const next = materialName(v, key, r + 1) || name;
-  if (can || isOpen(s) || r) {
-    const label = table
-      ? r
-        ? 'Upgrade table'
-        : 'Build table'
-      : lot
-        ? 'Upgrade interior'
-        : r
-          ? 'Upgrade ' + name.toLowerCase()
-          : 'Build ' + name.toLowerCase();
+  const next = job?.refit
+    ? 'Refit ' + (1 + refinements(s, key, index)) + ' · +3% base earnings'
+    : materialName(v, key, r + 1) || name;
+  if (can || (!q.lock && (isOpen(s) || r))) {
+    const label = job?.refit
+      ? 'Premium refit'
+      : table
+        ? r
+          ? 'Upgrade table'
+          : 'Build table'
+        : lot
+          ? 'Upgrade interior'
+          : r
+            ? 'Upgrade ' + name.toLowerCase()
+            : 'Build ' + name.toLowerCase();
     card(
       host,
       next,
-      (table ? (r ? 'Adds 18% per order' : 'Seats one more guest') : fixtureInfo[key][1]) +
+      (job?.refit
+        ? 'Café improvement'
+        : table
+          ? r
+            ? r + 1 + ' seats · +18% per order'
+            : 'Seats one more guest'
+          : fixtureInfo[key][1]) +
         ' · ' +
         durationText(seconds),
       free ? 'Free' : money(amount),
@@ -119,7 +144,12 @@ export function itemPanel(m, item) {
           ? q.lock
           : 'Finish opening this restaurant to upgrade it.',
     );
-  if (isOpen(s) && ['kitchen', 'counter'].includes(key))
+  if (
+    isOpen(s) &&
+    !s.work?.job.refit &&
+    s.work?.job.key !== 'style' &&
+    ['kitchen', 'counter'].includes(key)
+  )
     button(host, key === 'kitchen' ? 'Pick up food' : 'Stock the counter', () =>
       m.route(firstAt(v, key, key === 'kitchen' ? 1.26 : -1.26)),
     );

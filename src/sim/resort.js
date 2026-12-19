@@ -1,0 +1,31 @@
+import { cafeLevel } from '../content/expansion.js';
+export function advertise(p, s, free = false) {
+  if (!s.marketing || s.campaign > 0 || s.work?.job.key === 'style') return false;
+  const price = campaignPrice(s);
+  if (!free && p.cash < price) return false;
+  if (!free) p.cash -= price;
+  s.campaign = 90;
+  return true;
+}
+export const campaignPrice = (s) => Math.min(155, 32 + 3 * cafeLevel(s));
+export const resortRates = {
+  terrace: { time: 16, income: 60, name: 'Beach dining' },
+  pool: { time: 22, income: 88, name: 'Swim passes' },
+  lodge: { time: 58, income: 360, name: 'Cottage stays' },
+};
+export function resortTick(p, dt) {
+  const s = p.shops[0];
+  if (!s?.beach) return;
+  s.bookings ??= {};
+  for (const [key, rate] of Object.entries(resortRates)) {
+    if (!s[key]) continue;
+    const booking = (s.bookings[key] ??= { elapsed: 0, visits: 0, total: 0 });
+    booking.elapsed += dt;
+    if (booking.elapsed < rate.time) continue;
+    booking.elapsed -= rate.time;
+    booking.visits++;
+    booking.total += rate.income;
+    p.till += rate.income;
+    p.sales += rate.income;
+  }
+}

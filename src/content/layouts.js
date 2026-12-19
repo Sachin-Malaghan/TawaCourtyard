@@ -27,7 +27,7 @@ const plans = [
     style: ['Street tiles', 'Checkerboard', 'Festival diner'],
   },
   {
-    name: 'Tea courtyard',
+    name: 'Marigold tea salon',
     tables: [
       [-4.6, 2.72],
       [4.6, 2.72],
@@ -46,10 +46,10 @@ const plans = [
       [4.8, -2.85],
       [0, -2.14],
     ],
-    table: ['Tea stool', 'Cane salon', 'Royal settee'],
+    table: ['Tea stool', 'Cane loveseat', 'Velvet banquette'],
     cook: ['Kettle', 'Brass samovars', 'Palace tea bar'],
     pass: ['Tea chest', 'Porcelain counters', 'Scalloped bar'],
-    style: ['Ochre clay', 'Lotus courtyard', 'Marigold palace'],
+    style: ['Walnut and jade', 'Brass and terrazzo', 'Emerald salon'],
   },
   {
     name: 'Banana leaf hall',
@@ -161,11 +161,24 @@ export const firstAt = (v, key, dz = 0) => {
   return { x: v.x + x, z: v.z + z + dz };
 };
 export function materialName(v, key, rank) {
+  if (key === 'table' && rank === 4)
+    return [
+      'Brass diner booth',
+      'Emerald velvet suite',
+      'Carved teak suite',
+      'Rose marble suite',
+      'Copper supper suite',
+      'Gilded honeycomb suite',
+    ][v.id];
   const names = plan(v)[key === 'kitchen' ? 'cook' : key === 'counter' ? 'pass' : key];
   return names?.[rank - 1];
 }
 export const tableWidth = (v, rank) =>
-  [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank);
+  rank === 4
+    ? 3.15
+    : rank === 3
+      ? 2.38
+      : [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank);
 export function pricedPlot(v) {
   const land = v.id ? Math.round((v.cost * 0.55) / 5) * 5 : 350;
   return { land, open: v.id ? v.cost - land : 150 };

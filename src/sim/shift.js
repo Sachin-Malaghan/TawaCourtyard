@@ -1,3 +1,4 @@
+import { resortTick } from './resort.js';
 import { clearing, cleanupJob } from '../content/projects.js';
 
 import { clock } from '../content/projects.js';
@@ -18,13 +19,14 @@ import {
   orderValue,
   credit,
 } from '../core/economy.js';
-import { diners, serve } from './guests.js';
+import { restoring } from '../content/expansion.js';
+import { diners, serve, waitingGuests } from './guests.js';
 import { runTeam, staff, nearSeat } from './team.js';
 
 export function initialize(p, effect = () => {}) {
   const sim = {
     time: 0,
-    now: clock(),
+    now: p.playTime ?? clock(),
     p,
     player: actor({ x: -2.5, z: -0.8 }, 'owner', 0),
     shifts: [],
@@ -125,7 +127,7 @@ function owner(sim, all, dt) {
   if (sim.time < sim.nextAction) return;
   for (const sh of sim.shifts) {
     const { v, s } = sh;
-    if (!isOpen(s)) continue;
+    if (!isOpen(s) || restoring(s, 'style')) continue;
     if (Math.abs(v.x - o.x) > 11.8 || Math.abs(v.z - o.z) > 10) continue;
     const close = (x, z, d = 1.9) => distance(o, spot(v, x, z)) < d;
     const kitchen = fixturesAt(s, 'kitchen')
@@ -141,15 +143,24 @@ function owner(sim, all, dt) {
       (hasLead(p, s) && !(sim.manualUntil > sim.time))
     )
       continue;
-    const waiting = sh.guests.find((g) => g.stage === 'wait' && distance(g, o) < 2.45);
-    const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.42);
+    if (s.spill && close(s.spill.x, s.spill.z, 0.95) && !sim.goal) {
+      s.spill = null;
+      sim.effect('cleanfloor', o);
+    }
+    const waiting = waitingGuests(sh).find((g) => distance(g, o) < 2.55);
+    if (
+      s.work?.job.refit &&
+      ((counter && restoring(s, 'counter')) || (kitchen && restoring(s, 'kitchen')))
+    )
+      continue;
+    const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.55);
     const index = p.bag.indexOf(s.id);
     const trigger = () => {
       sim.nextAction = sim.time + 0.24;
       o.reach = sim.time;
     };
     if (close(8, -2.85) || counter) collect(sim);
-    if (close(-8, -2.85) && p.bag.includes(-1)) {
+    if (!restoring(s, 'wash') && close(-8, -2.85) && p.bag.includes(-1)) {
       p.bag.splice(p.bag.indexOf(-1), 1);
       trigger();
     } else if (index >= 0 && waiting && (!solo || plated)) {
@@ -184,7 +195,7 @@ function owner(sim, all, dt) {
       p.bag.push(s.id);
       p.plated = s.id;
       trigger();
-    } else if (dirty >= 0 && p.bag.length < bagCap(p)) {
+    } else if (!restoring(s, 'wash') && dirty >= 0 && p.bag.length < bagCap(p)) {
       p.bag.push(-1);
       s.dirty[dirty] = false;
       trigger();
@@ -237,6 +248,7 @@ export function tick(sim, dt) {
   sim.time += dt;
   sim.now += dt;
   if (finishDue(sim)) refresh(sim);
+  resortTick(sim.p, dt);
   if (!sim.p.shops.length) return;
   const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
   for (const actor of all) startMotion(actor);
@@ -247,7 +259,12 @@ export function tick(sim, dt) {
     const people = [...sh.guests, ...sh.workers];
     if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
       people.push(sim.player);
-    if (s.ready < kitchenCap(s)) {
+    if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
+    if (
+      !restoring(s, 'style') &&
+      !(restoring(s, 'kitchen') && s.work.job.refit) &&
+      s.ready < kitchenCap(s)
+    ) {
       sh.production += (dt * s.cooks * (1 + 0.06 * sim.p.skill)) / 2.9;
       if (sh.production >= 1) {
         s.ready++;
@@ -257,7 +274,7 @@ export function tick(sim, dt) {
     if (!isOpen(s)) continue;
     diners(sim, sh, people, dt);
     runTeam(sim, sh, people, dt);
-    delivery(sim, sh, dt);
+    if (!restoring(s, 'style') && !restoring(s, 'delivery')) delivery(sim, sh, dt);
   }
   for (const o of all) endMotion(o, dt);
   if (level(sim.p) !== sim.lv) {

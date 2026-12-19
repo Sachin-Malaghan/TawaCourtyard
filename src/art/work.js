@@ -1,6 +1,6 @@
 import { T, box, cyl, oval, group, steel, cream, gold, wood, bake } from './engine.js';
 import { siteFor } from '../content/opening.js';
-import { remaining } from '../content/projects.js';
+import { remaining, clearedFraction, debris } from '../content/projects.js';
 const sites = [];
 const yellow = 0xf0a52e,
   rubber = 0x23353a;
@@ -47,9 +47,27 @@ function sweeper(root) {
     }
     return bake(patch);
   });
+  const dust = Array.from({ length: 9 }, () => oval(vehicle, 0xdeb471, 0, 0, 0, 0.11, 0.11));
   return (t, r, work) => {
-    vehicle.position.set(7.6 * Math.sin(t * 0.44), 0, -6.85 + 1.08 * Math.sin(t * 0.88));
-    vehicle.rotation.y = Math.atan2(Math.cos(t * 0.44), 0.28 * Math.cos(t * 0.88));
+    const k = Math.min(3, Math.floor(4 * r)),
+      f = r * 4 - k,
+      [x, z] = debris[k],
+      [px, pz] = k ? debris[k - 1] : [0, 0];
+    const dir = Math.sign(x);
+    const fraction = Math.min(1, f / 0.77);
+    const u = (k ? px - Math.sign(px) * 1.4 : 0) * (1 - fraction) + (x - dir * 2.63) * fraction;
+    vehicle.position.set(
+      u + dir * 1.4 * Math.max(0, (f - 0.77) / 0.23),
+      0,
+      pz + (z - pz) * fraction + 0.38 * Math.sin(4 * Math.PI * f),
+    );
+    vehicle.rotation.y = Math.atan2(x - px, (z - pz) * (1 - fraction));
+    dust.forEach((o, j) => {
+      const a = (j / 9 + t * 1.45) % 1;
+      o.position.set(0.78 * Math.sin(j * 4), 0.16 + a * 0.55, 0.75 - a * 1.45);
+      o.scale.setScalar(0.133 * (1 - a));
+    });
+
     brushes[0].rotation.y = t * 10;
     brushes[1].rotation.y = -t * 10;
     beacon.visible = Math.sin(9 * t) > 0.05;
@@ -87,7 +105,9 @@ function fitters(root) {
     const key = work.job.key,
       plumbing = key === 'wash';
     const lift =
-      (key === 'table' && work.job.token.endsWith('-0')) ||
+      key === 'table' ||
+      key === 'restroom' ||
+      ['pool', 'lodge', 'poolPlot', 'beach', 'terrace'].includes(key) ||
       key === 'style' ||
       work.job.step !== undefined ||
       ['kitchen', 'counter'].includes(key)
@@ -135,7 +155,7 @@ export function drawWork(world, sim) {
     fx.clear.visible = land;
     fx.build.visible = !land;
     const t = sim.time + s.id,
-      r = 1 - remaining(w, sim.now) / w.seconds;
+      r = land ? clearedFraction(sim, s) : 1 - remaining(w, sim.now) / w.seconds;
     if (land) fx.sweep(t, r, w);
     else fx.fit(t, r, w);
   }

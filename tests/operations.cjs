@@ -153,7 +153,12 @@ let queued = 0;
 for (let i = 0; i < 9000; i++) {
   tick(test, 0.025);
   queued = Math.max(queued, sh.guests.filter((g) => g.stage === 'queue' && g.path.length === 0).length);
-  const seats = sh.guests.filter((g) => g.seat !== undefined).map((g) => g.seat);
+  const seats = sh.guests
+    .filter((g) => g.seat !== undefined)
+    .map((g) => {
+      assert.ok(g.chair >= 0 && g.chair < sh.s.tables[g.seat]);
+      return g.seat + '-' + g.chair;
+    });
   assert.equal(seats.length, new Set(seats).size);
 }
 assert.ok(queued >= 2);

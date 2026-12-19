@@ -1,11 +1,11 @@
 {
   "name": "tawa-courtyard",
   "private": true,
-  "version": "0.15.0",
+  "version": "0.16.0",
   "description": "An offline café and estate management game",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/operations.cjs && node tests/first-shift.cjs && node tests/completions.cjs && node tests/projects.cjs && node tests/gameplay.cjs && node tests/flow.cjs && node tests/street.cjs && node tests/grid-touch.cjs && node tests/land-view.cjs && node tests/inspection.cjs && node tests/mobile.cjs",
+    "test": "node tests/operations.cjs && node tests/first-shift.cjs && node tests/completions.cjs && node tests/projects.cjs && node tests/gameplay.cjs && node tests/flow.cjs && node tests/street.cjs && node tests/grid-touch.cjs && node tests/land-view.cjs && node tests/inspection.cjs && node tests/mobile.cjs && node tests/resort.cjs && node tests/resort-view.cjs",
     "format": "prettier --write src tests build.cjs"
   },
   "devDependencies": {

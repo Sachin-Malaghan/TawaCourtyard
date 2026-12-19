@@ -84,11 +84,15 @@ function floor(v, s) {
         }
         break;
       case 1:
-        tiles(c, r === 1 ? ['#c66d3b', '#d98a4d'] : ['#c6814f', '#bf6131'], 128);
-        ornate(c, w / 2, h * 0.435, 152 + r * 17, '#872620', r === 3 ? '#ffbf37' : '#eb8736', 16);
+        tiles(
+          c,
+          r === 1 ? ['#dbc69c', '#ecdabd'] : r === 2 ? ['#c6dfcd', '#ebedda'] : ['#dfefe1', '#b7cdba'],
+          128,
+        );
+        ornate(c, w / 2, h * 0.435, 152 + r * 17, '#194438', r === 3 ? '#ffbf37' : '#eb8736', 16);
         if (r > 1)
           for (let i = 0; i < 24; i++)
-            for (const y of [19, 1004]) ornate(c, 22 + i * 42.6, y, 18, '#773715', accent, 6);
+            for (const y of [19, 1004]) ornate(c, 22 + i * 42.6, y, 18, '#1d5441', accent, 6);
         break;
       case 2:
         c.fillStyle = '#efdeb5';

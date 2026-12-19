@@ -17,7 +17,9 @@ import { runtime, visuals } from '../core/session.js';
 
 import { vehicle } from './vehicles.js';
 
-export function highStreet(p) {
+export function highStreet(root) {
+  const p = group(root, 0, 0, 32.3);
+  p.rotation.y = Math.PI;
   const asphalt = grain('asphalt', '#384452', '#0c1623', 0);
   box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
   for (let side of [-1, 1]) {
@@ -76,7 +78,7 @@ export function traffic() {
     const x = dir * (((offset + distance) % length) - length / 2);
     g.visible =
       Math.abs(x - visuals.cameraTarget.x) < Math.max(22, visuals.radius * camera.aspect * 0.65 + 5);
-    g.position.set(x, -0.135, -11.72 - lane * 3.02);
+    g.position.set(x, -0.135, 44.02 + lane * 3.02);
     if (!g.visible) continue;
     for (const pair of axles) pair.rotation.z = -distance / radius;
   }

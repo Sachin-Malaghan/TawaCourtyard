@@ -1,3 +1,4 @@
+import { cafeLevel } from '../content/expansion.js';
 import { objective } from './objectives.js';
 import { isOpen, milestones, learningService } from '../content/opening.js';
 import { originOf, venues } from '../content/venues.js';
@@ -71,9 +72,18 @@ export function hud(sim) {
   }
   text(
     'stage',
-    (state.sandbox ? 'TEST · ' : '') + (isOpen(s) ? venues[s.id].dish : 'Preparing to open'),
+    (state.sandbox ? 'TEST · ' : '') +
+      (isOpen(s)
+        ? venues[s.id].dish + (s.server ? ' · Café ' + cafeLevel(s) : '')
+        : 'Preparing to open'),
   );
-  text('location', ui.mode === 'land' ? 'Tawa Courtyard' : venues[s.id].name);
+  const coastal = ['shore', 'resort'].includes(ui.mode);
+  if (coastal)
+    text(
+      'stage',
+      (state.sandbox ? 'Test · ' : '') + (p.shops[0]?.beach ? 'Beach & lodging' : 'Coastal preview'),
+    );
+  text('location', coastal ? 'Seafront' : ui.mode === 'land' ? 'Tawa Courtyard' : venues[s.id].name);
   text('balance', state.unlimited ? '₹ ∞' : compact(p.cash));
   html('collect', icon('cash') + 'Collect ' + compact(p.till));
   $('#collect').classList.toggle('hot', !!p.till);

@@ -7,6 +7,8 @@ export function durationText(seconds) {
   return Math.floor(whole / 60) + ':' + String(whole % 60).padStart(2, '0');
 }
 export function secondsFor(job, lv) {
+  if (['beach', 'lodge', 'pool', 'poolPlot', 'terrace'].includes(job.key))
+    return job.key === 'beach' ? 90 : 60;
   if (job.key === 'land') return 120 + 15 * Math.max(0, lv - 1);
   if (recruiting(job.key)) return 0;
   if (!job.id && job.step !== undefined) return job.key === 'table' ? 5 : [7, 6, 5, 5, 6][job.step] || 0;
@@ -35,4 +37,16 @@ export function workLabel(work) {
       : work.job.key === 'style'
         ? 'Refitting interior'
         : 'Building ' + work.job.name.toLowerCase();
+}
+
+export const debris = [
+  [-7.15, -5.4],
+  [7.7, -4.5],
+  [6.7, 5.45],
+  [-7.7, 4.85],
+];
+export function clearedFraction(sim, s) {
+  const r = 1 - remaining(s.work, sim.now) / s.work.seconds;
+  const task = sim.cleaning;
+  return task?.job.id === s.id && task.job.starter ? Math.min(1, r + ((1 - r) * task.elapsed) / 1.6) : r;
 }

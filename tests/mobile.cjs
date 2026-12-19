@@ -129,8 +129,13 @@ const { chromium } = require('playwright'),
     assert.match(await p.locator('#content').innerText(), /guests will wait/);
     await tap('dismiss');
     await shot('Solo-shift');
-    await p.locator('.action-arrow').tap();
     const seen = new Set();
+    const initialHint = await p.locator('#hint').innerText();
+    if (initialHint.startsWith('Stock the billing')) {
+      seen.add(initialHint);
+      await shot('Stock-counter');
+    }
+    await p.locator('.action-arrow').tap();
     for (let i = 0; i < 95; i++) {
       await p.waitForTimeout(850);
       const hint = await p.locator('#hint').innerText();
@@ -167,7 +172,7 @@ const { chromium } = require('playwright'),
     await tap('goal');
     await p.waitForTimeout(1400);
     await tap('pause');
-    await btn('Developer · Test mode');
+    await tap('masterKey');
     await btn('Start test mode');
     await shot('Developer');
     await p.getByLabel('Test level').selectOption('12');
@@ -180,7 +185,7 @@ const { chromium } = require('playwright'),
     });
     await tap('build');
     await btn('Table 3');
-    assert.match(await p.locator('#content').innerText(), /LEVEL 1 OF 3/);
+    assert.match(await p.locator('#content').innerText(), /LEVEL 1 OF 4/);
     await shot('Table-upgrade');
     await tap('dismiss');
     assert.equal(await p.locator('#boost').count(), 0);

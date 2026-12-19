@@ -1,0 +1,82 @@
+export const coast = {
+  beach: ['Beach lease', 'Secure the shoreline for your six cafés.', 5200, 0, -9.8, 0, -7.8],
+  terrace: ['Beach dining', 'Build shaded open-air tables and sun loungers.', 2900, 0, -15, 0, -11.9],
+  poolPlot: ['Waterfall lot', 'Purchase the west lot beside the falls.', 3700, -24, -13, -17.8, -12],
+  pool: ['Swimming pool', 'Build a guest pool and sun deck.', 4900, -25, -15, -19.5, -14],
+  lodge: [
+    'Beach cottages',
+    'Build three cottages and take overnight bookings.',
+    6800,
+    23,
+    -15,
+    23,
+    -11.75,
+  ],
+};
+export const coastKeys = Object.keys(coast);
+export const extras = {
+  restroom: [
+    'Paid washroom',
+    'Build a private washroom near the exit. The fee grows with café level.',
+    145,
+  ],
+  marketing: ['Hire promoters', 'Send a team to the promenade to hand out flyers.', 180],
+  ...coast,
+};
+export const capacity = (r) => Math.min(4, r || 0);
+export const chairOffset = (r, k = 0) => (k - (capacity(r) - 1) / 2) * 0.79;
+export const restoring = (s, key, i) =>
+  s.work?.job.key === key && (i === undefined || s.work.job.index === i);
+export const cafeLevel = (s) =>
+  1 +
+  Math.floor((s.orders || 0) / 18) +
+  Number(s.tables.filter(Boolean).length >= 3) +
+  Number(s.cooks >= 2) +
+  Number(s.style >= 2);
+export const finishKey = (k, i) => (k === 'table' ? 'table' + i : k);
+export const refinable = (k) => ['table', 'style', 'counter', 'wash', 'kitchen', 'delivery'].includes(k);
+export const refinements = (s, k, i) => s.finish?.[finishKey(k, i)] || 0;
+export const nextRefit = (s, k, i) => 5 + 2 * refinements(s, k, i);
+export const wcSide = (s) => (s.id < 3 ? -1 : 1);
+export const fee = (s) => 6 + Math.min(12, cafeLevel(s) - 1);
+export function expansionLock(p, s, key, r, i, refit) {
+  const local = cafeLevel(s);
+  if (s.work) return 'Finish current work';
+  if (refit) {
+    if (local < nextRefit(s, key, i)) return 'Café level ' + nextRefit(s, key, i);
+    if (s.style < 3 && key !== 'style') return 'Renovate interior to rank 3';
+    if (!s.hr) return 'Hire HR';
+  }
+  if (key === 'table' && r >= 3 && (s.style < 2 || s.cooks < 2 || s.counter < 2 || local < 4))
+    return 'Café 4 · Interior 2 · 2 cooks and counters';
+  if (key === 'style' && r >= 2 && (s.tables.filter(Boolean).length < 3 || !s.manager))
+    return '3 tables and a manager';
+  if (key === 'marketing' && (!s.hr || s.tables.filter((t) => t >= 2).length < 2))
+    return 'HR and two upgraded tables';
+  if (key === 'restroom' && (!s.manager || s.tables.filter(Boolean).length < 2))
+    return 'Manager and two tables';
+  if (key in coast) {
+    if (s.id !== 0) return 'Visit Tawa House';
+    if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
+      return '6 cafés at level 3 with servers';
+    const requires = { terrace: 'beach', poolPlot: 'terrace', pool: 'poolPlot', lodge: 'terrace' }[key];
+    if (requires && !s[requires]) return coast[requires][0] + ' first';
+  }
+  return '';
+}
+export function names(k, r, i, refit = false) {
+  const noun = {
+    table: 'Table ' + (i + 1),
+    counter: 'Billing counter',
+    kitchen: 'Cooking station',
+    wash: 'Dishwashing sink',
+    style: 'Café interior',
+    delivery: 'Courier desk',
+  }[k];
+  if (refit) return 'Refit ' + noun.toLowerCase();
+  if (k === 'table')
+    return r ? 'Table ' + (i + 1) + ' · ' + (r + 1) + ' seats' : 'Build table ' + (i + 1);
+  if (k === 'counter' || k === 'kitchen') return noun + ' ' + (r + 1);
+  if (noun) return 'Upgrade ' + noun.toLowerCase();
+  return extras[k]?.[0];
+}

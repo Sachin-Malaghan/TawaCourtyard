@@ -1,4 +1,5 @@
 import { plotInProgress } from '../content/opening.js';
+import { restoring, wcSide } from '../content/expansion.js';
 import { foundation, outlines } from './sites.js';
 import { bake, box, cream, cyl, gold, group, oval, shadow, sign, wood } from './engine.js';
 import { office } from './furniture.js';
@@ -27,9 +28,35 @@ export function building(parent, p, v) {
   if (s.work?.job.key !== 'land') outlines(part, s);
   kitchen(part, v, s);
   s.tables.forEach((r, i) => {
-    if (r) table(part, v, i, r, s.style);
+    if (r && !restoring(s, 'table', i)) table(part, v, i, r, s.style);
   });
-  if (hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
+  if (s.restroom) {
+    const z = wcSide(s) * 9.66;
+    box(part, v.ink, -8.25, 1.23, z, 2.16, 2.5, 1.46);
+    box(part, cream, -8.25, 2.58, z, 2.37, 0.19, 1.63);
+    for (let a of [-1, 1]) {
+      box(part, wood, -8.25, 1.11, z + a * 0.74, 1.26, 2.14, 0.07);
+      box(part, gold, -7.84, 1.13, z + a * 0.8, 0.074, 0.24, 0.07);
+    }
+    sign(part, 'WC', -8.25, 2.28, z + 0.84, 1.37, 0.53);
+  }
+  if (s.style >= 2) {
+    for (const side of [-1, 1]) {
+      const u = side * 11.31;
+      for (let j = -1; j <= 2; j++) {
+        const z = j * 3.24;
+        box(part, v.ink, u, 0.56, z, 0.21, 1.18, 3.23);
+        box(part, s.style === 3 ? gold : wood, u, 1.18, z, 0.26, 0.07, 3.25);
+        for (let i = -2; i <= 2; i++) box(part, wood, u, 0.59, z + 0.62 * i, 0.233, 1.09, 0.06);
+        if (s.style === 3) {
+          box(part, wood, u, 1.38, z, 0.28, 2.76, 0.32);
+          oval(part, gold, u, 2.82, z, 0.17, 0.22);
+        }
+      }
+    }
+  }
+  if (s.counter && !hasLead(p, s)) sign(part, 'STAFF', -8, 1.95, -5.64, 1.6, 0.46);
+  if (s.counter || hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
   if (hasLead(p, s))
     sign(part, hasHR(p, s) ? 'HR  /  OFFICE' : 'OFFICE', -7.924, 2.06, -8.01, 2.16, 0.5);
   if (dispatchOpen(p, s)) sign(part, 'DELIVERY', 8, 2.05, -7.3, 2.13, 0.491);
@@ -39,9 +66,8 @@ export function grounds(parent) {
   const root = group(parent);
   box(root, 0x77a373, 0, -0.648, 13, 400, 0.4, 300);
   box(root, 0xd7c9ab, 0, -0.228, 16, 80, 0.36, 50);
-  box(root, 0x354556, 0, -0.194, 44.55, 162, 0.185, 6.88);
+
   for (let i = -40; i <= 40; i++) {
-    box(root, cream, i * 2, -0.082, 44.55, 0.98, 0.017, 0.075);
     for (let z of [13.98, 18.02]) box(root, 0xb6a588, i * 2, -0.039, z, 0.017, 0.016, 2.01);
   }
   for (let x of [-39.7, 39.7])

@@ -17,15 +17,16 @@ import { seatAt, tableWidth } from '../content/layouts.js';
 import { ring, hexagon, chai, leaf, loaf, shade, jalebi, brass, copper } from './details.js';
 
 // The same seat anchor is used for serving, cleaning and the sit animation.
-export function table(root, v, i, r) {
+export function table(root, v, i, tier, style) {
+  const r = Math.min(3, tier);
   const [x, z] = seatAt(v, i),
     p = group(root, x, 0, z),
-    w = tableWidth(v, r),
+    w = tableWidth(v, tier),
     rich = r === 3;
   shadow(p, 0, -0.27, w * 1.59, 2.74);
   const top = [timber, timber, stone, 0x193438][r];
   const trim = rich ? gold : wood;
-  const chair = r === 1 ? 0.7 : r === 2 ? 1.18 : 1.68;
+  const chair = r === 1 ? 0.7 : tier * 0.79;
   const fabric = [v.ink, wood, v.accent, v.ink][r];
   const legs = v.id === 2 || v.id === 4 || v.id === 0;
   if (legs)
@@ -49,8 +50,8 @@ export function table(root, v, i, r) {
     }
   } else if (v.id === 1) {
     // Round tea tables, floral inlay and a small hand-thrown tea service.
-    cyl(p, trim, 0, 1.007, 0, w / 2, 0.15);
-    cyl(p, rich ? 0xffebce : top, 0, 1.083, 0, w * 0.476, 0.027);
+    cyl(p, trim, 0, 1.007, 0, w / 2, 0.15).scale.z = Math.min(1, 1.38 / w);
+    cyl(p, rich ? 0xffebce : top, 0, 1.083, 0, w * 0.476, 0.027).scale.z = Math.min(1, 1.38 / w);
     if (rich)
       for (let k = 0; k < 10; k++) {
         const a = (k * Math.PI) / 5;
@@ -91,8 +92,8 @@ export function table(root, v, i, r) {
       }
     }
   } else if (v.id === 3) {
-    cyl(p, trim, 0, 0.988, 0, w * 0.5, 0.147).scale.z = 0.78;
-    cyl(p, r === 1 ? timber : stone, 0, 1.069, 0, w * 0.483, 0.056).scale.z = 0.77;
+    cyl(p, trim, 0, 0.988, 0, w * 0.5, 0.147).scale.z = Math.min(0.78, 1.32 / w);
+    cyl(p, r === 1 ? timber : stone, 0, 1.069, 0, w * 0.483, 0.056).scale.z = Math.min(0.78, 1.32 / w);
     if (r > 1) box(p, rich ? 0xcd4761 : 0xf7b8a1, 0, 1.103, 0, 0.38, 0.01, 1.008);
     oval(p, wood, -0.32, 1.14, 0.26, 0.214, 0.071, 0.183);
     loaf(p, -0.32, 1.258, 0.26, 0.184);
@@ -112,7 +113,29 @@ export function table(root, v, i, r) {
     if (r > 1) hexagon(p, cream, 0, 1.11, 0, 0.405, 0.031);
     jalebi(p, -0.34, 1.171, 0.187, 0.157);
   }
-  if (r === 1) {
+  if (style >= 2 && Math.abs(x) > 3.3 && z > 1) {
+    const side = Math.sign(x),
+      u = side * (w / 2 - 0.06);
+    box(p, v.ink, u, 0.78, -0.94, 0.15, 1.42, 0.82);
+    box(p, gold, u, 1.5, -0.94, 0.18, 0.06, 0.86);
+    box(p, wood, 0, 0.81, -1.31, w, 1.53, 0.119);
+    box(p, v.accent, 0, 1.59, -1.31, w, 0.065, 0.13);
+  }
+  if (tier === 4) {
+    box(p, gold, 0, 0.996, 0, w, 0.154, 1.17);
+    box(p, v.ink, 0, 1.079, 0, w - 0.065, 0.045, 1.126);
+    for (let j = 0; j < 4; j++) {
+      const u = (j - 1.5) * 0.79;
+      box(p, cream, u, 1.112, -0.072, 0.695, 0.017, 0.72);
+      box(p, gold, u, 1.113, 0.46, 0.59, 0.017, 0.045);
+      box(p, wood, u, 0.23, -1, 0.768, 0.46, 0.69);
+      oval(p, v.accent, u, 0.485, -0.99, 0.405, 0.115, 0.395);
+      box(p, v.ink, u, 1, -1.307, 0.792, 1.12, 0.132);
+      oval(p, v.accent, u, 1.03, -1.217, 0.388, 0.525, 0.1);
+      for (let a of [-1, 1]) oval(p, gold, u + 0.162 * a, 1.32, -1.142, 0.029, 0.035);
+      box(p, gold, u, 1.58, -1.31, 0.787, 0.08, 0.18);
+    }
+  } else if (r === 1) {
     cyl(p, dark, 0, 0.252, -0.96, 0.108, 0.48);
     cyl(p, wood, 0, 0.487, -0.96, 0.359, 0.148);
     if (v.id === 2 || v.id === 4) box(p, wood, 0, 0.821, -1.263, 0.712, 0.663, 0.109);
