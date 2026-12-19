@@ -1,4 +1,4 @@
-import { box, cream, cyl, group, oval, steel } from './engine.js';
+import { gold, box, cream, cyl, group, oval, steel } from './engine.js';
 import { leaf, chai, jalebi, loaf } from './details.js';
 
 function bowl(g, x, z, r, c) {
@@ -21,7 +21,9 @@ function garnish(g, x, y, z, c) {
 export function meal(p, id, n) {
   const g = group(p);
   cyl(g, steel, 0, 0.03, 0, 0.303, 0.046, 1.1);
+  cyl(g, gold, 0, 0.05, 0, 0.331, 0.012);
   cyl(g, cream, 0, 0.056, 0, 0.308, 0.012);
+  cyl(g, 0xfff0ce, 0, 0.063, 0, 0.283, 0.006);
   if (id === 4) {
     loaf(g, -0.096, 0.143, 0, 0.184);
     box(g, 0xffdb63, -0.096, 0.146, 0.07, 0.314, 0.025, 0.18);

@@ -21,3 +21,7 @@ Build an original mobile-first, offline 3D restaurant tycoon. The player starts 
 ## Coastal game rules
 
 See [the coastal handoff](docs/DEVELOPMENT.md#seafront-and-restaurant-progression). All areas advance during active play and pause together on focus loss. Preserve the four-chair limit and recurring refits. Keep test unlocks in the in-memory sandbox. Use the resort and resort-view regressions alongside the full game suite.
+
+## City direction
+
+Keep a single continuous coastline and separate future city plots from the six active restaurants. Use Stars (✦) for all prices. Reward cards use deterministic order milestones. Preserve offline play. Follow [city and kitchen checks](docs/DEVELOPMENT.md#city-preview-and-crew-rewards) for changes to gifts, production, district previews or animation.

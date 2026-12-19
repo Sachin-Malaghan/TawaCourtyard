@@ -8,7 +8,17 @@ import { menu, close, updatePanel, firstPurchase } from './menus.js';
 import { icon, text, html, money, compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
 let action;
+let lastInput = 0;
 export function wireHUD() {
+  for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel'])
+    document.addEventListener(
+      event,
+      () => {
+        lastInput = state.sim?.time || 0;
+      },
+      { passive: true },
+    );
+
   for (const [id, ic, title] of [
     ['build', 'build', 'Build'],
     ['expand', 'open', 'Expand'],
@@ -60,12 +70,12 @@ export function hud(sim) {
   if (!s) {
     text('location', 'Tawa Courtyard');
     text('stage', (state.sandbox ? 'TEST · ' : '') + 'NEW BUSINESS');
-    text('balance', state.unlimited ? '₹ ∞' : money(p.cash));
+    text('balance', state.unlimited ? '✦ ∞' : money(p.cash));
     text('introStep', 'Your first café');
     text('introName', 'Buy your first plot');
     text(
       'introNote',
-      'Tap Buy land, then follow the gold buttons. Your remaining ₹150 covers all three steps.',
+      'Stars ✦ are earned in game. Your remaining 150 Stars cover the three opening steps.',
     );
     text('deal', 'Buy land · ' + (state.unlimited ? 'Free' : money(350)));
     return;
@@ -83,8 +93,18 @@ export function hud(sim) {
       'stage',
       (state.sandbox ? 'Test · ' : '') + (p.shops[0]?.beach ? 'Beach & lodging' : 'Coastal preview'),
     );
-  text('location', coastal ? 'Seafront' : ui.mode === 'land' ? 'Tawa Courtyard' : venues[s.id].name);
-  text('balance', state.unlimited ? '₹ ∞' : compact(p.cash));
+  if (ui.mode === 'city') text('stage', 'FUTURE SITES');
+  text(
+    'location',
+    ui.mode === 'city'
+      ? 'City preview'
+      : coastal
+        ? 'Seafront'
+        : ui.mode === 'land'
+          ? 'Tawa Courtyard'
+          : venues[s.id].name,
+  );
+  text('balance', state.unlimited ? '✦ ∞' : compact(p.cash));
   html('collect', icon('cash') + 'Collect ' + compact(p.till));
   $('#collect').classList.toggle('hot', !!p.till);
   html(
@@ -96,7 +116,10 @@ export function hud(sim) {
   for (const id of ['build', 'team', 'hr', 'expand', 'progress', 'collect'])
     $('#' + id).classList.toggle('coach', tab === id);
   text('tip', tip || '');
-  text('label', label);
+  if (sim.time < lastInput || sim.goal || sim.highlight || !$('#veil').hidden) lastInput = sim.time;
+  const nudge = !!fn && sim.time - lastInput > 14 && ui.mode === 'follow' && !Math.hypot(...sim.stick);
+  $('#goal').classList.toggle('nudge', nudge);
+  text('label', nudge ? 'Next step · Tap here' : label);
   text('hint', hint);
   action = fn;
   const early = p.orders < 9 && !s.id;
@@ -109,7 +132,7 @@ export function hud(sim) {
     cta ??
     ({ hr: 'HR & skills', collect: 'Collect', team: 'Team', build: 'Build' }[tab] ||
       (fn?.point ? 'Go' : 'Open'));
-  text('nextAction', fn ? (early ? verb : '›') : '');
+  text('nextAction', fn ? (early || nudge ? verb : '›') : '');
   $('#goal').disabled = !fn;
   const count = setup ? s.step : s.selfServed;
   const track = $('#steps');
@@ -119,6 +142,7 @@ export function hud(sim) {
       part.classList.toggle('done', i < count);
       part.classList.toggle('current', i === count);
     }
-  sim.guide = early && ui.mode === 'follow' && !sim.selected ? { action: fn, point: fn?.point } : null;
+  sim.guide =
+    (early || nudge) && ui.mode === 'follow' && !sim.selected ? { action: fn, point: fn?.point } : null;
   updatePanel();
 }

@@ -50,7 +50,7 @@ async function checkGrid() {
     await page.close();
     page = await pageWithSave(partial);
     await page.locator('#build').tap();
-    assert.ok((await page.locator('#confirmJob').textContent()).includes('₹' + (partial.cash - 110)));
+    assert.ok((await page.locator('#confirmJob').textContent()).includes('✦' + (partial.cash - 110)));
     await page.locator('#dismiss').tap();
     await hitKitchen();
     await page.waitForFunction((key) => JSON.parse(localStorage.getItem(key)).shops[0].step === 1, key);

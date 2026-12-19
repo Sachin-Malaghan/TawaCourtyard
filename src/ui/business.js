@@ -1,3 +1,5 @@
+import { giftCards } from './gifts.js';
+import { batchSize, servingsLeft } from '../sim/batches.js';
 import { advertise, campaignPrice } from '../sim/resort.js';
 import { cafeLevel, fee, names, refinements } from '../content/expansion.js';
 import { reputation } from '../core/revenue.js';
@@ -116,6 +118,20 @@ export function upgrades(m) {
         el.style.left = 50 + 6.25 * x + '%';
         el.style.top = 20 + (z + 6.95) * 12.3 + '%';
       });
+    copy(
+      host,
+      'Kitchen level ' +
+        s.kitchen +
+        ' · ' +
+        s.cooks +
+        ' cooks · ' +
+        s.ready +
+        ' ready. ' +
+        (s.refill > 0
+          ? 'Restocking in ' + Math.ceil(s.refill) + 's'
+          : servingsLeft(s) + ' of ' + batchSize(s) + ' portions left in this batch.') +
+        ' Each staffed stove adds capacity. Supplies refill automatically.',
+    );
     purchase(m, 'kitchen');
     if (s.kitchen > s.cooks) purchase(m, 'cook');
     purchase(m, 'counter');
@@ -246,6 +262,7 @@ export function hr(m) {
     return;
   }
   if (s.cooks < s.kitchen) purchase(m, 'cook');
+  giftCards(m);
   if (!hasLead(p, s)) purchase(m, 'manager');
   if (!hasHR(p, s)) purchase(m, 'hr');
   else {
@@ -275,6 +292,9 @@ export function expansion(m) {
   const { p, host } = m;
   const v = venues[p.shops.length];
   button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
+  if (p.shops.length)
+    button(host, 'Future city sites · preview', () => m.watch({ x: 0, z: 63, view: 'city' })).id =
+      'cityPreview';
   if (!v) {
     copy(host, 'Grow each café to level 3 and hire a server to open the beach.');
     button(host, 'View property', m.land, 'hot wide');

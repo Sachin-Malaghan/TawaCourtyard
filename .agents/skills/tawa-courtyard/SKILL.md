@@ -23,3 +23,7 @@ Read [AGENTS.md](../../../AGENTS.md) and the relevant table in the [development 
 * Try **Pause → Master key · Tester controls → Start test mode** to explore without altering a normal save. Use the vacant-land and full-property presets to check both ends of progression.
 * For Android, follow the [packaging instructions](../../../README.md#testing-and-rebuilding). Reuse the local test certificate. Distinguish browser emulation, signature verification and real device testing in the report.
 * Keep player help, tests and the handoff aligned with changed behavior. Check the [asset and local data record](../../../RIGHTS-AND-PRIVACY.md) when adding dependencies or data flows. Use the repository delivery guidance in AGENTS.md within current authorization.
+
+## City and kitchen checks
+
+Use [the city handoff](../../../docs/DEVELOPMENT.md#city-preview-and-crew-rewards) for gift progress, finite production, night lights and district boundaries. Run node tests/city.cjs, node tests/resort.cjs and node tests/resort-view.cjs. Check both sides of a four-seat table, rotated touch movement, a paused refill and an unpurchased coastline. Keep preview sites outside the six restaurant indices.

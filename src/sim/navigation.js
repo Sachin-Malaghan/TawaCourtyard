@@ -12,11 +12,13 @@ export function startMotion(o) {
   o.lastZ = o.z;
 }
 export function endMotion(o, dt) {
+  if (!(dt > 0)) return;
   const dx = o.x - o.lastX,
     dz = o.z - o.lastZ,
     d = Math.hypot(dx, dz);
+  if (!Number.isFinite(o.gait)) o.gait = 0;
   o.gait += (Math.min(1, d / dt / 2.25) - o.gait) * (1 - Math.exp(-dt * 19));
-  o.phase += d * 4.03;
+  o.phase += d * ((2 * Math.PI) / 1.52);
   if (d > 0.001) face(o, Math.atan2(dx, dz), dt);
 }
 export function obstacle(group, o, x, z, margin = gap) {
@@ -148,7 +150,7 @@ export function lane(sim, g, people, dt) {
   // owns the lane until its trailing edge clears the junction.
   if (g.stage === 'leave' && (g.path.length === 4 || g.path.length === 3)) {
     const joinsRow = g.path.length === 4;
-    const stopAt = joinsRow ? 1.08 : 1.28;
+    const stopAt = joinsRow ? 0.727 : 1.28;
     if (d >= stopAt && d - len < stopAt) {
       const conflict = people.some(
         (o) =>
@@ -175,7 +177,7 @@ export function lane(sim, g, people, dt) {
     const n = other.path.length;
     if (n !== 3 && n !== 4) continue;
     const merge = other.path[0];
-    if (distance(other, merge) >= (n === 4 ? 1.08 : 1.28)) continue;
+    if (distance(other, merge) >= (n === 4 ? 0.727 : 1.28)) continue;
     const crossing = n === 3 ? Math.abs(g.x - merge.x) < 0.01 : Math.abs(g.z - merge.z) < 0.01;
     if (crossing && distance({ x, z }, merge) < 0.8 && distance(g, merge) > distance({ x, z }, merge)) {
       g.blocked += dt;

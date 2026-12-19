@@ -1,3 +1,4 @@
+import { ownsCard } from '../core/rewards.js';
 import { nextLesson } from './training.js';
 import { chores, cleanupJob, clearing, workLabel } from '../content/projects.js';
 import { isOpen, plotInProgress, balanceDue, openingPlan, helperOrders } from '../content/opening.js';
@@ -369,6 +370,15 @@ export function objective(sim, s) {
         : 'Grow six staffed cafés to level 3 to lease the beach.',
       () => menu('shore', 0),
     );
+  if (ui.mode === 'city')
+    return instruction(
+      'City preview',
+      'Homes, market & bank',
+      'Reserved for future updates. Tap to return.',
+      follow,
+      'land',
+      'Return',
+    );
   if (ui.mode === 'land')
     return instruction(
       'Property view',
@@ -378,6 +388,23 @@ export function objective(sim, s) {
       'expand',
     );
   if (!isOpen(s)) return opening(sim, s);
+  if (
+    ui.mode === 'follow' &&
+    s.server &&
+    !s.manager &&
+    p.orders >= 5 &&
+    !ownsCard(p, 'manager') &&
+    !s.lesson &&
+    !s.work
+  )
+    return instruction(
+      'Free gift',
+      'Unlock your manager',
+      'Tap HR & skills and open the Manager gift.',
+      () => menu('hr', s.id),
+      'hr',
+      'Open HR',
+    );
   if (ui.mode === 'dining')
     return instruction(
       'Dining area',

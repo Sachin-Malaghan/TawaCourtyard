@@ -1,8 +1,8 @@
 export const coast = {
   beach: ['Beach lease', 'Secure the shoreline for your six cafés.', 5200, 0, -9.8, 0, -7.8],
   terrace: ['Beach dining', 'Build shaded open-air tables and sun loungers.', 2900, 0, -15, 0, -11.9],
-  poolPlot: ['Waterfall lot', 'Purchase the west lot beside the falls.', 3700, -24, -13, -17.8, -12],
-  pool: ['Swimming pool', 'Build a guest pool and sun deck.', 4900, -25, -15, -19.5, -14],
+  poolPlot: ['Poolside lot', 'Purchase the west lot on the beach.', 3700, -24, -13, -17.8, -12],
+  pool: ['Pool garden', 'Build a reflecting pool with a paid sun deck.', 4900, -25, -15, -19.5, -14],
   lodge: [
     'Beach cottages',
     'Build three cottages and take overnight bookings.',
@@ -24,7 +24,10 @@ export const extras = {
   ...coast,
 };
 export const capacity = (r) => Math.min(4, r || 0);
-export const chairOffset = (r, k = 0) => (k - (capacity(r) - 1) / 2) * 0.79;
+export const chairSide = (r, k) => (r === 4 && k >= 2 ? 1 : -1);
+export const chairOffset = (r, k = 0) =>
+  r === 4 ? ((k % 2) - 0.5) * 1.03 : (k - (capacity(r) - 1) / 2) * 0.79;
+export const wcZ = (s) => (s.id < 3 ? -9.66 : 11.6);
 export const restoring = (s, key, i) =>
   s.work?.job.key === key && (i === undefined || s.work.job.index === i);
 export const cafeLevel = (s) =>

@@ -1,3 +1,4 @@
+import { cookBatch } from './batches.js';
 import { resortTick } from './resort.js';
 import { clearing, cleanupJob } from '../content/projects.js';
 
@@ -12,7 +13,6 @@ import {
   level,
   hasLead,
   hasHR,
-  kitchenCap,
   passCap,
   bagCap,
   dispatchOpen,
@@ -260,17 +260,8 @@ export function tick(sim, dt) {
     if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
       people.push(sim.player);
     if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
-    if (
-      !restoring(s, 'style') &&
-      !(restoring(s, 'kitchen') && s.work.job.refit) &&
-      s.ready < kitchenCap(s)
-    ) {
-      sh.production += (dt * s.cooks * (1 + 0.06 * sim.p.skill)) / 2.9;
-      if (sh.production >= 1) {
-        s.ready++;
-        sh.production--;
-      }
-    }
+    if (!restoring(s, 'style') && !(restoring(s, 'kitchen') && s.work.job.refit))
+      cookBatch(sim.p, sh, dt);
     if (!isOpen(s)) continue;
     diners(sim, sh, people, dt);
     runTeam(sim, sh, people, dt);

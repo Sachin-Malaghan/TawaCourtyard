@@ -1,4 +1,4 @@
-import { extras, coast, wcSide } from './expansion.js';
+import { extras, coast, wcZ } from './expansion.js';
 import { pricedPlot, plan, seatAt } from './layouts.js';
 import { venues, crew } from './venues.js';
 
@@ -110,8 +110,8 @@ export function siteFor(job) {
     const [, , , x, z, u, t] = coast[key];
     return { at: { x, z }, pad: { x: u, z: t } };
   } else if (key === 'restroom') {
-    at = [-8.25, wcSide(v) * 9.5];
-    walk = [-9.65, wcSide(v) * 9];
+    at = [-8.25, wcZ(v)];
+    walk = [-9.65, Math.sign(wcZ(v)) * 9];
   } else if (key === 'land') {
     at = walk = [0, 0];
   } else if (key === 'clean') {

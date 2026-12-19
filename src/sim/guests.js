@@ -1,4 +1,4 @@
-import { capacity, chairOffset, restoring, fee, wcSide } from '../content/expansion.js';
+import { capacity, chairOffset, chairSide, restoring, fee, wcSide } from '../content/expansion.js';
 import { vipRate } from '../core/revenue.js';
 export function waitingGuests(sh) {
   return sh.guests
@@ -62,7 +62,7 @@ function arrivals(sim, sh, people, dt) {
   for (const g of line) {
     const fast = g === priority;
     const x = fast ? 10.8 : 9.95;
-    const goal = spot(v, x, side * (8.08 + (fast ? 0 : regular++) * 1.09));
+    const goal = spot(v, x, side * (fast ? 6.92 : 8.08 + regular++ * 1.09));
     if (g.path.length && g.path[0].z === v.z + edge) g.path[0].x = v.x + x;
     else if (!g.path.length || g.path[0].z !== v.z + edge) {
       if (Math.hypot(g.x - goal.x, g.z - goal.z) > 0.01) g.path = [goal];
@@ -86,7 +86,11 @@ function arrivals(sim, sh, people, dt) {
       g.stage = 'arrive';
       g.seat = i;
       g.chair = chair;
-      g.path = [spot(v, x, aisle(v, i)), spot(v, cx, aisle(v, i)), spot(v, cx, z - 0.96)];
+      g.side = chairSide(slots, chair);
+      const row = aisle(v, i, g.side);
+      g.path = [spot(v, x, row), spot(v, cx, row), spot(v, cx, z + g.side * 0.9)];
+      if (side > 0 && row >= 6.8)
+        g.path.unshift(spot(v, 8.55, g.z - v.z)), (g.path[1] = spot(v, 8.55, row));
       sh.cursor = (i + 1) % 6;
       sh.admitAt = sim.time + Math.max(1.36, (3.8 - 0.37 * s.counter) * demandFactor(sim.p, s));
       break;
@@ -109,11 +113,11 @@ function depart(sim, sh, g) {
   g.blocked = 0;
   // Branch before the public exit. Washroom guests rejoin the promenade
   // beyond the exit lane so neither direction ever crosses the other.
-  const edge = wcSide(s) * (g.wc ? 10.83 : 11.4);
+  const edge = wcSide(s) * (s.id < 3 ? (g.wc ? 10.83 : 11.4) : g.wc ? 12.75 : 11.58);
   // Two successive merges, never a shared point with arrivals.
   g.path = [
-    spot(v, x, aisle(v, i)),
-    spot(v, -9.9, aisle(v, i)),
+    spot(v, x, aisle(v, i, g.side)),
+    spot(v, -9.9, aisle(v, i, g.side)),
     spot(v, -9.9, edge),
     spot(v, -12.55, edge),
   ];
@@ -167,7 +171,7 @@ export function diners(sim, sh, people, dt) {
       if (sim.time >= g.outAt) {
         g.wc = false;
         g.stage = 'leave';
-        const far = 12.39 * wcSide(sh.s);
+        const far = (sh.s.id < 3 ? 12.39 : 13.7) * wcSide(sh.s);
         g.path = [spot(sh.v, -8.25, far), spot(sh.v, -12.55, far)];
       }
       continue;
@@ -198,7 +202,7 @@ export function diners(sim, sh, people, dt) {
         sh.longest = Math.max(sh.longest, sim.time - g.left);
       }
     } else {
-      face(g, 0, dt);
+      face(g, g.side === 1 ? Math.PI : 0, dt);
       if (
         (g.stage === 'eat' && sim.time >= g.finish) ||
         (g.stage === 'wait' && sim.time - g.since > 42 && !learningService(sh.s))

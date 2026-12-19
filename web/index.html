@@ -150,8 +150,8 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 @keyframes guideBounce{from{transform:translateY(-3px)}to{transform:translateY(2px)}}
 @media(prefers-reduced-motion:reduce){*:after{animation:none!important}}
 .clean-pin{min-width:64px;height:44px;border-radius:20px;font-size:14px}#markers button.clean-pin{padding-inline:12px}
-.work-clock{background:#0c3838f5;color:#fff0bd;padding:5px 8px;border:1.5px solid #ffce70;font-size:12px;border-radius:13px;box-shadow:0 2px 6px #0003;z-index:1}
-.work-clock::before{content:'◷';margin-right:4px;color:#ffc456}
+.work-clock,.supply-clock{background:#0c3838f5;color:#fff0bd;padding:5px 8px;border:1.5px solid #ffce70;font-size:12px;border-radius:13px;box-shadow:0 2px 6px #0003;z-index:1}
+.work-clock::before,.supply-clock::before{content:'◷';margin-right:4px;color:#ffc456}
 .vip-pin{background:#522453;border:1px solid #ffe6a3;color:#ffdb71;border-radius:7px;font-size:10px;padding:3px 5px;font-weight:900}
 .pay-pin{color:#faffce;background:#075541dd;border-radius:9px;padding:4px 6px;font-size:12px}
 #goal{border-color:#ffdf85a8}
@@ -177,13 +177,23 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 #markers button.vip-pin.priority{color:#402014;background:#ffda7d}
 #markers button.till-pin{background:#0d5143;color:#fff0a4}
 #markers button.till-pin:after{content:"";position:absolute;inset:-8px 0}
+
+#goal.nudge{outline:3px solid #ffcd72;background:#165846}
+#goal.nudge #nextAction{font-size:13px;padding-inline:7px}
+.crew-card{border-radius:15px;padding:14px;margin:10px 0;background:linear-gradient(122deg,#184e45,#12322d);color:#fff2ca;border:2px solid #d9ab59;box-shadow:inset 0 0 0 3px #12322d}
+.crew-card b:before{content:'✦';margin-right:9px;color:#ffc763}
+.crew-card.chef{background:linear-gradient(120deg,#8f431c,#472115)}
+.crew-card.host{background:linear-gradient(120deg,#573168,#321d41)}
+.crew-card p,.crew-card small{color:#fbeac5}
+#rotate{font-size:23px;line-height:1}
+@media(max-height:610px){#zoom{top:23%;gap:4px}#zoom .float{min-height:35px;min-width:37px}}
 </style>
 <canvas aria-label="Restaurant property"></canvas>
 <div id="markers"></div><div id="hud">
 <header><div id="title"><small id="stage"></small><div id="location"></div></div><b id="balance"></b><button id="pause" aria-label="Pause"></button></header>
 <div id="chips"><button class="float" id="land"></button><button class="float" id="progress"></button><button class="float" id="collect"></button></div>
 
-<div id="zoom"><button class="float" id="help" aria-label="Player guide">?</button><button class="float" id="closer" aria-label="Zoom in"></button><button class="float" id="farther" aria-label="Zoom out"></button><button class="float hot" id="test" hidden>Test</button></div>
+<div id="zoom"><button class="float" id="help" aria-label="Player guide">?</button><button class="float" id="closer" aria-label="Zoom in"></button><button class="float" id="farther" aria-label="Zoom out"></button><button class="float" id="rotate" aria-label="Rotate camera">↻</button><button class="float hot" id="test" hidden>Test</button></div>
 <div id="intro" hidden><small id="introStep"></small><h2 id="introName"></h2><p id="introNote"></p><div id="budget"></div><button class="hot" id="deal"></button></div><div id="guide"><button id="goal"><span aria-live="polite"><small id="label"></small><strong id="hint"></strong><span id="tip"></span><span id="steps" hidden aria-hidden="true"><i></i><i></i><i></i></span></span><b id="nextAction">›</b></button>
 <nav><button id="build"></button><button id="team"></button><button id="hr"></button><button id="expand"></button></nav></div>
 <div id="joystick" hidden><div id="knob"></div></div>

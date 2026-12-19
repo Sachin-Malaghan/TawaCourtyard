@@ -19,8 +19,8 @@ const paths = {
 };
 export const icon = (id) =>
   '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[id] + '"/></svg>';
-export const money = (n) => '₹' + Math.round(n).toLocaleString('en-IN');
-export const compact = (n) => (n < 100000 ? money(n) : '₹' + (n / 100000).toFixed(1) + 'L');
+export const money = (n) => '✦' + Math.round(n).toLocaleString('en-US');
+export const compact = (n) => (n < 100000 ? money(n) : '✦' + (n / 1000).toFixed(1) + 'k');
 export function text(id, s) {
   const el = $('#' + id);
   if (el.textContent !== s) el.textContent = s;

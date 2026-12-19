@@ -1,5 +1,7 @@
+import { futureLots } from './districts.js';
+import { fittings, lightShop } from './ambience.js';
 import { plotInProgress } from '../content/opening.js';
-import { restoring, wcSide } from '../content/expansion.js';
+import { restoring, wcZ } from '../content/expansion.js';
 import { foundation, outlines } from './sites.js';
 import { bake, box, cream, cyl, gold, group, oval, shadow, sign, wood } from './engine.js';
 import { office } from './furniture.js';
@@ -31,7 +33,7 @@ export function building(parent, p, v) {
     if (r && !restoring(s, 'table', i)) table(part, v, i, r, s.style);
   });
   if (s.restroom) {
-    const z = wcSide(s) * 9.66;
+    const z = wcZ(s);
     box(part, v.ink, -8.25, 1.23, z, 2.16, 2.5, 1.46);
     box(part, cream, -8.25, 2.58, z, 2.37, 0.19, 1.63);
     for (let a of [-1, 1]) {
@@ -60,7 +62,10 @@ export function building(parent, p, v) {
   if (hasLead(p, s))
     sign(part, hasHR(p, s) ? 'HR  /  OFFICE' : 'OFFICE', -7.924, 2.06, -8.01, 2.16, 0.5);
   if (dispatchOpen(p, s)) sign(part, 'DELIVERY', 8, 2.05, -7.3, 2.13, 0.491);
-  return bake(part);
+  const lamps = fittings(part, v, s);
+  bake(part);
+  part.lights = lightShop(part, lamps);
+  return part;
 }
 export function grounds(parent) {
   const root = group(parent);
@@ -103,6 +108,7 @@ export function grounds(parent) {
       for (let a of [-8, -4, 0, 4, 8])
         box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
     }
+  futureLots(root);
   highStreet(root);
   bake(root);
   return root;

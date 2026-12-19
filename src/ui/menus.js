@@ -107,6 +107,7 @@ function developer(host) {
         s.restroom = 1;
       });
       Object.assign(estate.shops[0], { beach: 1, terrace: 1, poolPlot: 1, pool: 1, lodge: 1 });
+      estate.cards = ['manager', 'host', 'chef'];
       estate.night = !!state.progress.night;
       replace(estate);
       close();
@@ -126,7 +127,7 @@ function developer(host) {
     state.unlimited = !state.unlimited;
     menu('dev');
   });
-  button(host, 'Add ₹100,000', () => {
+  button(host, 'Add ✦100,000', () => {
     state.progress.cash += 100000;
     menu('dev');
   });
@@ -368,7 +369,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.16 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.17 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

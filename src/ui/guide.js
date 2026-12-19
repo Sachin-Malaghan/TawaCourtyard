@@ -72,7 +72,7 @@ export function help(m) {
   if (learningService(m.s) || (site?.soloOpening && !site.id)) {
     copy(
       host,
-      'To move yourself, tap the floor or drag. Pinch to zoom. Tap the current task to get back on track.',
+      'To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers, tap ↻ or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track.',
     );
     return;
   }
@@ -80,7 +80,7 @@ export function help(m) {
   if (!p.shops.length) {
     copy(
       host,
-      'Buy land for ₹350. Spend ₹55 on a counter with stove and sink, ₹50 on a table and ₹45 on a cook. Serve three guests to earn your first helper.',
+      'Buy land for ✦350. Spend ✦55 on a counter with stove and sink, ✦50 on a table and ✦45 on a cook. Serve three guests to earn your first helper.',
     );
     button(host, 'View first plot', () => m.go('expand'), 'wide hot');
   }
@@ -105,12 +105,12 @@ export function help(m) {
   );
   copy(
     host,
-    'Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook.',
+    'Stars ✦ are game points. Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook.',
   );
   element(host, 'small', '', 'Growing the team');
   copy(
     host,
-    'Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, save up to hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site.',
+    'Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, open the free Manager gift and hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site.',
   );
   copy(
     host,
@@ -133,7 +133,7 @@ export function help(m) {
   element(host, 'small', '', 'Beach & lodging');
   copy(
     host,
-    'Raise each café to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the waterfall lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game.',
+    'Raise each café to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game.',
   );
   button(host, 'Back to game', m.close);
 }

@@ -1,4 +1,4 @@
-# Rights and privacy review · test build 0.16
+# Rights and privacy review · test build 0.17
 
 ## Asset record
 
@@ -29,3 +29,7 @@ The food meshes use original code and simple shapes. The following references in
 * Palm & Rice uses a leaf and side bowls for [dosa](https://dfe.gov.in/uploads/documents/flavours_of_the_indian_food_coimbatore.pdf#page=102). Copper Pot pairs [pav bhaji with butter, onion and lemon](https://dfe.gov.in/uploads/documents/flavours_of_the_indian_food_coimbatore.pdf#page=138).
 * Butterfold pairs a [buttered bun and tea](https://www.swiggy.com/city/mumbai/qutuz-irani-cafe-malad-west-chincholi-bunder-road-rest63452?query=Bun&source=collection&subSource=seo_dish_city).
 * Honey Spiral serves [jalebi with rabri and pistachios](https://1947eatery.co.nz/wp-content/uploads/2023/11/1947-eatery-Dessert-Menu.pdf#page=1).
+
+## Preview features
+
+The new lighting, flame shader, city models and shoreline motion use local code. Cards are earned through in-game orders and saved on the device. Stars have no purchase or redemption flow. This version adds no ad SDK, account sign-in, tracking or network permission. Reassess the privacy disclosure and store requirements before adding any ad provider.

@@ -129,7 +129,7 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     let mouth = g.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g.mealTime || 0)) * 3.5));
     pelvis.position.y =
       0.79 -
-      0.034 * step * Math.cos(phase * 2) -
+      step * (0.06 + 0.048 * Math.cos(phase * 2)) -
       0.218 * sit +
       0.006 * Math.sin(runtime.time * 2 + index);
     spine.rotation.set(
@@ -145,10 +145,16 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
     head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
     for (let { i, hip, knee, arm, elbow } of limbs) {
-      let swing = i * Math.sin(phase) * step,
-        bend = 0.63 * Math.max(0, i * Math.cos(phase)) * step;
-      hip.rotation.x = -0.56 * swing - bend * 0.5 - 1.51 * sit;
-      knee.rotation.x = 0.075 + bend + 1.32 * sit;
+      // Straight contact travel plants the foot. The return arc lifts the knee.
+      const cycle = (((phase / (2 * Math.PI) + (i < 0 ? 0.5 : 0)) % 1) + 1) % 1;
+      const u = Math.max(0, 2 * cycle - 1);
+      const travel = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
+      const lift = 0.156 * Math.sin(Math.PI * u) * step;
+      const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift);
+      const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel * step) / 0.72));
+      const swing = (travel * step) / 0.38;
+      hip.rotation.x = (-Math.atan2(travel * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
+      knee.rotation.x = bend * (1 - sit) + 1.32 * sit;
       let eat = i < 0 ? mouth : 0;
       arm.rotation.x =
         (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) -

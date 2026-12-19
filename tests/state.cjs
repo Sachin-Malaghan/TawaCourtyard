@@ -3,6 +3,8 @@ const { buildSync } = require('esbuild'),
 const code = buildSync({
   stdin: {
     contents: [
+      'core/rewards',
+      'sim/batches',
       'sim/shift',
       'sim/resort',
       'sim/team',

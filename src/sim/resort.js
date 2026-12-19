@@ -10,7 +10,7 @@ export function advertise(p, s, free = false) {
 export const campaignPrice = (s) => Math.min(155, 32 + 3 * cafeLevel(s));
 export const resortRates = {
   terrace: { time: 16, income: 60, name: 'Beach dining' },
-  pool: { time: 22, income: 88, name: 'Swim passes' },
+  pool: { time: 22, income: 88, name: 'Daybeds' },
   lodge: { time: 58, income: 360, name: 'Cottage stays' },
 };
 export function resortTick(p, dt) {

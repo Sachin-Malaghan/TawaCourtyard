@@ -1,3 +1,4 @@
+import { ownsCard } from '../core/rewards.js';
 import {
   coast,
   extras,
@@ -66,7 +67,7 @@ export function fresh() {
   };
 }
 export const dispatchOpen = (p, s) => isOpen(s) && s.id === 0 && level(p) >= deliveryLevel;
-export const kitchenCap = (s) => 4 * s.cooks;
+export { batchSize as kitchenCap } from '../sim/batches.js';
 export const passCap = (s) => 5 * s.counter;
 export const bagCap = (p) => 3 + Math.floor(p.skill / 2);
 
@@ -120,7 +121,7 @@ export function gate(p, id) {
   if (goal) return goal[0] + ' · ' + goal[1] + ' / ' + goal[2] + ' at ' + venues[id - 1].name;
   if (level(p) < v.level) return 'Serve ' + ordersLeft(p, v.level) + ' more orders';
   if (p.skill < v.skill) return 'Train to skill ' + v.skill;
-  if (p.sales < v.sales) return 'Sell ₹' + (v.sales - p.sales) + ' more';
+  if (p.sales < v.sales) return 'Sell ✦' + (v.sales - p.sales) + ' more';
   return '';
 }
 export function quote(p, s, key, index) {
@@ -168,6 +169,7 @@ export function quote(p, s, key, index) {
   else if (key === 'server' && s.selfServed < helperOrders)
     lock = 'Serve ' + (helperOrders - s.selfServed) + ' more here';
   else if (key === 'manager' && s.server === false) lock = 'Hire a server first';
+  else if (key === 'manager' && !ownsCard(p, 'manager')) lock = 'Open the manager gift in HR';
   else if (key === 'delivery' && !dispatchOpen(p, s)) lock = 'Tawa House only';
   else if (key === 'cook' && s.cooks >= s.kitchen) lock = 'No vacancy';
   else if (key === 'kitchen' && s.cooks < s.kitchen) lock = 'Hire cook first';

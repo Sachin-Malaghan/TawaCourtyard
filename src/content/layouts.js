@@ -154,7 +154,15 @@ const plans = [
 ];
 export const plan = (v) => plans[v.id];
 export const seatAt = (v, i) => plan(v).tables[i];
-export const aisle = (v, i) => seatAt(v, i)[1] - 2.1;
+export function aisle(v, i, side = -1) {
+  const z = seatAt(v, i)[1];
+  const next = Math.min(
+    ...plan(v)
+      .tables.map(([, row]) => (row - z) * side)
+      .filter((d) => d > 0),
+  );
+  return z + side * Math.min(side === 1 ? 1.74 : 2.1, next / 2);
+}
 export const fixturesAt = (s, key) => plans[s.id][key].slice(0, s[key]);
 export const firstAt = (v, key, dz = 0) => {
   const [x, z] = plan(v)[key][0];
@@ -175,7 +183,7 @@ export function materialName(v, key, rank) {
 }
 export const tableWidth = (v, rank) =>
   rank === 4
-    ? 3.15
+    ? 2.32
     : rank === 3
       ? 2.38
       : [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank);

@@ -40,6 +40,7 @@ function pin(id, css, point, height, label, action, aria = label) {
 export function drawMarkers(sim) {
   frame++;
   for (const sh of sim.shifts) {
+    if (ui.mode === 'city') break;
     const { s, v } = sh,
       w = s.work;
     if (w) {
@@ -66,6 +67,14 @@ export function drawMarkers(sim) {
           job.name,
         );
     }
+    if (s.refill > 0 && ui.mode === 'follow' && ui.focus === s.id)
+      pin(
+        'supply-' + s.id,
+        'supply-clock',
+        { x: v.x, z: v.z - 6.54 },
+        2.61,
+        'Restock ' + Math.ceil(s.refill) + 's',
+      );
     if (sim.highlight) continue;
     if (s.id === ui.focus && ui.mode === 'follow' && sim.guide?.point && !sim.goal)
       pin('action', 'action-arrow', sim.guide.point, 2.6, '', sim.guide.action, 'Walk to next task');
@@ -137,7 +146,7 @@ export function drawMarkers(sim) {
           'Toggle VIP priority for ' + v.name,
         );
       if (ui.mode !== 'land' && g.paid && sim.time - g.received < 1.45)
-        pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+₹' + g.paid);
+        pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+✦' + g.paid);
     }
   }
   for (const [id, el] of pins)

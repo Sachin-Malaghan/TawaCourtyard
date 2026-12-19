@@ -1,4 +1,4 @@
-import { wcSide } from '../content/expansion.js';
+import { wcZ } from '../content/expansion.js';
 import { clearing } from '../content/projects.js';
 import { siteFor } from '../content/opening.js';
 import { fixturesAt, seatAt, tableWidth } from '../content/layouts.js';
@@ -19,14 +19,18 @@ export function fixtures(p, s) {
   for (const [x, z] of fixturesAt(s, 'counter')) rect(x, z, 3.39, 1.13);
   if (s.wash) rect(-8, -2.85, 1.52, 1.24);
   if (s.counter) rect(8, -2.85, 1.5, 1.24);
-  if (s.restroom) rect(-8.25, 9.5 * wcSide(s), 1.64, 1.58);
+  if (s.restroom) rect(-8.25, wcZ(s), 1.64, 1.58);
   if (hasLead(p, s) || s.counter) rect(-8, -6.8, 2, 3.6);
   if (dispatchOpen(p, s)) rect(8, -6.8, 1.62, 2);
   s.tables.forEach((rank, i) => {
     if (!rank) return;
     const [x, z] = seatAt(venues[s.id], i);
     rect(x, z, tableWidth(venues[s.id], rank), 1.23);
-    rect(x, z - 0.96, rank >= 3 ? rank * 0.79 : rank === 2 ? 1.55 : 1.32, 0.72);
+    if (rank === 4) {
+      for (const side of [-1, 1]) rect(x, z + side * 0.9, 2.08, 0.66);
+      return;
+    }
+    rect(x, z - 0.9, rank >= 3 ? rank * 0.79 : rank === 2 ? 1.55 : 1.32, 0.72);
   });
   const job = s.work?.job;
   if (job && ['kitchen', 'counter', 'table', 'wash'].includes(job.key)) {

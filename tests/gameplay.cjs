@@ -187,6 +187,7 @@ assert.equal(first.lesson, 'stock');
 delete first.lesson;
 for (let i = 0; i < 14; i++) {
   collect(sim);
+  require('./state.cjs').openGift(p, 'manager');
   const lead = project(p, first, 'manager');
   if (lead && p.cash >= lead.cost) break;
   walk(0, -5.4);

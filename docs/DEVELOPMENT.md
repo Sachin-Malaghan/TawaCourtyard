@@ -1,17 +1,17 @@
 # Development handoff
 
-Tawa Courtyard 0.16 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.17 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
 | Player action | What should happen |
 | --- | --- |
-| Buy the first plot | ₹500 becomes ₹150. Movement stays outside the plot. The countdown appears on the work site. **Finish free** completes the first clearing after a short crew animation. Waiting also works. Later sites keep their timed chores. |
-| Build the counter | The gold task opens the purchase panel. Confirmation walks to the grid and pays ₹55 in stages. The starter stove and sink arrive with the counter. |
-| Choose a table | All six positions are valid. The task opens the suggested position. A dotted spot opens that position's price and duration. Confirming costs ₹50. |
-| Hire the cook | **HR & skills → Hire a cook** spends the last ₹45. Customers enter only once the restaurant is open. The cook stays in the kitchen. |
+| Buy the first plot | ✦500 becomes ✦150. Movement stays outside the plot. The countdown appears on the work site. **Finish free** completes the first clearing after a short crew animation. Waiting also works. Later sites keep their timed chores. |
+| Build the counter | The gold task opens the purchase panel. Confirmation walks to the grid and pays ✦55 in stages. The starter stove and sink arrive with the counter. |
+| Choose a table | All six positions are valid. The task opens the suggested position. A dotted spot opens that position's price and duration. Confirming costs ✦50. |
+| Hire the cook | **HR & skills → Hire a cook** spends the last ✦45. Customers enter only once the restaurant is open. The cook stays in the kitchen. |
 | Serve guests | Follow the stove, billing counter and seated guest. Collect the sale and return used dishes to the sink. The first three guests at Tawa House wait while the player learns. The gold task and the arrow are alternative ways to walk to the target. |
-| Recruit help | Three personal deliveries unlock a server. At baseline prices the first three sales yield ₹47. Mina costs ₹38. Teach Stock and Service under Team. Managers automate assignments later. The owner still chooses upgrades. |
+| Recruit help | Three personal deliveries unlock a server. At baseline prices the first three sales yield ✦47. Mina costs ✦38. Teach Stock and Service under Team. Managers automate assignments later. The owner still chooses upgrades. |
 
 The design intentionally separates a shared till from spendable cash. A new site starts at lower earnings. A paid grid is a project until construction finishes. A pending table cannot satisfy the next plot's unlock conditions. Check the existing seven-step path for older saves before changing the three-step opening.
 
@@ -41,8 +41,16 @@ The design intentionally separates a shared till from spendable cash. A new site
 
 Reservations use both table index and chair index. A table can serve four diners. Keep preparation, service, cleaning and guest assignment away from fixtures under renovation. A new installation can leave earlier stations running. A full interior project suspends service. Optional VIP priority changes the queue and worker order without changing the guest's quoted multiplier.
 
-[Resort simulation](../src/sim/resort.js) handles campaign spending and scheduled bookings. The first shop stores shared coastal purchases. [Beach rendering](../src/art/shore.js) handles waves, falls, deck visitors, cottages, pool and night lighting. [Beach menus](../src/ui/shore.js) use normal project payments. Render visibility must never determine sales. Android and browser lifecycle handlers pause both the simulation and work timers.
+[Resort simulation](../src/sim/resort.js) handles campaign spending and scheduled bookings. The first shop stores shared coastal purchases. [Beach rendering](../src/art/shore.js) handles waves, shoreline walkers, deck visitors, cottages, pool and night lighting. [Beach menus](../src/ui/shore.js) use normal project payments. Render visibility must never determine sales. Android and browser lifecycle handlers pause both the simulation and work timers.
 
 Run [resort simulation tests](../tests/resort.cjs) for purchase routes, chairs, refits, priorities, marketing, washrooms and revenue. Run [resort touch tests](../tests/resort-view.cjs) for focus, tester isolation, night mode and seafront cameras. The inspection test taps the VIP control before editing a table. Keep badges outside dining edit mode to avoid capturing taps on the table.
 
 The washroom approach splits from the exit before the corner. Guests walk back onto the promenade beyond the main flow. Keep this one-way route and run the full-capacity marketing scenario at all three simulation intervals.
+
+## City preview and crew rewards
+
+Keep the [reserved city sites](../src/content/districts.js) separate from restaurant IDs and the purchase gate. [District models](../src/art/districts.js) share the static grounds. The city camera is read-only. Housing, banking and the market need their own operating rules before purchase can be enabled.
+
+[Free gifts](../src/core/rewards.js) use order thresholds and the saved cards array. Previous managers grant eligibility. [Kitchen batches](../src/sim/batches.js) track batchUsed and refill on each shop. The clock advances in simulation time, including for offscreen shops. Use the supply-clock selector for restocking and data-marker work-0 for the first restaurant's construction.
+
+Run [city tests](../tests/city.cjs) for zero-time motion, gifts, capacity and refill recovery. Run resort tests for both seating rows and rotating views. Check the new [lighting](../src/art/ambience.js) after the static geometry bake and [burner](../src/art/burner.js) during active production. A dark or offscreen burner must never be used to infer kitchen state.

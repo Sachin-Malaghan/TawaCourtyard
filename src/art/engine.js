@@ -77,11 +77,11 @@ export function box(p, c, x, y, z, a, b, d) {
 }
 
 export function oval(p, c, x, y, z, a, b, d = a) {
-  return shape(p, (geo.o ??= new T.SphereGeometry(1, 8, 6)), c, x, y, z, a, b, d);
+  return shape(p, (geo.o ??= new T.SphereGeometry(1, 12, 9)), c, x, y, z, a, b, d);
 }
 
 export function cyl(p, c, x, y, z, r, h, t = 1) {
-  return shape(p, (geo['c' + t] ??= new T.CylinderGeometry(t, 1, 1, 12)), c, x, y, z, r, h, r);
+  return shape(p, (geo['c' + t] ??= new T.CylinderGeometry(t, 1, 1, 18)), c, x, y, z, r, h, r);
 }
 
 export function surface(name, w, h, draw) {

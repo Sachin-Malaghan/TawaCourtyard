@@ -1,3 +1,5 @@
+import { burner, flicker } from './burner.js';
+import { canCook } from '../sim/batches.js';
 import { setupBeach, drawBeach } from './shore.js';
 import { restoring, wcSide } from '../content/expansion.js';
 import { drawOvergrowth } from './overgrowth.js';
@@ -31,7 +33,7 @@ import { building, grounds } from './estate.js';
 import { person } from './people.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
 import { meal } from './kitchen.js';
-import { level, hasLead, hasHR, kitchenCap } from '../core/economy.js';
+import { level, hasLead, hasHR } from '../core/economy.js';
 import { venues } from '../content/venues.js';
 
 import { cookPosition, officePosition, plan, seatAt } from '../content/layouts.js';
@@ -158,7 +160,7 @@ function chef(sh, i, dt) {
     surfaceZ = v.z + plan(v).kitchen[i][1],
     { x: chefX, z } = cookPosition(v, i);
   if (!inView(x, z)) return;
-  const active = s.ready < kitchenCap(s),
+  const active = canCook(s),
     cycle = (sh.production * 6.283) / s.cooks + runtime.time * 1.1 + i;
   const flip = active && (v.id === 0 || v.id === 2) ? Math.max(0, Math.sin(cycle * 2)) : 0;
   if (visuals.radius > 52) return distant('chef', i + 3, chefX, z, -0.19, v, runtime.time);
@@ -204,28 +206,7 @@ function chef(sh, i, dt) {
   );
   tool.scale.y = axis.length();
   tool.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), axis.normalize());
-  for (let j = 0; j < 5; j++) {
-    const f = 0.5 + 0.5 * Math.sin(runtime.time * 17 + j * 4.2);
-    const flame = use(
-      'fire' + (j % 2),
-      (p) =>
-        cyl(
-          p,
-          new T.MeshBasicMaterial({ color: j % 2 ? 0xffb300 : 0xff6120 }),
-          0,
-          0,
-          0,
-          0.11,
-          0.25,
-          0.06,
-        ),
-      x - 1.04 + j * 0.209,
-      h - 0.17,
-      surfaceZ + 0.293,
-    );
-    flame.scale.y = 0.66 + f * 1.06;
-    flame.rotation.z = 0.45 - f * 0.84;
-  }
+  flicker(use('burner', burner, x - 0.61, h - 0.053, surfaceZ + 0.29), runtime.time);
   for (let j = 0; j < 4; j++) {
     let t = (runtime.time * 0.74 + j / 4) % 1;
     const steam = use(
@@ -338,7 +319,7 @@ function stock(sh, dt) {
     for (let j = 0; j < s[key]; j++) {
       const k = Math.floor(j / n);
       const [u, t] = plan(v)[key === 'ready' ? 'kitchen' : 'counter'][j % n];
-      const x = v.x + u + (key === 'ready' ? 0.438 : -1.08) + (k % 2) * 0.582;
+      const x = v.x + u + (key === 'ready' ? 0.438 : -1.08) + (k % 2) * 0.676;
       const z = v.z + t;
       if (inView(x, z)) drawMeal(v.id, x, 1.165 + Math.floor(k / 2) * 0.329, z);
     }
@@ -351,7 +332,8 @@ function stock(sh, dt) {
     if (!inView(a, b)) return;
     if (s.dirty[i]) drawMeal(-1, a, 1.107, b);
     for (const g of sh.guests)
-      if (g.seat === i && g.stage === 'eat') drawMeal(v.id, g.x, 1.139, b - 0.08);
+      if (g.seat === i && g.stage === 'eat')
+        drawMeal(v.id, g.x, 1.139, b + (r === 4 ? g.side * 0.311 : -0.08));
   });
 }
 function officeTeam(sh, dt) {
@@ -447,6 +429,7 @@ export function draw(sim, dt) {
       plots[v.id] = building(visuals.world, p, v);
       panes[v.id] = stamp;
     }
+    if (plots[v.id].lights) plots[v.id].lights.visible = !!p.night;
   }
   matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(matrix);

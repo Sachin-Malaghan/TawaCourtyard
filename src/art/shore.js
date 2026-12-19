@@ -50,8 +50,7 @@ function sea(p) {
   sheet.position.set(0, -0.065, -96);
   p.add(sheet);
 }
-const ribbons = [],
-  spray = [],
+const walkers = [],
   people = [],
   lots = {},
   lights = [];
@@ -120,45 +119,6 @@ function palm(p, x, z, h) {
   }
   for (let j = -1; j <= 1; j++) oval(crown, 0x794225, j * 0.21, -0.17, 0.22, 0.165, 0.2);
 }
-function falls(p, world) {
-  // A cliff lip facing the camera feeds a curved stream around the pool deck.
-  for (let i = 0; i < 38; i++) {
-    const a = i * 2.39996,
-      h = 1.2 + (1 + Math.cos(1.79 * i)) * 2.4;
-    const x = -37.22 + 3.58 * Math.cos(a);
-    const z = -17.43 + 2.32 * Math.sin(a);
-    const edge = Math.abs(x + 36.4) > 2.25;
-    oval(
-      p,
-      [0x665c51, 0x655f54, 0x746d59][i % 3],
-      x,
-      h * 0.35,
-      edge ? z : Math.min(z, -16.98),
-      1.42,
-      h * 0.63,
-      1.36,
-    );
-    if (i % 2 === 1) oval(p, 0x508549, x, h * 0.935, edge ? z : Math.min(z, -16.98), 1.04, 0.36, 0.85);
-  }
-  oval(p, 0x238fae, -36, 0.002, -13.83, 3.53, 0.042, 2.18);
-  oval(p, 0x46c3c9, -36, 0.028, -13.83, 3.18, 0.033, 1.82);
-  for (let j = 0; j < 10; j++) {
-    const x = -34.78 + 2.54 * Math.sin(j * 0.267);
-    oval(p, 0x39b2bd, x, 0.021, -13.6 - j * 0.94, 0.91, 0.031, 1.57);
-    oval(p, 0x91dfe3, x + 0.193, 0.05, -13.4 - j * 0.94, 0.103, 0.019, 0.56);
-  }
-  oval(p, 0x54c2d0, -36.47, 5.088, -16.33, 2.56, 0.219, 1.358);
-  for (let i = 0; i < 17; i++) {
-    const x = -38.33 + i * 0.236,
-      z = -15.26 + Math.sin(i * 0.2) * 0.28;
-    const stream = box(p, [0x83e4ee, 0x49bdd4, 0x5bccda][i % 3], x, 2.616, z + 0.46, 0.267, 5.29, 0.45);
-    stream.rotation.x = -0.185;
-    oval(p, 0x90e6ef, x, 5.13, z, 0.212, 0.196, 0.29);
-    ribbons.push(oval(world, i % 3 ? 0xb2ebef : 0xf9ffff, x, 3, z, 0.087, 0.81, 0.126));
-  }
-  for (let j = 0; j < 31; j++)
-    spray.push(oval(world, j % 2 ? 0xe5fafb : 0x9ddde1, -36, 0, -14, 0.326, 0.28));
-}
 function guest(p, id, x, z, mode) {
   const g = person(p, id);
   g.position.set(x, 0, z);
@@ -169,12 +129,7 @@ function guest(p, id, x, z, mode) {
     g.rotation.x = -0.99;
     g.position.y = 0.39;
   }
-  if (mode === 'swim') {
-    g.rotation.x = 1.13;
-    g.sit(false);
-    g.lower = 0;
-    g.scale.setScalar(0.9);
-  }
+
   people.push({ g, x, z, mode, id });
 }
 function deck(p, x, z, w, d) {
@@ -270,7 +225,14 @@ function pool(parent) {
     for (let b of [-1, 1]) lamp(p, -24.7 + a * 5.68, 2.08, -15.42 + b * 3.4);
   }
   bake(p);
-  for (let j = 0; j < 3; j++) guest(parent, j + 6, -24.7, -17.3 + j * 1.74, 'swim');
+  for (const x of [-30.25, -19.15])
+    for (let j = -1; j <= 1; j++) {
+      const z = -15.4 + j * 2.12;
+      box(parent, wood, x, 0.22, z, 0.81, 0.19, 1.85);
+      box(parent, cream, x, 0.35, z, 0.78, 0.113, 1.79);
+      box(parent, 0x16887b, x, 0.54, z - 0.63, 0.78, 0.15, 0.82).rotation.x = 0.43;
+      if (!j) guest(parent, x < -20 ? 4 : 7, x, z - 0.18, 'rest');
+    }
 }
 export function setupBeach(world) {
   const p = group(world);
@@ -288,7 +250,33 @@ export function setupBeach(world) {
     );
   for (let x of [-38, -31, -14, -12, 12, 14, 32, 38])
     palm(p, x, -17.5 + Math.sin(x) * 1.76, 4.19 + 0.96 * Math.cos(x));
-  falls(p, world);
+  for (let j = 0; j < 16; j++) {
+    const g = person(world, j);
+    walkers.push({ g, start: -39 + Math.floor(j / 2) * 10 + (j % 2) * 4, dir: j % 2 ? 1 : -1 });
+  }
+  for (let a of [-1, 1])
+    for (let i = 0; i < 3; i++) {
+      const x = a * (34 + i * 1.63);
+      box(p, i % 2 ? 0xff926c : 0xfff0b6, x, 0.01, -15.03, 0.97, 0.04, 2.04);
+      for (let b of [-1, 1]) box(p, 0x128a87, x, 0.04, -15.03 + 0.79 * b, 0.97, 0.022, 0.096);
+    }
+  for (let i = 0; i < 24; i++) {
+    const x = 37 * Math.sin(i * 2.399),
+      z = -19.4 + Math.sin(i * 1.137) * 0.4;
+    for (let j = 0; j < 5; j++) {
+      const a = j * 1.2566;
+      oval(
+        p,
+        i % 2 ? 0xe96a42 : 0xfff1ca,
+        x + 0.096 * Math.sin(a),
+        0.005,
+        z + 0.096 * Math.cos(a),
+        0.048,
+        0.036,
+        0.117,
+      ).rotation.y = a;
+    }
+  }
   sea(world);
   bake(p);
   for (const key of ['beach', 'poolPlot', 'terrace', 'pool', 'lodge']) lots[key] = group(world);
@@ -323,27 +311,19 @@ export function drawBeach(sim, dt) {
   warm.intensity = night ? 22 : 0;
   for (const k in lots) lots[k].visible = !!s?.[k];
   lots.poolPlot.visible = lots.poolPlot.visible && !s?.pool;
-  ribbons.forEach((o, i) => {
-    o.position.y = 4.9 - 4.54 * ((i * 0.39 + t * 0.73) % 1);
-    o.position.z = -14.023 + Math.sin(i * 0.2) * 0.28 - 0.185 * o.position.y;
-  });
-  spray.forEach((o, i) => {
-    o.position.set(
-      -36.44 + 2.08 * Math.sin(i * 2.7 + t * 0.52),
-      0.27 + 0.18 * Math.sin(i * 2.91 + t * 6),
-      -13.93 + 0.47 * Math.cos(i * 5.71 + t * 1.55),
-    );
-  });
-  for (const { g, x, z, mode, id } of people) {
+  for (const { g, start, dir } of walkers) {
+    const x = ((((start + 40 + dir * t * 1.43) % 80) + 80) % 80) - 40;
+    const z = dir > 0 ? -10.12 : -11.21;
+    g.visible = Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
+    if (!g.visible) continue;
+    g.position.set(x, 0, z);
+    g.rotation.y = (dir * Math.PI) / 2;
+    g.gait = 0.86;
+    g.phase = (t * 1.43 * 2 * Math.PI) / 1.52 + start;
+    g.pose(dt, false);
+  }
+  for (const { g } of people) {
     if (!g.parent.visible) continue;
-    if (mode === 'swim') {
-      g.position.y = -0.207 + 0.052 * Math.sin(t * 3 + id);
-      g.position.x = x + 2.81 * Math.sin(0.52 * t + id);
-      g.rotation.order = 'YXZ';
-      g.rotation.y = 1.57 * Math.tanh(6 * Math.cos(t * 0.52 + id));
-      g.gait = 1;
-      g.phase = t * 5;
-    }
     g.pose(dt, false);
   }
 }

@@ -9,10 +9,10 @@ export function shorePanel(m) {
   const ready = p.shops.filter((x) => x.server && x.cooks && cafeLevel(x) >= 3).length;
   element(host, 'small', '', ready + ' / 6 cafés at level 3 with servers');
   button(host, 'View the beach', () => m.watch('beach'), 'wide hot');
-  button(host, 'View the waterfall', () => m.watch({ x: -31, z: -15, view: 'resort' }));
+  button(host, 'View the pool deck', () => m.watch({ x: -25, z: -15, view: 'resort' }));
   copy(
     host,
-    'Build on the sand one project at a time. The waterfall lot, pool and cottages have separate prices. All sales go to Collect.',
+    'Build on the sand one project at a time. The poolside lot, pool and cottages have separate prices. All sales go to Collect.',
   );
   for (const key of coastKeys) {
     const [title, info, , x, z] = coast[key],

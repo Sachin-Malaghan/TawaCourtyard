@@ -1,3 +1,4 @@
+import { ownsCard } from './rewards.js';
 import { venues, levelOrders } from '../content/venues.js';
 
 export const level = (p) => levelOrders.filter((n) => n <= p.orders).length;
@@ -15,7 +16,11 @@ export function orderValue(p, s) {
   );
 }
 export const vipRate = (p, s) =>
-  2 + 0.1 * Math.floor(level(p) / 5) + 0.1 * s.id + 0.1 * (reputation(s) - 1);
+  Math.round(
+    (2 + 0.1 * Math.floor(level(p) / 5) + 0.1 * s.id + 0.1 * (reputation(s) - 1)) *
+      (ownsCard(p, 'host') ? 1.1 : 1) *
+      100,
+  ) / 100;
 export function bill(p, s, g, personal = false) {
   const regular = orderValue(p, s) * (1 + (s.tables[g.seat] - 1) * 0.18);
   return Math.round(regular * (g.vip ? (g.rate ?? vipRate(p, s)) : 1) * (personal ? 1.12 : 1));

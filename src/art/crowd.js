@@ -51,7 +51,7 @@ export function distant(kind, id, x, z, yaw, v, t, a, load = 0) {
   const walking = a?.gait || 0,
     sit = !!a?.sitting;
   const phase = a?.phase || 0,
-    swing = Math.sin(phase) * walking;
+    swing = -Math.cos(phase) * walking;
   const hip = (sit ? 0.56 : 0.79) - 0.038 * walking * Math.cos(2 * phase);
   const reach = a?.reach ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
   const eat = sit && a.stage === 'eat' ? 0.5 + 0.5 * Math.sin(t * 3.5) : 0;

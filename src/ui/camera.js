@@ -87,6 +87,7 @@ export function cameraStep(sim, dt) {
           : ui.tracked;
   const a = camera.aspect;
   const width = {
+    city: 62,
     shore: Math.min(72, 42 * a),
     resort: 17,
     survey: 27,
@@ -99,6 +100,7 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
+    city: 35,
     shore: 29,
     resort: 18,
     survey: 30,
@@ -113,7 +115,7 @@ export function cameraStep(sim, dt) {
   const span =
     (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) *
     (wide ? ui.wideZoom : ui.zoom);
-  const angle = turned ? Math.PI / 2 : wide ? 0 : ui.mode === 'kitchen' ? -0.077 : -0.142;
+  const angle = yaw + (turned ? Math.PI / 2 : wide ? 0 : ui.mode === 'kitchen' ? -0.077 : -0.142);
   const pitch =
     survey || dining
       ? 1.01
@@ -148,7 +150,8 @@ export function cameraStep(sim, dt) {
   const pose = highlight || normal,
     weight = highlight ? 1 : k;
   view.radius += (pose.radius - view.radius) * weight;
-  view.angle = (view.angle ?? pose.angle) + (pose.angle - (view.angle ?? pose.angle)) * weight;
+  const delta = pose.angle - (view.angle ?? pose.angle);
+  view.angle = (view.angle ?? pose.angle) + Math.atan2(Math.sin(delta), Math.cos(delta)) * weight;
   view.pitch = (view.pitch ?? pose.pitch) + (pose.pitch - (view.pitch ?? pose.pitch)) * weight;
   ct.x += (pose.x - ct.x) * weight;
   ct.y += (pose.z - ct.y) * weight;
@@ -160,6 +163,18 @@ export function cameraStep(sim, dt) {
   );
   camera.lookAt(ct.x, 1.14, ct.y);
   camera.updateMatrixWorld();
+}
+let yaw = 0,
+  twist = 0;
+function pointerAngle() {
+  const [a, b] = pointers.values();
+  return Math.atan2(b.z - a.z, b.x - a.x);
+}
+function rotate(angle) {
+  if (!state.paused) {
+    interrupt();
+    yaw += angle;
+  }
 }
 const pointers = new Map();
 let drag = null,
@@ -185,6 +200,10 @@ export function axes() {
   return [(x * c + z * s) / d, (z * c - x * s) / d];
 }
 function tap(x, y) {
+  if (ui.mode === 'city') {
+    notify('Reserved for future city expansion');
+    return;
+  }
   const sim = state.sim,
     ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
@@ -274,6 +293,8 @@ function tap(x, y) {
   routeTo(sim, pos);
 }
 export function wireCamera() {
+  $('#rotate').onclick = () => rotate(Math.PI / 6);
+
   $('#land').onclick = () => (ui.mode === 'follow' ? overview() : follow());
   $('#closer').onclick = () => zoom(0.798);
   $('#farther').onclick = () => zoom(1.253);
@@ -303,6 +324,7 @@ export function wireCamera() {
     pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
     if (pointers.size > 1) {
       pinch = distance(...pointers.values());
+      twist = pointerAngle();
       drag = null;
       ui.stick = [0, 0];
       $('#joystick').hidden = true;
@@ -317,7 +339,12 @@ export function wireCamera() {
     pointers.set(e.pointerId, point);
     if (pointers.size >= 2) {
       const d = distance(...pointers.values());
-      if (d > 4 && pinch > 4) zoom(pinch / d);
+      const a = pointerAngle();
+      if (d > 14 && pinch > 14) {
+        zoom(pinch / d);
+        rotate(Math.atan2(Math.sin(a - twist), Math.cos(a - twist)));
+      }
+      twist = a;
       pinch = d;
       return;
     }
@@ -330,7 +357,7 @@ export function wireCamera() {
       const dx = (prev.x - point.x) * f,
         dz = (prev.z - point.z) * f;
       ui.pan.x = T.MathUtils.clamp(ui.pan.x + dx * c + dz * s, -38, 38);
-      ui.pan.z = T.MathUtils.clamp(ui.pan.z + dz * c - dx * s, -18, 40);
+      ui.pan.z = T.MathUtils.clamp(ui.pan.z + dz * c - dx * s, -18, 66);
     } else {
       if (ui.mode !== 'follow') follow();
       const d = Math.max(36, distance(point, drag));
@@ -349,6 +376,8 @@ export function wireCamera() {
   canvas.onpointercancel = release;
   window.onkeydown = (e) => {
     const k = e.key.toLowerCase();
+    if (k === 'r') rotate(-yaw);
+    if (k === 'q' || k === 'e') rotate(((k === 'e' ? 1 : -1) * Math.PI) / 12);
     if (interrupt() && k === 'escape') return;
     if (k === 'escape') {
       if (!$('#veil').hidden) $('#dismiss').click();
