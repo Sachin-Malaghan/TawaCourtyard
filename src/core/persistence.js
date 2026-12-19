@@ -1,3 +1,4 @@
+import { cityState } from '../content/districts.js';
 import { beginSite, isOpen, openingPlan } from '../content/opening.js';
 import { fresh, newShop, hasLead, orderValue, level } from './economy.js';
 export const key = 'tawa.property.3';
@@ -32,6 +33,7 @@ export function migrate(old) {
   return p;
 }
 export function normalize(saved) {
+  saved.city ??= cityState();
   const lv = level(saved);
   for (const s of saved.shops) {
     if (s.step === undefined) {

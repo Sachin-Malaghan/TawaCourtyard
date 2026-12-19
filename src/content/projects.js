@@ -9,11 +9,11 @@ export function durationText(seconds) {
 export function secondsFor(job, lv) {
   if (['beach', 'lodge', 'pool', 'poolPlot', 'terrace'].includes(job.key))
     return job.key === 'beach' ? 90 : 60;
-  if (job.key === 'land') return 120 + 15 * Math.max(0, lv - 1);
+  if (job.key === 'land') return job.id === 0 || lv === 1 ? 45 : 110 + 5 * (lv - 1);
   if (recruiting(job.key)) return 0;
   if (!job.id && job.step !== undefined) return job.key === 'table' ? 5 : [7, 6, 5, 5, 6][job.step] || 0;
   const tier = Math.min(6, Math.floor(lv / 4));
-  return 30 + 5 * tier + (['kitchen', 'counter', 'style'].includes(job.key) ? 10 : 0);
+  return (lv < 8 ? 14 : 30) + 5 * tier + (['kitchen', 'counter', 'style'].includes(job.key) ? 10 : 0);
 }
 export function beginWork(s, job, now, seconds) {
   s.work = { job, seconds, until: now + seconds, helped: 0 };

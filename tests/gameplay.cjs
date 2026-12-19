@@ -31,6 +31,7 @@ const {
   level,
   routeTo,
   fresh,
+  appoint,
   hasLead,
   hasHR,
   buy,
@@ -108,7 +109,7 @@ assert.equal(sim.shifts[0].guests.length, 0);
 assert.equal(sim.shifts[0].workers.length, 0);
 assert.equal(p.shops[0].kitchen, 0);
 
-assert.equal(p.shops[0].work.seconds, 120);
+assert.equal(p.shops[0].work.seconds, 45);
 assert.equal(project(p, p.shops[0], 'kitchen'), null);
 const cleanup = currentJob(sim);
 assert.equal(cleanup.name, 'Finish free');
@@ -238,6 +239,7 @@ for (let id = 1; id < venues.length; id++) {
   for (let j = 0; j < 520; j++) {
     advance(10);
     collect(sim);
+    if (!prev.ceo) appoint(p, prev.id, 1);
     if (p.skill < v.skill) buy(p, first, 'skill');
     const price = landPrice(p, v);
     if (
@@ -253,7 +255,7 @@ for (let id = 1; id < venues.length; id++) {
   refresh(sim);
   assert(!isOpen(s));
   assert(!buy(p, first, 'land', id + 1, true));
-  assert.ok(s.work.seconds > 120);
+  assert.ok(s.work.seconds >= 130);
   const sales = p.sales;
   until(() => !s.work, 590, 'Clear ' + id);
   assert.ok(p.sales > sales);

@@ -56,7 +56,7 @@ const { sample, key } = require('./state.cjs');
     assert.match(details, /Table 1/);
     assert.match(details, /Level 1 of 4/i);
     assert.match(details, /Upgrade table · ✦121/);
-    assert.match(details, /0:35/);
+    assert.match(details, /0:19/);
     await shot('Tap-table');
     await tap('confirmJob');
     await p.locator('[data-marker=work-0]').waitFor({ timeout: 45000 });

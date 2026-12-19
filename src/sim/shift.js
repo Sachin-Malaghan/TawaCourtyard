@@ -1,3 +1,4 @@
+import { cityTick } from './city.js';
 import { cookBatch } from './batches.js';
 import { resortTick } from './resort.js';
 import { clearing, cleanupJob } from '../content/projects.js';
@@ -231,8 +232,8 @@ function delivery(sim, sh, dt) {
     c.phase = 'load';
     c.time = 1.15;
     const value = Math.round(orderValue(sim.p, s) * (3.5 + s.delivery * 0.75));
-    credit(sim.p, s, value, true);
-    sim.effect('delivery', sh.v, value);
+    const paid = credit(sim.p, s, value, true);
+    sim.effect('delivery', sh.v, paid);
   } else if (c.phase === 'load') {
     c.time -= dt;
     if (c.time <= 0) c.phase = 'leave';
@@ -249,6 +250,9 @@ export function tick(sim, dt) {
   sim.now += dt;
   if (finishDue(sim)) refresh(sim);
   resortTick(sim.p, dt);
+  const voyage = sim.p.city.voyage;
+  cityTick(sim.p, dt);
+  if (voyage && !sim.p.city.voyage) sim.effect('cargo', voyage, voyage.value);
   if (!sim.p.shops.length) return;
   const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
   for (const actor of all) startMotion(actor);

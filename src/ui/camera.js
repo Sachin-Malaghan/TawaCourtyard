@@ -1,3 +1,4 @@
+import { districts, portOpen, cityCentre } from '../content/districts.js';
 import { pickFixture } from './items.js';
 import { clearing } from '../content/projects.js';
 import { isOpen, openingStep } from '../content/opening.js';
@@ -87,7 +88,16 @@ export function cameraStep(sim, dt) {
           : ui.tracked;
   const a = camera.aspect;
   const width = {
-    city: 62,
+    city:
+      ui.tracked?.site === -1
+        ? Math.min(63, 69 * a)
+        : ui.tracked?.site === 2
+          ? 29
+          : ui.tracked?.site === 5
+            ? 49
+            : ui.tracked?.site === 3 || ui.tracked?.site === 4
+              ? 24
+              : 17,
     shore: Math.min(72, 42 * a),
     resort: 17,
     survey: 27,
@@ -100,7 +110,16 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
-    city: 35,
+    city:
+      ui.tracked?.site === -1
+        ? 54
+        : ui.tracked?.site === 2
+          ? 27
+          : ui.tracked?.site === 5
+            ? 33
+            : ui.tracked?.site === 3 || ui.tracked?.site === 4
+              ? 32
+              : 18,
     shore: 29,
     resort: 18,
     survey: 30,
@@ -115,7 +134,17 @@ export function cameraStep(sim, dt) {
   const span =
     (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) *
     (wide ? ui.wideZoom : ui.zoom);
-  const angle = yaw + (turned ? Math.PI / 2 : wide ? 0 : ui.mode === 'kitchen' ? -0.077 : -0.142);
+  const angle =
+    yaw +
+    (turned
+      ? Math.PI / 2
+      : wide
+        ? 0
+        : ui.mode === 'city'
+          ? -0.39
+          : ui.mode === 'kitchen'
+            ? -0.077
+            : -0.142);
   const pitch =
     survey || dining
       ? 1.01
@@ -200,15 +229,25 @@ export function axes() {
   return [(x * c + z * s) / d, (z * c - x * s) / d];
 }
 function tap(x, y) {
-  if (ui.mode === 'city') {
-    notify('Reserved for future city expansion');
-    return;
-  }
   const sim = state.sim,
     ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
   const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
   if (!pos) return;
+  if (ui.mode === 'city') {
+    const c = sim.p.city;
+    const i =
+      pos.z > 95 && Math.abs(pos.x) < 39
+        ? 5
+        : districts.findIndex((d) => Math.abs(d.x - pos.x) < 9 && Math.abs(d.z - pos.z) < 8);
+    if (i === 2 || (pos.x < -40 && pos.z < -9))
+      menu('city', undefined, undefined, portOpen(c) ? 'trade' : undefined);
+    else if (i >= 0 && i < c.built && i >= c.leads.length) menu('city', undefined, undefined, 6 + i);
+    else if (i >= 0 && i < c.built && i !== ui.tracked.site)
+      target({ ...cityCentre(i), site: i }, 'city');
+    else menu('city');
+    return;
+  }
   if (!sim.shifts.length) {
     menu('expand');
     return;
@@ -350,14 +389,17 @@ export function wireCamera() {
     }
     if (!drag || (distance(point, drag) < 7 && !drag.moved)) return;
     drag.moved = true;
-    if (ui.mode === 'land') {
+    if (ui.mode === 'land' || ui.mode === 'city') {
       const f = (view.radius * 0.83) / innerHeight,
         c = Math.cos(view.angle),
         s = Math.sin(view.angle);
       const dx = (prev.x - point.x) * f,
         dz = (prev.z - point.z) * f;
-      ui.pan.x = T.MathUtils.clamp(ui.pan.x + dx * c + dz * s, -38, 38);
-      ui.pan.z = T.MathUtils.clamp(ui.pan.z + dz * c - dx * s, -18, 66);
+      const city = ui.mode === 'city',
+        pt = city ? ui.tracked : ui.pan;
+      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -68 : -38, city ? 52 : 38);
+      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 117 : 66);
+      if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
     } else {
       if (ui.mode !== 'follow') follow();
       const d = Math.max(36, distance(point, drag));

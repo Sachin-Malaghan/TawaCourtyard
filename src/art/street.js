@@ -41,6 +41,14 @@ export function highStreet(root) {
       c = [0x1b737c, 0xc36b38, 0x944d51, 0x476689][(j + 16) % 4];
     let h = 4.8 + Math.cos(j * 3.36) * 1.6;
     box(p, c, x, h / 2, -20, 4.25, h, 2.5);
+    // Rear façades face the city blocks.
+    box(p, cream, x, h + 0.07, -20, 4.32, 0.15, 2.59);
+    box(p, steel, x + 0.63, h + 0.31, -20, 0.84, 0.36, 0.71);
+    for (let y = 1; y < h - 0.44; y += 1.51)
+      for (let n = -1; n <= 1; n++) {
+        box(p, cream, x + n * 1.23, y, -21.27, 0.91, 1.04, 0.09);
+        box(p, 0x136891, x + n * 1.23, y, -21.34, 0.76, 0.88, 0.07);
+      }
     box(p, 0x203f50, x, 1.05, -18.7, 3.85, 2.08, 0.121);
     for (let k = -2; k <= 2; k++) box(p, cream, x + k * 0.889, 1.05, -18.6, 0.062, 2.1, 0.12);
     box(p, c, x, 2.3, -18.34, 4.3, 0.29, 1.11).rotation.x = 0.17;

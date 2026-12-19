@@ -292,9 +292,10 @@ export function expansion(m) {
   const { p, host } = m;
   const v = venues[p.shops.length];
   button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
-  if (p.shops.length)
-    button(host, 'Future city sites · preview', () => m.watch({ x: 0, z: 63, view: 'city' })).id =
-      'cityPreview';
+  if (p.shops.length) {
+    button(host, 'City operations · CEOs & trade', () => m.go('city'), 'wide hot').id = 'cityDesk';
+    button(host, 'View city', () => m.watch({ x: 0, z: 82, site: -1, view: 'city' })).id = 'cityPreview';
+  }
   if (!v) {
     copy(host, 'Grow each café to level 3 and hire a server to open the beach.');
     button(host, 'View property', m.land, 'hot wide');
@@ -304,10 +305,8 @@ export function expansion(m) {
     lv = level(p);
   element(host, 'small', '', 'Plot 0' + (v.id + 1));
   element(host, 'h2', '', v.id ? 'Discover a new restaurant' : 'Your first plot');
-  copy(
-    host,
-    'Fill every table spot, staff all three stoves and finish the checklist below to unlock the next plot.',
-  );
+  if (v.id)
+    copy(host, 'Complete the local goals and appoint a CEO. Company milestones unlock land purchases.');
   if (v.id) {
     bar(host, 'Orders across all restaurants', p.orders, levelOrders[v.level - 1]);
     bar(host, 'Company skill', p.skill, v.skill);
@@ -355,6 +354,13 @@ export function expansion(m) {
     null,
     'open',
   );
+  if (v.id && !p.shops[v.id - 1].ceo)
+    button(
+      host,
+      'Review CEO handoff',
+      () => m.go('city', undefined, undefined, v.id - 1),
+      'wide hot',
+    ).id = 'reviewCEO';
   const lock = gate(p, v.id);
   const b = button(
     host,
@@ -381,6 +387,7 @@ export function report(m) {
       p.shops.reduce((a, s) => a + workerCount(p, s), 0) +
       ' floor staff',
   );
+  if (p.orders >= 3) button(host, 'City operations · CEOs & trade', () => m.go('city'));
   if (lv < 30) bar(host, 'Next milestone', p.orders, levelOrders[lv]);
   for (const s of p.shops) {
     const sh = m.sim.shifts[s.id];

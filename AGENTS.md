@@ -4,7 +4,7 @@ Read [the game overview](README.md#play) and [the engineering notes](docs/DEVELO
 
 ## Game direction
 
-Build an original mobile-first, offline 3D restaurant tycoon. The player starts on the pavement, buys land, builds one thing at a time, operates the café and eventually manages a business. Keep the opening welcoming and make expansion earned. Six distinct restaurants share one continuous property, wallet and till. Each site has its own team, layout and kitchen. The Land button zooms out over this live property. Separate maps, lifts and multiple floors are retired.
+Build an original mobile-first, offline 3D restaurant tycoon. The player starts on the pavement, buys land, builds one thing at a time, operates the café and eventually manages a business. Keep the opening welcoming and make expansion earned. Six distinct restaurants share one continuous property, wallet and till. CEO-managed orders go straight to the wallet. Each site has its own team, layout and kitchen. The Land button zooms out over this live property. Separate maps, lifts and multiple floors are retired.
 
 * Keep guidance actionable. Give one specific next action, a matching highlighted control and enough time to read it. Use the question mark for help. Keep timers on their work sites and avoid permanent name labels.
 * Keep staff and guests visually distinct, cooks at their stoves and workers visible on the floor. Preserve open departure paths and reachable table positions. Leave the simulation running across the property when the camera moves.
@@ -24,4 +24,4 @@ See [the coastal handoff](docs/DEVELOPMENT.md#seafront-and-restaurant-progressio
 
 ## City direction
 
-Keep a single continuous coastline and separate future city plots from the six active restaurants. Use Stars (✦) for all prices. Reward cards use deterministic order milestones. Preserve offline play. Follow [city and kitchen checks](docs/DEVELOPMENT.md#city-preview-and-crew-rewards) for changes to gifts, production, district previews or animation.
+Keep a single continuous coastline and separate city projects from the six active restaurants. Use Stars (✦) for all prices. Reward cards use deterministic order milestones. Preserve offline play. Follow [city and kitchen checks](docs/DEVELOPMENT.md#city-preview-and-crew-rewards) and run the city regressions for changes to gifts, production, city projects or animation.

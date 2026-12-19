@@ -93,11 +93,15 @@ export function hud(sim) {
       'stage',
       (state.sandbox ? 'Test · ' : '') + (p.shops[0]?.beach ? 'Beach & lodging' : 'Coastal preview'),
     );
-  if (ui.mode === 'city') text('stage', 'FUTURE SITES');
+  if (ui.mode === 'city') text('stage', p.city.leads.length + ' / 6 DISTRICTS');
   text(
     'location',
     ui.mode === 'city'
-      ? 'City preview'
+      ? ui.tracked.site === 2
+        ? 'West Port'
+        : ui.tracked.site === -2
+          ? 'Head office'
+          : 'Tawa City'
       : coastal
         ? 'Seafront'
         : ui.mode === 'land'

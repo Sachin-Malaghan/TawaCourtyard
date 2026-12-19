@@ -24,6 +24,16 @@ function effect(key, at, value) {
     if (key === 'built') enqueueCompletion(state.sim, at, value);
     return;
   }
+  if (key === 'cargo') {
+    store(state);
+    sound(945);
+    notify(
+      at.type === 'export'
+        ? 'Export complete · ' + money(value) + ' in the till'
+        : 'West Port · ' + value + ' spice sacks received',
+    );
+    return;
+  }
   if (key === 'level') {
     const unlock = {
       2: 'More tables available',
@@ -38,7 +48,11 @@ function effect(key, at, value) {
     notify(money(value) + ' collected');
     sound(832);
   } else if (key === 'delivery') {
-    notify('Courier · ' + money(value) + ' in the till');
+    notify(
+      'Courier · ' +
+        money(value) +
+        (state.progress.shops[at.id]?.ceo ? ' sent to wallet' : ' in the till'),
+    );
     sound(780);
   } else if (Math.hypot(at.x - state.sim.player.x, at.z - state.sim.player.z) < 13) sound(642);
 }

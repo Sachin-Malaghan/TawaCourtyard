@@ -67,7 +67,12 @@ export function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
     o.retry = sim.time + 0.46;
     o.stall = 0;
   }
-  while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
+  // At owner speed, an occupied grid corner can cause repeated sidesteps around a waypoint.
+  while (
+    o.path.length &&
+    distance(o, o.path[0]) < (o.kind === 'owner' && o.path.length > 1 ? 0.29 : 0.11)
+  )
+    o.path.shift();
   const next = o.path[0] || to;
   let before = distance(o, next);
   const k = Math.min(1, (speed * dt) / Math.max(0.001, before));

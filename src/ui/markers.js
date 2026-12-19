@@ -39,6 +39,16 @@ function pin(id, css, point, height, label, action, aria = label) {
 }
 export function drawMarkers(sim) {
   frame++;
+  if (ui.mode === 'city' && sim.p.city.voyage) {
+    const trip = sim.p.city.voyage;
+    pin(
+      'ship-clock',
+      'work-clock',
+      { x: -55, z: -31 },
+      7.75,
+      trip.type + ' · ' + durationText(trip.left),
+    );
+  }
   for (const sh of sim.shifts) {
     if (ui.mode === 'city') break;
     const { s, v } = sh,

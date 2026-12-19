@@ -1,4 +1,3 @@
-import { futureLots } from './districts.js';
 import { fittings, lightShop } from './ambience.js';
 import { plotInProgress } from '../content/opening.js';
 import { restoring, wcZ } from '../content/expansion.js';
@@ -108,7 +107,7 @@ export function grounds(parent) {
       for (let a of [-8, -4, 0, 4, 8])
         box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
     }
-  futureLots(root);
+
   highStreet(root);
   bake(root);
   return root;

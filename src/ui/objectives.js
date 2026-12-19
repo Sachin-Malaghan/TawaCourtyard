@@ -1,3 +1,4 @@
+import { districts, activeSite, portOpen } from '../content/districts.js';
 import { ownsCard } from '../core/rewards.js';
 import { nextLesson } from './training.js';
 import { chores, cleanupJob, clearing, workLabel } from '../content/projects.js';
@@ -212,6 +213,14 @@ function growth(sim, s) {
       'Tap here to check on the opening.',
       () => visit(waiting.id),
     );
+  if (!next && p.shops.some((site) => !site.ceo))
+    return instruction(
+      'Founder’s office',
+      'Complete your CEO team',
+      'Review each remaining business.',
+      () => menu('city'),
+      'expand',
+    );
   if (!next)
     return instruction(
       'Six restaurants open',
@@ -294,6 +303,14 @@ function growth(sim, s) {
       cook ? 'hr' : 'build',
     );
   }
+  if (!prev.ceo)
+    return instruction(
+      label,
+      'Appoint a CEO for ' + v.name,
+      'Choose who runs this café for you.',
+      () => menu('city', undefined, undefined, prev.id),
+      'expand',
+    );
   if (p.skill < next.skill && skillCourses[p.skill]?.[1] <= lv) {
     if (p.till && p.cash < quote(p, s, 'skill').cost) return takeSales(sim);
     return instruction(
@@ -370,15 +387,23 @@ export function objective(sim, s) {
         : 'Grow six staffed cafés to level 3 to lease the beach.',
       () => menu('shore', 0),
     );
-  if (ui.mode === 'city')
+  if (ui.mode === 'city') {
+    const c = p.city,
+      port = ui.tracked.site === 2 && portOpen(c),
+      lead = c.built > c.leads.length;
     return instruction(
-      'City preview',
-      'Homes, market & bank',
-      'Reserved for future updates. Tap to return.',
-      follow,
-      'land',
-      'Return',
+      port ? 'Cargo terminal' : 'Founder’s office',
+      port
+        ? c.voyage
+          ? c.voyage.type + ' · ' + Math.ceil(c.voyage.left) + 's left'
+          : 'Import & export'
+        : lead
+          ? 'Choose CEO · ' + districts[c.built - 1].title
+          : 'City operations',
+      'Drag to pan. Tap here to manage businesses.',
+      () => menu('city', undefined, undefined, port ? 'trade' : lead ? 6 + activeSite(c) : undefined),
     );
+  }
   if (ui.mode === 'land')
     return instruction(
       'Property view',

@@ -712,15 +712,15 @@
     "delivery"
   ];
   function openingStep(s, n = s.step) {
-    const steps = openingPlan(s);
-    const [key2, slot, amount, name, help2] = steps[n];
+    const steps2 = openingPlan(s);
+    const [key2, slot, amount, name, help2] = steps2[n];
     const index = key2 === "table" && n === s.step ? s.tableChoice ?? (s.tables[slot] ? s.tables.indexOf(0) : slot) : slot;
     const total = pricedPlot(venues[s.id]).open;
-    const spent = steps.slice(0, n).reduce((sum, m) => sum + m[2], 0);
+    const spent = steps2.slice(0, n).reduce((sum, m) => sum + m[2], 0);
     const proportional = (budget, base) => Math.round(budget * (spent + amount) / base) - Math.round(budget * spent / base);
     const cost = s.soloOpening ? proportional(s.fitOut ?? 150, 150) : s.fitOut === void 0 ? proportional(total, 150) : recruiting(key2) ? amount : proportional(s.fitOut - 45, 105);
-    const title = key2 === "server" ? "Hire " + crew[5 * s.id] + " \xB7 Server" : key2 === "cook" ? "Hire a cook" : "Build " + name.toLowerCase();
-    return { id: s.id, key: key2, index, cost, name, title, help: help2, step: n, token: "opening-" + n };
+    const title2 = key2 === "server" ? "Hire " + crew[5 * s.id] + " \xB7 Server" : key2 === "cook" ? "Hire a cook" : "Build " + name.toLowerCase();
+    return { id: s.id, key: key2, index, cost, name, title: title2, help: help2, step: n, token: "opening-" + n };
   }
   function beginSite(id) {
     return {
@@ -813,11 +813,11 @@
   function secondsFor(job, lv) {
     if (["beach", "lodge", "pool", "poolPlot", "terrace"].includes(job.key))
       return job.key === "beach" ? 90 : 60;
-    if (job.key === "land") return 120 + 15 * Math.max(0, lv - 1);
+    if (job.key === "land") return job.id === 0 || lv === 1 ? 45 : 110 + 5 * (lv - 1);
     if (recruiting(job.key)) return 0;
     if (!job.id && job.step !== void 0) return job.key === "table" ? 5 : [7, 6, 5, 5, 6][job.step] || 0;
     const tier = Math.min(6, Math.floor(lv / 4));
-    return 30 + 5 * tier + (["kitchen", "counter", "style"].includes(job.key) ? 10 : 0);
+    return (lv < 8 ? 14 : 30) + 5 * tier + (["kitchen", "counter", "style"].includes(job.key) ? 10 : 0);
   }
   function beginWork(s, job, now, seconds) {
     s.work = { job, seconds, until: now + seconds, helped: 0 };
@@ -848,6 +848,118 @@
     const r = 1 - remaining(s.work, sim.now) / s.work.seconds;
     const task = sim.cleaning;
     return (task == null ? void 0 : task.job.id) === s.id && task.job.starter ? Math.min(1, r + (1 - r) * task.elapsed / 1.6) : r;
+  }
+
+  // src/content/districts.js
+  var office = { title: "Founder\u2019s office", x: 0, z: 82 };
+  var districts = [
+    {
+      title: "Harbour Homes",
+      x: -21,
+      z: 82,
+      cost: 260,
+      cafes: 1,
+      trades: 0,
+      yield: 25,
+      detail: "Lease the first apartments. Rent goes to your till."
+    },
+    {
+      title: "Market Row",
+      x: 21,
+      z: 82,
+      cost: 850,
+      cafes: 2,
+      trades: 0,
+      yield: 60,
+      detail: "Pack a crate of preserves for every 5 caf\xE9 orders. Store up to 24 crates."
+    },
+    {
+      title: "West Port",
+      x: -55,
+      z: -21,
+      cost: 2400,
+      cafes: 3,
+      trades: 0,
+      yield: 85,
+      detail: "Import spice sacks and export your preserves by sea."
+    },
+    {
+      title: "City Bank",
+      x: 0,
+      z: 64,
+      cost: 4900,
+      cafes: 4,
+      trades: 1,
+      yield: 140,
+      detail: "Finance the business district. Earn an extra \u2726300 on every export."
+    },
+    {
+      title: "Skyline Rail",
+      x: 21,
+      z: 64,
+      cost: 9200,
+      cafes: 5,
+      trades: 3,
+      yield: 220,
+      detail: "Connect the towers by elevated train. Cut new voyages from 35 to 22 seconds."
+    },
+    {
+      title: "Bay Airport",
+      x: -21,
+      z: 64,
+      cost: 16500,
+      cafes: 6,
+      trades: 6,
+      yield: 380,
+      detail: "Open the international terminal. Earn another \u2726550 on every export."
+    }
+  ];
+  var executives = [
+    ["Neha", "Arun"],
+    ["Meera", "Yash"],
+    ["Anika", "Vihaan"],
+    ["Ravi", "Tara"],
+    ["Kiran", "Sara"],
+    ["Naina", "Om"],
+    ["Zoya", "Ved"],
+    ["Aria", "Rishi"],
+    ["Nikhil", "Rhea"],
+    ["Surya", "Isha"],
+    ["Leela", "Mohan"],
+    ["Kavya", "Ali"]
+  ];
+  var tradeTerms = { importCost: 180, sacks: 6, crates: 4, spices: 2, payout: 820 };
+  var cafeCount = (p) => p.shops.filter((s) => s.ceo).length;
+  function cityState() {
+    return {
+      built: 0,
+      leads: [],
+      crates: 0,
+      packed: 0,
+      spices: 0,
+      exports: 0,
+      imports: 0,
+      clock: 0,
+      income: 0,
+      voyage: null
+    };
+  }
+  var cityIncome = (city2) => city2.leads.reduce((n, lead, i) => n + Math.round(districts[i].yield * (lead === 1 ? 1.25 : 1)), 0);
+  var cityPeriod = 30;
+  var portOpen = (city2) => city2.leads.length >= 3;
+  var tradePayout = (city2) => tradeTerms.payout + (city2.leads.length >= 4 ? 300 : 0) + (city2.leads.length >= 6 ? 550 : 0);
+  function buildLock(p) {
+    const c = p.city, d = districts[c.built];
+    if (c.leads.length < c.built) return "Appoint a CEO for " + districts[c.built - 1].title;
+    if (!d) return "All districts built";
+    if (cafeCount(p) < d.cafes) return "Caf\xE9 CEOs \xB7 " + cafeCount(p) + " / " + d.cafes;
+    if (c.exports < d.trades) return "Exports \xB7 " + c.exports + " / " + d.trades;
+    return "";
+  }
+  var activeSite = (c) => c.built > c.leads.length ? c.built - 1 : c.built;
+  function cityCentre(index) {
+    if (index === 5) return { x: 0, z: 105 };
+    return districts[index] || office;
   }
 
   // src/core/rewards.js
@@ -930,6 +1042,7 @@
   function fresh() {
     return {
       shops: [],
+      city: cityState(),
       cash: 500,
       till: 0,
       sales: 0,
@@ -961,7 +1074,11 @@
     const { land, open } = pricedPlot(v);
     if (!v.id) return { land, open };
     return {
-      land: growthPrice(p, v, scale(350 + land + 240 * v.id * v.id, level(p))),
+      land: growthPrice(
+        p,
+        v,
+        scale((350 + land + 240 * v.id * v.id) * (v.id === 1 ? 0.56 : v.id === 2 ? 0.75 : 1), level(p))
+      ),
       open: growthPrice(p, v, scale(150 + open, level(p)))
     };
   }
@@ -971,14 +1088,14 @@
     const rows = [
       ["Server", Number(s.server !== false), 1, "hr"],
       ["Manager", Number(hasLead(p, s)), 1, "hr"],
-      ["Tables", s.tables.filter(Boolean).length, 6, "Dining"],
-      ["Counters", s.counter, 3, "Kitchen"],
-      ["Staffed stoves", s.cooks, 3, "Kitchen"],
+      ["Tables", s.tables.filter(Boolean).length, Math.min(6, 2 + id), "Dining"],
+      ["Counters", s.counter, id < 3 ? 2 : 3, "Kitchen"],
+      ["Staffed stoves", s.cooks, id < 3 ? 2 : 3, "Kitchen"],
       ["HR officer", Number(hasHR(p, s)), 1, "hr"],
-      ["Orders served", s.orders, [0, 18, 24, 32, 40, 50][id], null]
+      ["Orders served", s.orders, [0, 14, 20, 28, 36, 46, 60][id], null]
     ];
     if (id >= 2) rows.push(["Caf\xE9 level", cafeLevel(s), 3, null]);
-    if (id >= 4) rows.push(["Interior rank", s.style, id === 5 ? 3 : 2, "Interior"]);
+    if (id >= 4) rows.push(["Interior rank", s.style, id >= 5 ? 3 : 2, "Interior"]);
     return rows;
   }
   function gate(p, id) {
@@ -987,6 +1104,7 @@
     if (id && p.shops[id - 1].work) return "Finish the current construction";
     const goal = goals(p, id).find(([, n, max]) => n < max);
     if (goal) return goal[0] + " \xB7 " + goal[1] + " / " + goal[2] + " at " + venues[id - 1].name;
+    if (id && !p.shops[id - 1].ceo) return "Appoint a CEO for " + venues[id - 1].name;
     if (level(p) < v.level) return "Serve " + ordersLeft(p, v.level) + " more orders";
     if (p.skill < v.skill) return "Train to skill " + v.skill;
     if (p.sales < v.sales) return "Sell \u2726" + (v.sales - p.sales) + " more";
@@ -1091,13 +1209,13 @@
     }[key2];
     const refit = r >= maxRank(key2) && refinable(key2);
     const name = who || names(key2, r, index, refit) || materialName(v, key2, r + 1) || q.label;
-    const title = who ? "Hire " + who : (key2 === "table" && !r || ["counter", "kitchen"].includes(key2) ? "Build " : "Upgrade to ") + name;
+    const title2 = who ? "Hire " + who : (key2 === "table" && !r || ["counter", "kitchen"].includes(key2) ? "Build " : "Upgrade to ") + name;
     return {
       id: s.id,
       key: key2,
       index,
       name,
-      title: who ? title : name,
+      title: who ? title2 : name,
       refit,
       cost: q.cost,
       help: fixtureInfo[key2][1],
@@ -1164,14 +1282,27 @@
     return install(s, job);
   }
   function credit(p, s, amount, delivery2 = false) {
-    p.till += amount;
+    if (s.ceo) {
+      amount = Math.round(amount * (s.ceo === 1 ? 1.15 : 1.05));
+      p.cash += amount;
+      s.remitted = (s.remitted || 0) + amount;
+    } else p.till += amount;
     p.sales += amount;
     s.sales += amount;
     if (delivery2) s.deliveries++;
     else {
       p.orders++;
       s.orders++;
+      const c = p.city;
+      if ((c == null ? void 0 : c.leads.length) >= 2 && c.crates < 24) {
+        c.packed += s.ceo === 2 ? 2 : 1;
+        if (c.packed >= 5) {
+          c.crates++;
+          c.packed -= 5;
+        }
+      }
     }
+    return amount;
   }
   function sample(lv, full = false) {
     const p = fresh();
@@ -1249,17 +1380,17 @@
     parent.append(e);
     return e;
   }
-  function button(parent, title, click, css = "wide") {
-    const el = element(parent, "button", css, title);
+  function button(parent, title2, click, css = "wide") {
+    const el = element(parent, "button", css, title2);
     el.onclick = click;
     return el;
   }
-  function card(host, title, copy2, value, click, ic = "next", ready = false) {
+  function card(host, title2, copy2, value, click, ic = "next", ready = false) {
     const e = element(
       host,
       click ? "button" : "div",
       "card",
-      (ic ? icon(ic) : "") + '<div class="left"><b>' + title + "</b><p>" + copy2 + "</p></div>" + (value ? '<em class="' + (ready ? "ready" : "") + '">' + value + "</em>" : "")
+      (ic ? icon(ic) : "") + '<div class="left"><b>' + title2 + "</b><p>" + copy2 + "</p></div>" + (value ? '<em class="' + (ready ? "ready" : "") + '">' + value + "</em>" : "")
     );
     if (click) e.onclick = click;
     return e;
@@ -1377,6 +1508,86 @@
       );
     if (key2 === "kitchen") button(host, "Watch the cook", () => m.watch("kitchen"));
     button(host, "Back to game", m.close);
+  }
+
+  // src/sim/city.js
+  function handoffLock(p, s) {
+    if (!isOpen(s) || s.work) return "Finish construction";
+    const missing = goals(p, s.id + 1).find(([, n, need]) => n < need);
+    return missing ? missing[0] + " \xB7 " + missing[1] + " / " + missing[2] : "";
+  }
+  function appoint(p, index, profile) {
+    if (![1, 2].includes(profile)) return false;
+    if (index < 6) {
+      const s = p.shops[index];
+      if (!s || s.ceo || handoffLock(p, s)) return false;
+      s.ceo = profile;
+    } else {
+      const c = p.city;
+      if (index !== 6 + c.leads.length || c.built <= c.leads.length) return false;
+      c.leads.push(profile);
+    }
+    return true;
+  }
+  function develop(p, index, free = false) {
+    const c = p.city, site = districts[index];
+    if (!site || index !== c.built || buildLock(p) || !free && p.cash < site.cost) return false;
+    if (!free) p.cash -= site.cost;
+    c.built++;
+    return true;
+  }
+  function tradeLock(p, type, free = false) {
+    const c = p.city, t = tradeTerms;
+    if (!portOpen(c)) return "Appoint the port CEO";
+    if (c.voyage) return "Ship at sea";
+    if (type === "import") {
+      if (c.spices + t.sacks > 12) return "Export to clear storage";
+      if (!free && p.cash < t.importCost) return "Collect more Stars";
+    } else if (type === "export") {
+      if (c.spices < t.spices) return "Import spices first";
+      if (c.crates < t.crates) return "Crates \xB7 " + c.crates + " / " + t.crates;
+    } else return "Unknown cargo";
+    return "";
+  }
+  function dispatch(p, type, free = false) {
+    if (tradeLock(p, type, free)) return false;
+    const c = p.city, t = tradeTerms;
+    if (type === "import") {
+      if (!free) p.cash -= t.importCost;
+    } else {
+      c.spices -= t.spices;
+      c.crates -= t.crates;
+    }
+    const duration = c.leads.length >= 5 ? 22 : 35;
+    c.voyage = { type, duration, left: duration, value: type === "import" ? t.sacks : tradePayout(c) };
+    return true;
+  }
+  function receive(p, n) {
+    p.till += n;
+    p.sales += n;
+    p.city.income += n;
+  }
+  function cityTick(p, dt) {
+    const c = p.city;
+    if (!c.leads.length) return;
+    c.clock += dt;
+    while (c.clock >= cityPeriod) {
+      c.clock -= cityPeriod;
+      receive(p, cityIncome(c));
+      if (c.leads.length >= 2) c.crates = Math.min(24, c.crates + c.leads.filter((v) => v === 2).length);
+    }
+    const trip = c.voyage;
+    if (!trip) return;
+    trip.left -= dt;
+    if (trip.left > 0) return;
+    if (trip.type === "import") {
+      c.imports++;
+      c.spices += trip.value;
+    } else {
+      c.exports++;
+      receive(p, trip.value);
+    }
+    c.voyage = null;
   }
 
   // src/sim/resort.js
@@ -1673,7 +1884,8 @@
       o.retry = sim.time + 0.46;
       o.stall = 0;
     }
-    while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
+    while (o.path.length && distance(o, o.path[0]) < (o.kind === "owner" && o.path.length > 1 ? 0.29 : 0.11))
+      o.path.shift();
     const next = o.path[0] || to;
     let before = distance(o, next);
     const k = Math.min(1, speed * dt / Math.max(1e-3, before));
@@ -1765,9 +1977,9 @@
       g2.blocked += dt;
       return false;
     }
-    const block2 = obstacle(people2, g2, x, z);
-    if (block2) {
-      if (block2.kind !== "guest") giveWay(sim, block2, g2, dx, dz, people2, dt);
+    const block3 = obstacle(people2, g2, x, z);
+    if (block3) {
+      if (block3.kind !== "guest") giveWay(sim, block3, g2, dx, dz, people2, dt);
       g2.blocked += dt;
       return false;
     }
@@ -1909,10 +2121,10 @@
     const personal = o === sim.player;
     const amount = bill(sim.p, sh.s, g2, personal);
     if (personal) sh.s.selfServed = (sh.s.selfServed || 0) + 1;
-    credit(sim.p, sh.s, amount);
+    const paid = credit(sim.p, sh.s, amount);
     if (g2.vip) sh.s.vipOrders = (sh.s.vipOrders || 0) + 1;
-    g2.paid = amount;
-    sim.effect("sale", g2, amount);
+    g2.paid = paid;
+    sim.effect("sale", g2, paid);
     return true;
   }
   function diners(sim, sh, people2, dt) {
@@ -2047,7 +2259,7 @@
         sh.lastOrder = w.name + " \xB7 " + w.task;
       }
     }
-    function station(n) {
+    function station2(n) {
       const slots = fixturesAt(s, n).slice(0, n === "kitchen" ? s.cooks : s.counter).map(([x, z]) => spot(v, x, z + 1.26));
       const score = (a) => distance(w, a) + 10 * workers.filter((b) => b.job && distance(b.job.to, a) < 0.9).length;
       return slots.sort((a, b) => score(a) - score(b))[0];
@@ -2057,16 +2269,16 @@
       if (((_a2 = s.work) == null ? void 0 : _a2.job.refit) && ["kitchen", "counter"].includes(s.work.job.key)) return false;
       if (!canStock || !s.ready || s.stock >= passCap(s) || count("supply") + count("put") >= s.counter)
         return false;
-      job("supply", station("kitchen"));
+      job("supply", station2("kitchen"));
       return true;
     };
     if (!(((_b = s.work) == null ? void 0 : _b.job.refit) && restoring(s, "counter")) && pending && s.stock > count("serve") && can("Wait tables")) {
-      job("serve", station("counter"), pending.seat, { guest: pending });
+      job("serve", station2("counter"), pending.seat, { guest: pending });
       return;
     }
     if (needStock && supply()) return;
     if (deliverable && (!pending || s.stock > 0)) {
-      job("pack", station("kitchen"));
+      job("pack", station2("kitchen"));
       return;
     }
     if (s.spill && can("Clean") && !count("mop")) {
@@ -2364,8 +2576,8 @@
       c.phase = "load";
       c.time = 1.15;
       const value = Math.round(orderValue(sim.p, s) * (3.5 + s.delivery * 0.75));
-      credit(sim.p, s, value, true);
-      sim.effect("delivery", sh.v, value);
+      const paid = credit(sim.p, s, value, true);
+      sim.effect("delivery", sh.v, paid);
     } else if (c.phase === "load") {
       c.time -= dt;
       if (c.time <= 0) c.phase = "leave";
@@ -2382,6 +2594,9 @@
     sim.now += dt;
     if (finishDue(sim)) refresh(sim);
     resortTick(sim.p, dt);
+    const voyage = sim.p.city.voyage;
+    cityTick(sim.p, dt);
+    if (voyage && !sim.p.city.voyage) sim.effect("cargo", voyage, voyage.value);
     if (!sim.p.shops.length) return;
     const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
     for (const actor2 of all) startMotion(actor2);
@@ -2408,6 +2623,267 @@
     }
   }
 
+  // src/core/persistence.js
+  var key = "tawa.property.3";
+  var legacy = ["tawa.estate.2", "tawa.local.1"];
+  function migrate(old) {
+    const p = fresh(), s = newShop(0);
+    p.cash = 0;
+    p.shops.push(s);
+    p.sound = old.sound ?? true;
+    const oldRooms = [...old.places ?? [], ...(old.upper ?? []).flat()].filter(Boolean);
+    for (const room of oldRooms) {
+      p.cash += room.cash || 0;
+      p.till += room.bank || 0;
+      p.orders += room.served || 0;
+      for (const f of room.fixtures || []) p.cash += f.rank * 100;
+      s.kitchen = Math.max(s.kitchen, room.k >= 11 ? 3 : room.k >= 6 ? 2 : 1);
+      s.counter = Math.max(s.counter, room.k >= 12 ? 2 : 1);
+      s.style = Math.max(s.style, 1 + Math.min(2, Math.floor((room.k || 1) / 10)));
+      s.training = Math.max(s.training, Math.min(4, Math.max(0, ...room.training || [])));
+      s.hires = Math.max(s.hires, Math.min(2, (room.staff || []).filter(Boolean).length));
+      p.skill = Math.max(p.skill, Math.min(6, Math.floor((room.k || 1) / 4)));
+    }
+    s.sales = p.sales = Math.max(p.cash + p.till, p.orders * 24);
+    s.cooks = s.kitchen;
+    s.orders = p.orders;
+    s.manager = level(p) >= 3;
+    s.hr = level(p) >= 4;
+    s.hires += Number(s.manager) + Number(level(p) >= 8);
+    p.imported = true;
+    return p;
+  }
+  function normalize(saved) {
+    saved.city ??= cityState();
+    const lv = level(saved);
+    for (const s of saved.shops) {
+      if (s.step === void 0) {
+        s.step = openingPlan(s).length;
+        s.manager = lv >= 3;
+        s.hr = lv >= 4;
+        s.cooks = s.kitchen;
+        s.hires += Number(s.manager) + Number(lv >= 8);
+      }
+      if (s.server === void 0) s.server = isOpen(s);
+      s.payments ??= {};
+    }
+    if (saved.owned) saved.shops.push({ ...beginSite(saved.shops.length), soloOpening: false });
+    delete saved.owned;
+    delete saved.boostUntil;
+    return saved;
+  }
+  function load() {
+    var _a;
+    try {
+      const saved = JSON.parse(localStorage.getItem(key));
+      if (Array.isArray(saved == null ? void 0 : saved.shops)) {
+        if (saved.playTime === void 0 && saved.stamp)
+          saved.playTime = saved.stamp > 1e11 ? saved.stamp / 1e3 : saved.stamp;
+        return normalize(saved);
+      }
+      for (const k of legacy) {
+        const old = JSON.parse(localStorage.getItem(k));
+        if ((_a = old == null ? void 0 : old.places) == null ? void 0 : _a.length) return migrate(old);
+      }
+    } catch {
+    }
+    return fresh();
+  }
+  function store(state) {
+    if (state.sandbox) return;
+    state.progress.stamp = Date.now();
+    state.progress.playTime = state.sim.now;
+    try {
+      localStorage.setItem(key, JSON.stringify(state.progress));
+    } catch {
+      state.persistent = false;
+    }
+  }
+  function resetSave() {
+    for (const k of [key, ...legacy]) localStorage.removeItem(k);
+    return fresh();
+  }
+
+  // src/ui/city.js
+  var title = (i) => i < 6 ? venues[i].name : districts[i - 6].title;
+  var visitSite = (m, i) => m.watch({ ...cityCentre(i), view: "city", site: i });
+  function contract(m, index) {
+    const { host, p } = m, s = p.shops[index];
+    text("heading", title(index));
+    button(host, "\u2039 Operations", () => m.go("city"));
+    const pick = (s == null ? void 0 : s.ceo) || p.city.leads[index - 6];
+    if (pick) {
+      copy(host, "CEO \xB7 " + executives[index][pick - 1] + " reports to you.");
+      copy(
+        host,
+        s ? money(s.remitted || 0) + " transferred directly to your wallet." : districts[index - 6].detail
+      );
+      button(host, "Visit business", () => s ? m.visit(index) : visitSite(m, index), "wide hot");
+      return;
+    }
+    if (s && handoffLock(p, s)) {
+      copy(host, "Before handing over \xB7 " + handoffLock(p, s));
+      for (const [name, n, target2] of goals(p, index + 1)) bar(host, name, n, target2);
+      button(host, "Work on this caf\xE9", () => m.visit(index), "wide hot");
+      return;
+    }
+    copy(
+      host,
+      "Choose a permanent CEO. You keep control of construction and hiring." + (s ? " New sales go straight to your wallet." : "")
+    );
+    executives[index].forEach((name, k) => {
+      const benefit = s ? k ? "5% more sales revenue. Orders count twice at Market Row." : "15% more sales revenue." : k ? "One extra crate every 30 seconds once the market opens." : "25% more income from this district.";
+      card(
+        host,
+        name + " \xB7 " + (k ? "Logistics" : "Sales"),
+        benefit,
+        "Appoint",
+        () => {
+          if (!appoint(p, index, k + 1)) return;
+          store(runtime);
+          notify(name + " now runs " + title(index));
+          if (s && p.shops.length < 6 && s.id === p.shops.length - 1) m.go("expand");
+          else m.go("city");
+        },
+        "hr",
+        true
+      ).id = "appoint" + (k + 1);
+    });
+  }
+  function shipping(m) {
+    const { host, p, free } = m, c = p.city, t = tradeTerms;
+    text("heading", "West Port");
+    button(host, "\u2039 Operations", () => m.go("city"));
+    button(host, "Watch the docks", () => visitSite(m, 2));
+    bar(host, "Spice sacks", c.spices, 12);
+    bar(host, "Preserve crates", c.crates, 24);
+    copy(
+      host,
+      c.imports + " imports \xB7 " + c.exports + " exports \xB7 " + c.packed + "/5 toward the next crate. Keep caf\xE9s serving to pack goods."
+    );
+    if (c.voyage) {
+      button(
+        host,
+        c.voyage.type + " \xB7 " + durationText(c.voyage.left) + " left \xB7 Resume",
+        () => visitSite(m, 2),
+        "hot wide"
+      );
+      return;
+    }
+    for (const type of ["import", "export"]) {
+      const lock = tradeLock(p, type, free);
+      const label = type === "import" ? "Import 6 sacks \xB7 " + (free ? "Free" : money(t.importCost)) : "Export for " + money(tradePayout(c));
+      const detail = type === "import" ? "Bring in spices for export orders." : "Ship 4 crates with 2 spice sacks.";
+      card(
+        host,
+        label,
+        detail,
+        lock || "Send",
+        lock ? null : () => {
+          if (dispatch(p, type, free)) visitSite(m, 2);
+        },
+        "open",
+        !lock
+      ).id = "ship-" + type;
+    }
+    copy(
+      host,
+      "One ship \xB7 " + (c.leads.length >= 5 ? 22 : 35) + " seconds per run. Export proceeds enter the shared till."
+    );
+  }
+  function operations(m, page) {
+    const { p, host, free } = m, c = p.city, k = activeSite(c), next = districts[k];
+    text("subtitle", "Founder \xB7 " + (free ? "Test" : money(p.cash)) + "  /  Till " + money(p.till));
+    if (Number.isInteger(page)) return contract(m, page);
+    if (page === "trade" && portOpen(c)) return shipping(m);
+    const managed = cafeCount(p);
+    text("heading", "City operations");
+    const open = (i) => m.go("city", void 0, void 0, i);
+    element(
+      host,
+      "div",
+      "line",
+      "Caf\xE9 CEOs " + managed + "/6 <span>" + money(cityIncome(c)) + " / 30s</span>"
+    );
+    if (c.built > c.leads.length)
+      card(
+        host,
+        next.title,
+        "Open for business. Appoint a CEO to start earning.",
+        "Choose",
+        () => open(k + 6),
+        "hr",
+        true
+      ).id = "districtCEO";
+    else if (next) {
+      const lock = buildLock(p);
+      card(host, next.title, next.detail, free ? "Free" : money(next.cost), () => visitSite(m, k), "plot");
+      const b = button(
+        host,
+        lock || "Build " + next.title,
+        () => {
+          if (develop(p, k, free)) visitSite(m, k);
+          else
+            notify(
+              p.till ? "Collect your till or earn more Stars" : "Need " + money(next.cost - p.cash) + " more"
+            );
+        },
+        "wide hot"
+      );
+      b.disabled = !!lock;
+      b.id = "buildDistrict";
+    } else
+      copy(host, "All six districts are operating. Continue shipping goods and improving your caf\xE9s.");
+    if (portOpen(c))
+      button(
+        host,
+        "West Port \xB7 " + (c.voyage ? durationText(c.voyage.left) : "Import & export"),
+        () => open("trade"),
+        "wide hot"
+      ).id = "tradeDesk";
+    for (const s of p.shops.filter((s2) => !s2.ceo)) {
+      const lock = handoffLock(p, s);
+      card(
+        host,
+        title(s.id),
+        lock || "Choose a CEO to run this caf\xE9",
+        lock ? "Goals" : "Choose",
+        () => open(s.id),
+        "hr",
+        !lock
+      ).id = "delegate" + s.id;
+    }
+    button(host, "View city", () => visitSite(m, -1)).id = "skyline";
+    if (managed) button(host, "Enter founder\u2019s office", () => visitSite(m, -2)).id = "headOffice";
+    else
+      copy(
+        host,
+        "Your office opens with your first CEO. Three caf\xE9 CEOs and a staffed market unlock the port."
+      );
+    element(host, "small", "", "City plan \xB7 " + money(c.income) + " earned");
+    districts.forEach((d, i) => {
+      const leader = c.leads[i];
+      card(
+        host,
+        d.title,
+        leader ? "CEO \xB7 " + executives[i + 6][leader - 1] + " \xB7 " + d.detail : d.cafes + " caf\xE9 CEOs" + (d.trades ? " \xB7 " + d.trades + " exports" : "") + " \xB7 " + money(d.cost),
+        leader ? "Visit" : i < c.built ? "Choose" : "Site",
+        () => i < c.built && !leader ? open(i + 6) : visitSite(m, i),
+        leader ? "check" : "plot"
+      );
+    });
+    for (const s of p.shops.filter((s2) => s2.ceo))
+      card(
+        host,
+        title(s.id),
+        "CEO \xB7 " + executives[s.id][s.ceo - 1],
+        money(s.remitted || 0),
+        () => open(s.id),
+        "hr"
+      );
+    button(host, "Restaurant expansion", () => m.go("expand"));
+  }
+
   // src/ui/shore.js
   function shorePanel(m) {
     var _a, _b, _c;
@@ -2421,13 +2897,13 @@
       "Build on the sand one project at a time. The poolside lot, pool and cottages have separate prices. All sales go to Collect."
     );
     for (const key2 of coastKeys) {
-      const [title, info, , x, z] = coast[key2], rate = resortRates[key2];
+      const [title2, info, , x, z] = coast[key2], rate = resortRates[key2];
       const earning = rate ? " \xB7 " + money(rate.income) + " every " + rate.time + "s" : "";
       if (s[key2]) {
         const visits = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
         card(
           host,
-          title,
+          title2,
           info + earning + (rate ? " \xB7 " + visits + " bookings" : ""),
           "View",
           () => m.watch({ x, z, view: "resort" }),
@@ -2440,7 +2916,7 @@
       const price = job ? balanceDue(s, job) : q.cost;
       const label = ((_c = s.work) == null ? void 0 : _c.job.key) === key2 ? "Building" : q.lock || (m.free ? "Free" : money(price));
       const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
-      const b = card(host, title, info + earning + note, label, () => m.pay(key2), "build", !!job);
+      const b = card(host, title2, info + earning + note, label, () => m.pay(key2), "build", !!job);
       b.disabled = !job;
     }
     if (p.till) button(host, "Collect " + money(p.till), m.collect);
@@ -2653,7 +3129,7 @@
     );
     copy(
       host,
-      "Open Expand for your checklist. Fill all six table spots, install all three counters, staff three stoves and recruit a manager and HR officer. Existing restaurants keep serving while you build."
+      "Open Expand for your checklist. Meet the local goals and appoint a CEO to send new sales to your wallet. In City operations, build sites and choose district CEOs to earn shared income. After three caf\xE9 handoffs build West Port. Import spices, then export preserves from the market to unlock new projects."
     );
     element(host, "small", "", "Growing profits");
     copy(
@@ -2675,86 +3151,6 @@
       "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game."
     );
     button(host, "Back to game", m.close);
-  }
-
-  // src/core/persistence.js
-  var key = "tawa.property.3";
-  var legacy = ["tawa.estate.2", "tawa.local.1"];
-  function migrate(old) {
-    const p = fresh(), s = newShop(0);
-    p.cash = 0;
-    p.shops.push(s);
-    p.sound = old.sound ?? true;
-    const oldRooms = [...old.places ?? [], ...(old.upper ?? []).flat()].filter(Boolean);
-    for (const room of oldRooms) {
-      p.cash += room.cash || 0;
-      p.till += room.bank || 0;
-      p.orders += room.served || 0;
-      for (const f of room.fixtures || []) p.cash += f.rank * 100;
-      s.kitchen = Math.max(s.kitchen, room.k >= 11 ? 3 : room.k >= 6 ? 2 : 1);
-      s.counter = Math.max(s.counter, room.k >= 12 ? 2 : 1);
-      s.style = Math.max(s.style, 1 + Math.min(2, Math.floor((room.k || 1) / 10)));
-      s.training = Math.max(s.training, Math.min(4, Math.max(0, ...room.training || [])));
-      s.hires = Math.max(s.hires, Math.min(2, (room.staff || []).filter(Boolean).length));
-      p.skill = Math.max(p.skill, Math.min(6, Math.floor((room.k || 1) / 4)));
-    }
-    s.sales = p.sales = Math.max(p.cash + p.till, p.orders * 24);
-    s.cooks = s.kitchen;
-    s.orders = p.orders;
-    s.manager = level(p) >= 3;
-    s.hr = level(p) >= 4;
-    s.hires += Number(s.manager) + Number(level(p) >= 8);
-    p.imported = true;
-    return p;
-  }
-  function normalize(saved) {
-    const lv = level(saved);
-    for (const s of saved.shops) {
-      if (s.step === void 0) {
-        s.step = openingPlan(s).length;
-        s.manager = lv >= 3;
-        s.hr = lv >= 4;
-        s.cooks = s.kitchen;
-        s.hires += Number(s.manager) + Number(lv >= 8);
-      }
-      if (s.server === void 0) s.server = isOpen(s);
-      s.payments ??= {};
-    }
-    if (saved.owned) saved.shops.push({ ...beginSite(saved.shops.length), soloOpening: false });
-    delete saved.owned;
-    delete saved.boostUntil;
-    return saved;
-  }
-  function load() {
-    var _a;
-    try {
-      const saved = JSON.parse(localStorage.getItem(key));
-      if (Array.isArray(saved == null ? void 0 : saved.shops)) {
-        if (saved.playTime === void 0 && saved.stamp)
-          saved.playTime = saved.stamp > 1e11 ? saved.stamp / 1e3 : saved.stamp;
-        return normalize(saved);
-      }
-      for (const k of legacy) {
-        const old = JSON.parse(localStorage.getItem(k));
-        if ((_a = old == null ? void 0 : old.places) == null ? void 0 : _a.length) return migrate(old);
-      }
-    } catch {
-    }
-    return fresh();
-  }
-  function store(state) {
-    if (state.sandbox) return;
-    state.progress.stamp = Date.now();
-    state.progress.playTime = state.sim.now;
-    try {
-      localStorage.setItem(key, JSON.stringify(state.progress));
-    } catch {
-      state.persistent = false;
-    }
-  }
-  function resetSave() {
-    for (const k of [key, ...legacy]) localStorage.removeItem(k);
-    return fresh();
   }
 
   // src/ui/gifts.js
@@ -2824,7 +3220,7 @@
     picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
   }
   function upgrades(m) {
-    const { host, s, p, tab: tab2, seat: seat2 } = m;
+    const { host, s, p, tab: tab2, seat: seat3 } = m;
     venuesPicker(m);
     element(host, "small", "", "Caf\xE9 level " + cafeLevel(s) + " \xB7 " + s.orders + " orders");
     copy(
@@ -3028,8 +3424,10 @@
     const { p, host } = m;
     const v = venues[p.shops.length];
     button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
-    if (p.shops.length)
-      button(host, "Future city sites \xB7 preview", () => m.watch({ x: 0, z: 63, view: "city" })).id = "cityPreview";
+    if (p.shops.length) {
+      button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
+      button(host, "View city", () => m.watch({ x: 0, z: 82, site: -1, view: "city" })).id = "cityPreview";
+    }
     if (!v) {
       copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
       button(host, "View property", m.land, "hot wide");
@@ -3038,22 +3436,20 @@
     const price = landPrice(p, v), lv = level(p);
     element(host, "small", "", "Plot 0" + (v.id + 1));
     element(host, "h2", "", v.id ? "Discover a new restaurant" : "Your first plot");
-    copy(
-      host,
-      "Fill every table spot, staff all three stoves and finish the checklist below to unlock the next plot."
-    );
+    if (v.id)
+      copy(host, "Complete the local goals and appoint a CEO. Company milestones unlock land purchases.");
     if (v.id) {
       bar(host, "Orders across all restaurants", p.orders, levelOrders[v.level - 1]);
       bar(host, "Company skill", p.skill, v.skill);
       bar(host, "Lifetime sales", p.sales, v.sales, true);
       const prev = venues[v.id - 1];
       element(host, "small", "", prev.name + " goals");
-      for (const [title, n, target2, section] of goals(p, v.id)) {
+      for (const [title2, n, target2, section] of goals(p, v.id)) {
         const done = n >= target2;
         const go2 = section === "hr" ? () => m.go("hr", prev.id) : section ? () => m.go("build", prev.id, section) : () => m.visit(prev.id);
         card(
           host,
-          title,
+          title2,
           done ? "Complete" : section === "hr" ? "Recruit in HR & skills" : section ? "Open " + section : "Visit restaurant",
           n + " / " + target2,
           done ? null : go2,
@@ -3078,6 +3474,13 @@
       null,
       "open"
     );
+    if (v.id && !p.shops[v.id - 1].ceo)
+      button(
+        host,
+        "Review CEO handoff",
+        () => m.go("city", void 0, void 0, v.id - 1),
+        "wide hot"
+      ).id = "reviewCEO";
     const lock = gate(p, v.id);
     const b = button(
       host,
@@ -3096,6 +3499,7 @@
       host,
       p.shops.filter(isOpen).length + " open \xB7 " + p.orders + " orders \xB7 Skill " + p.skill + " \xB7 " + p.shops.reduce((a, s) => a + workerCount(p, s), 0) + " floor staff"
     );
+    if (p.orders >= 3) button(host, "City operations \xB7 CEOs & trade", () => m.go("city"));
     if (lv < 30) bar(host, "Next milestone", p.orders, levelOrders[lv]);
     for (const s of p.shops) {
       const sh = m.sim.shifts[s.id];
@@ -3138,6 +3542,7 @@
   var seat = 0;
   var restore = null;
   var titles = {
+    city: "City operations",
     shore: "Beach & lodging",
     item: "Site details",
     works: "Work in progress",
@@ -3232,6 +3637,29 @@
       },
       "wide hot"
     ).id = "unlockCoast";
+    button(
+      host,
+      "Explore full city",
+      () => {
+        const p = sample(30, true);
+        for (const s of p.shops) {
+          s.orders = Math.max(140, s.orders);
+          s.ceo = 1 + s.id % 2;
+        }
+        Object.assign(p.city, {
+          built: 6,
+          leads: [1, 2, 1, 2, 1, 2],
+          crates: 16,
+          spices: 8,
+          imports: 4,
+          exports: 6
+        });
+        replace(p);
+        close();
+        target({ x: 0, z: 80, site: -1 }, "city");
+      },
+      "wide hot"
+    ).id = "unlockCity";
     button(host, "Test beach construction", () => {
       const estate = sample(30, true);
       estate.shops.forEach((s) => {
@@ -3398,7 +3826,7 @@
       pay,
       free: runtime.unlimited,
       live: (fn) => live.push(fn),
-      go: (key2, focus2, section2) => menu(key2, focus2, section2),
+      go: (key2, focus2, section2, item2) => menu(key2, focus2, section2, item2),
       page: (name) => {
         tab = name;
         menu(id);
@@ -3440,7 +3868,8 @@
         else target(what, "worker");
       }
     };
-    if (id === "shore") shorePanel(tools);
+    if (id === "city") operations(tools, item);
+    else if (id === "shore") shorePanel(tools);
     else if (id === "item") itemPanel(tools, item);
     else if (opening2) lesson(tools, id);
     else if (training) roleLesson(tools);
@@ -3455,6 +3884,7 @@
         },
         "wide hot"
       ).id = "nightMode";
+      if (s && p.orders >= 3) button(host, "City operations", () => menu("city")).id = "openCity";
       if (s) button(host, "Beach & lodging", () => menu("shore", 0));
       card(
         host,
@@ -3472,7 +3902,7 @@
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.17 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.18 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "erase") {
@@ -3517,6 +3947,16 @@
   function drawMarkers(sim) {
     var _a;
     frame++;
+    if (interfaceState.mode === "city" && sim.p.city.voyage) {
+      const trip = sim.p.city.voyage;
+      pin(
+        "ship-clock",
+        "work-clock",
+        { x: -55, z: -31 },
+        7.75,
+        trip.type + " \xB7 " + durationText(trip.left)
+      );
+    }
     for (const sh of sim.shifts) {
       if (interfaceState.mode === "city") break;
       const { s, v } = sh, w = s.work;
@@ -3625,44 +4065,44 @@
     const wide = key2 === "land" || key2 === "style";
     const hire = recruiting(key2);
     let point = siteFor(job).at;
-    let title = job.name + " ready";
+    let title2 = job.name + " ready";
     let detail = v.name;
     if (key2 === "land") {
-      title = "Land cleared";
+      title2 = "Land cleared";
       detail += " \xB7 Ready to build";
     } else if (key2 === "marketing") {
       point = { x: v.x + 4.63, z: v.z + 12.33 * wcSide(v) };
-      title = "Promoters hired";
+      title2 = "Promoters hired";
       detail += " \xB7 Flyers for 90 seconds";
     } else if (key2 in coast) {
-      title = coast[key2][0] + " ready";
+      title2 = coast[key2][0] + " ready";
       detail = "Seafront \xB7 Beach & lodging";
     } else if (job.refit) {
-      title = "Premium refit complete";
+      title2 = "Premium refit complete";
       detail += " \xB7 +3% base earnings";
     } else if (key2 === "cook") {
       point = cookPosition(v, index);
-      title = "Cook hired";
+      title2 = "Cook hired";
       detail += opened ? " is open!" : " \xB7 Kitchen";
     } else if (key2 === "server" || key2 === "hire") {
       const worker = shift.workers[key2 === "server" ? 0 : index + 1];
       if (worker) point = worker;
-      title = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
+      title2 = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
       if (opened) detail += " is open!";
       else detail += " \xB7 Floor team";
     } else if (key2 === "manager" || key2 === "hr") {
       point = officePosition(v, key2 === "hr" ? 1 : 0);
-      title = key2 === "manager" ? v.manager + " hired" : "HR officer hired";
+      title2 = key2 === "manager" ? v.manager + " hired" : "HR officer hired";
       detail += key2 === "manager" ? " \xB7 Manager" : " \xB7 Office";
     } else if (key2 === "table") {
       const rank2 = shift.s.tables[index];
-      title = job.step !== void 0 ? job.name + " ready" : "Table " + (index + 1) + (rank2 > 1 ? " upgraded" : " ready");
+      title2 = job.step !== void 0 ? job.name + " ready" : "Table " + (index + 1) + (rank2 > 1 ? " upgraded" : " ready");
       if (rank2 > 1) detail += " \xB7 Rank " + rank2;
-    } else if (key2 === "style") title = "Renovation complete";
-    else if (job.step !== void 0) title = job.name + " ready";
-    else if (key2 === "wash") title = "Wash station upgraded";
-    else if (key2 === "delivery") title = "Delivery desk upgraded";
-    return { point, wide, hire, title, detail, key: key2, opened };
+    } else if (key2 === "style") title2 = "Renovation complete";
+    else if (job.step !== void 0) title2 = job.name + " ready";
+    else if (key2 === "wash") title2 = "Wash station upgraded";
+    else if (key2 === "delivery") title2 = "Delivery desk upgraded";
+    return { point, wide, hire, title: title2, detail, key: key2, opened };
   }
   var ease = (t) => t * t * (3 - 2 * t);
   var mix = (a, b, t) => a + (b - a) * t;
@@ -3719,40 +4159,6 @@
     if (back < shot.duration) return travel(to, normal, back / shot.duration);
     sim.highlight = null;
     return normal;
-  }
-
-  // src/art/burner.js
-  var material2 = new T.ShaderMaterial({
-    uniforms: { clock: { value: 0 } },
-    transparent: true,
-    depthWrite: false,
-    vertexShader: "varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
-    fragmentShader: `
- varying vec2 tex; uniform float clock;
- void main(){
-  float y=tex.y,x=tex.x;
-  float t=clock*6.;
-  float bend=sin(x*11.+t-y*4.)*.24+sin(x*28.-1.4*t+y*7.)*.16;
-  float jet=(x+.06*y*bend)*8.;
-  float ridge=.66+.17*sin(floor(jet)*19.+t)+.12*sin(9.*x-t*1.65);
-  float h=y/ridge;
-  float width=.53-.43*h;
-  float heat=1.-smoothstep(width-.14,width+.17,abs(fract(jet)-.5));
-  float fade=1.-smoothstep(.58,1.,h);
-  float mask=smoothstep(0.,.13,y)*fade*(.19+.81*heat)*(1.-smoothstep(.28,.48,abs(x-.5)));
-  vec3 flame=mix(vec3(1.,.26,.018),vec3(1.,.95,.43),heat*fade);
-  flame=mix(vec3(.14,.56,1.),flame,smoothstep(.13,.32,h));
-  gl_FragColor=vec4(flame,mask);
- }`
-  });
-  function burner(parent) {
-    const fire = add(parent, new T.Mesh(geo.p, material2), 0, 0, 0);
-    fire.scale.set(1.16, 0.54, 1);
-    return fire;
-  }
-  function flicker(fire, t) {
-    material2.uniforms.clock.value = t;
-    fire.quaternion.copy(camera.quaternion);
   }
 
   // src/art/people.js
@@ -3896,6 +4302,795 @@
       g2.trayY = pelvis.position.y + 0.362 + 0.14 * reach;
     };
     return g2;
+  }
+
+  // src/art/urban.js
+  var white = 16447983;
+  var blue = 1407915;
+  var navy = 1588826;
+  var red = 15685697;
+  var sun2 = 16757291;
+  var mint = 569243;
+  var walls = [16025161, 16237146, 16017769, 4508593, 7504597, 16750943];
+  function tree(p, x, z, n = 0) {
+    const h = 1.5 + 0.18 * (n % 3);
+    cyl(p, wood, x, h / 2, z, 0.117, h, 0.7);
+    oval(p, [4368984, 7715909, 1607273][n % 3], x, h, z, 0.72, 0.91);
+    oval(p, 6733141, x + 0.42, h - 0.14, z + 0.18, 0.5, 0.57);
+    shadow(p, x + 0.21, z, 2.48, 1.53);
+  }
+  function block(p, x, z, n, floors = 3) {
+    const g2 = group(p, x, 0, z), h = floors * 1.36 + 1.56;
+    box(g2, walls[n % 6], 0, h / 2, 0, 4.3, h, 4.68);
+    shadow(g2, 0.43, 0.15, 7.2, 6.97);
+    box(g2, navy, 0, 0.75, 0, 4.34, 1.52, 4.72);
+    for (let i = 0; i < floors; i++) {
+      const y = 2.25 + i * 1.36;
+      for (let j = -1; j <= 1; j++) {
+        box(g2, white, 1.21 * j, y, 0, 0.96, 0.99, 4.76);
+        box(g2, blue, 1.21 * j, y, 0, 0.76, 0.83, 4.82);
+        box(g2, navy, 0, y, j * 1.28, 4.38, 0.85, 0.81);
+        box(g2, white, 0, y - 0.44, 1.28 * j, 4.44, 0.09, 0.93);
+      }
+      if ((i + n) % 2 === 0) {
+        box(g2, white, 0, y - 0.48, 2.56, 3.91, 0.16, 0.59);
+        box(g2, mint, 0, y - 0.23, 2.81, 3.91, 0.29, 0.09);
+        for (const u of [-1.5, 1.5]) oval(g2, 3380550, u, y - 0.07, 2.66, 0.29, 0.24);
+      }
+    }
+    for (let j = -4; j <= 4; j++)
+      box(g2, j % 2 ? white : walls[(n + 1) % 6], j * 0.46, 1.51, 2.66, 0.46, 0.14, 0.83).rotation.x = 0.29;
+    for (let j = -2; j <= 2; j++) box(g2, white, j * 0.95, 0.72, 2.38, 0.071, 1.41, 0.07);
+    box(g2, white, 0, h + 0.09, 0, 4.55, 0.24, 4.94);
+    box(g2, 8424602, 0, h + 0.24, 0, 4.08, 0.11, 4.46);
+    box(g2, white, -0.95, h + 0.58, -0.71, 1.42, 0.69, 1.7);
+    for (const a of [0, 1]) cyl(g2, steel, 1.19, h + 0.52, a - 1, 0.37, 0.51);
+  }
+  function tower(p, x, z, n, height) {
+    const g2 = group(p, x, 0, z), round = n % 2;
+    shadow(g2, 1, 0.21, 11, 9);
+    const tint2 = [555453, 1025465, 2452674, 2527123][n % 4];
+    const layer = (c, y, r, h2) => round ? cyl(g2, c, 0, y, 0, r, h2) : box(g2, c, 0, y, 0, r * 2, h2, r * 1.82);
+    layer(navy, 1, 3, 2);
+    for (let j = 0; j < height; j++) {
+      const y = 2 + j * 1.32, r = j > height * 0.62 ? 2.25 : 2.69;
+      layer(tint2, y + 0.66, r, 1.31);
+      if (round)
+        for (let a = 0; a < 14; a++) {
+          const angle = a * Math.PI / 7;
+          box(
+            g2,
+            8441579,
+            Math.sin(angle) * r,
+            y + 0.68,
+            Math.cos(angle) * r,
+            0.071,
+            1.24,
+            0.086
+          ).rotation.y = angle;
+        }
+      if (!round)
+        for (let a = -2; a <= 2; a++) box(g2, 8048107, 0, y + 0.66, a * 0.77, r * 2.02, 1.23, 0.045);
+      layer(8968429, y + 1.2, r + 0.01, 0.055);
+      layer(j % 3 === 0 ? white : 7391471, y + 0.04, r + 0.13, j % 3 === 0 ? 0.22 : 0.08);
+      if (!round) for (let a = -2; a <= 2; a++) box(g2, navy, a * 0.86, y + 0.67, 0, 0.05, 1.25, r * 1.84);
+    }
+    const h = height * 1.32 + 2;
+    layer(white, h + 0.16, 2.49, 0.38);
+    layer(navy, h + 0.42, 2.01, 0.21);
+    layer(8308818, h + 0.58, 1.9, 0.16);
+    layer(white, h + 0.93, 1.04, 0.72);
+    cyl(g2, steel, 0.42, h + 2, 0, 0.063, 2);
+    oval(g2, red, 0.42, h + 3.03, 0, 0.13, 0.15);
+  }
+  function bazaar(p) {
+    for (const [i, x] of [-5, 0, 5].entries()) {
+      block(p, x, -3, i + 1, 2);
+      for (let j = -3; j <= 3; j++)
+        box(p, j % 2 ? white : [red, mint, sun2][i], x + j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x = 0.2;
+      for (const side of [-1, 1]) cyl(p, wood, x + side * 1.62, 1.07, 3.82, 0.075, 2.14);
+      box(p, wood, x, 0.4, 3.38, 3.43, 0.83, 1.16);
+      for (let k = -3; k <= 3; k++)
+        for (let r = -1; r <= 1; r++)
+          oval(p, [sun2, 6929476, red][(k + 3) % 3], x + k * 0.43, 0.94, 3.38 + r * 0.32, 0.21, 0.19);
+    }
+    sign(p, "MARKET ROW", 0, 3.18, 3.3, 5, 1.08);
+  }
+  function seat2(p, x, z, dir) {
+    box(p, navy, x, 0.45, z, 0.68, 0.19, 0.64);
+    box(p, navy, x, 0.86, z - dir * 0.32, 0.68, 0.91, 0.15);
+    cyl(p, steel, x, 0.21, z, 0.09, 0.42);
+    cyl(p, steel, x, 0.06, z, 0.31, 0.09);
+  }
+  function headquarters(p, staff2) {
+    box(p, 13866847, 0, 0.055, 0, 14, 0.11, 10.6);
+    for (let i = -6; i <= 6; i++) box(p, 12814418, i, 0.115, 0, 0.021, 0.01, 10.6);
+    box(p, navy, 0, 1.58, -5.18, 14, 3.17, 0.28);
+    for (const x of [-6.9, 6.9]) {
+      box(p, white, x, 0.85, 0, 0.22, 1.71, 10.52);
+      for (let j = -2; j <= 2; j++) box(p, blue, x, 1.77, j * 2.07, 0.23, 0.56, 1.89);
+    }
+    for (const x of [-5.1, -3.2, 3.2, 5.1]) {
+      box(p, white, x, 1.85, -5, 1.61, 1.74, 0.19);
+      box(p, blue, x, 1.85, -4.88, 1.47, 1.56, 0.12);
+    }
+    sign(p, "TAWA  \u2022  HQ", 0, 2.05, -4.83, 4.25, 1.23);
+    const actors = [];
+    for (const x of [-4.6, -1.55, 1.55, 4.6])
+      for (const z of [-2, 2.31]) {
+        if (x > 0 && z > 0) continue;
+        const u = group(p, x, 0.13, z);
+        box(u, white, 0, 0.78, 0, 2.57, 0.13, 1.14);
+        for (const side of [-1, 1]) box(u, navy, side * 1.05, 0.38, 0, 0.1, 0.76, 0.85);
+        box(u, navy, 0, 1.36, 0.26, 1.03, 0.64, 0.1);
+        box(u, 5823981, 0, 1.36, 0.2, 0.95, 0.54, 0.02);
+        box(u, steel, 0, 1, 0.25, 0.09, 0.32, 0.11);
+        box(u, navy, 0, 0.863, -0.24, 0.78, 0.04, 0.26);
+        cyl(u, red, 0.89, 0.967, 0.23, 0.105, 0.24);
+        seat2(u, 0, -1, 1);
+        actors.push([x, z - 1]);
+      }
+    box(p, 1406312, 3.28, 0.13, 2.87, 5.68, 0.03, 4.1);
+    oval(p, 15976584, 3.27, 0.97, 2.85, 2.16, 0.13, 0.87);
+    for (const x of [2, 3.3, 4.6]) {
+      for (const k of [-1, 1]) seat2(p, x, 2.85 + 1.16 * k, -k);
+      cyl(p, navy, x, 0.51, 2.85, 0.085, 0.94);
+      box(p, white, x, 1.12, 2.85, 0.44, 0.04, 0.56).rotation.y = 0.21;
+    }
+    for (const x of [-6.1, 6.1]) {
+      cyl(p, white, x, 0.46, 4.55, 0.37, 0.71, 1.21);
+      oval(p, 3775840, x, 1.34, 4.55, 0.43, 0.95);
+    }
+    bake(p);
+    for (const [j, [x, z]] of actors.slice(0, Math.min(6, staff2)).entries()) {
+      const g2 = person(p, j + 1, false, j % 2 ? "hr" : "manager");
+      g2.position.set(x, 0.14, z);
+      g2.sit(true);
+      g2.pose(1, false);
+    }
+  }
+
+  // src/art/port.js
+  var white2 = 16775659;
+  var ocean = 1132407;
+  var yellow = 16755736;
+  var orange = 15683629;
+  var paints = [767661, 15155764, 2190295, 16753956, 8279732];
+  function cargo(p, x, y, z, i) {
+    const m = paints[i % 5];
+    box(p, m, x, y, z, 2.55, 1.22, 1.26);
+    for (let k = -5; k <= 5; k++) box(p, m, x + k * 0.219, y, z, 0.057, 1.19, 1.327);
+    for (const side of [-1, 1]) {
+      box(p, dark, x + side * 1.29, y, z, 0.057, 1.13, 1.16);
+      box(p, m, x + side * 1.32, y, z, 0.05, 1.08, 1.11);
+      for (const dz of [-0.36, 0, 0.36]) box(p, white2, x + side * 1.36, y, z + dz, 0.03, 1.03, 0.027);
+    }
+    box(p, white2, x - 0.88, y + 0.24, z + 0.667, 0.48, 0.22, 0.023);
+  }
+  function freighter(p) {
+    const ship = group(p);
+    for (const [y, h, color] of [
+      [0.04, 0.55, orange],
+      [0.71, 1, ocean],
+      [1.25, 0.12, white2],
+      [1.36, 0.13, 6913929]
+    ]) {
+      box(ship, color, 0, y, 0, 13, h, 4.7);
+      oval(ship, color, -6.35, y, 0, 2.58, h * 0.52, 2.35);
+      for (let j = 0; j < 5; j++) box(ship, color, -6.55 - 0.43 * j, y, 0, 0.49, h, 4.56 - j * 0.55);
+    }
+    for (const side of [-1, 1]) {
+      for (let x = -6; x < 7; x += 1.2) {
+        cyl(ship, white2, x, 1.63, side * 2.28, 0.036, 0.47);
+        cyl(ship, white2, x, 0.86, side * 2.355, 0.115, 0.06).rotation.x = Math.PI / 2;
+      }
+      box(ship, white2, 0, 1.87, side * 2.28, 13, 0.047, 0.05);
+    }
+    box(ship, white2, 4.65, 2.63, 0, 2.9, 2.48, 3.74);
+    box(ship, ocean, 4.63, 3.97, 0, 3.12, 0.69, 4.1);
+    for (const x of [3.1, 4.15, 5.2, 6.18]) box(ship, white2, x, 3.98, 0, 0.08, 0.78, 4.15);
+    box(ship, white2, 4.62, 4.43, 0, 3.52, 0.24, 4.45);
+    cyl(ship, orange, 5.3, 5.01, 0, 0.57, 1.09);
+    cyl(ship, dark, 5.3, 5.56, 0, 0.59, 0.22);
+    cyl(ship, steel, 3.73, 5.56, 0, 0.062, 2.53);
+    box(ship, orange, 4.14, 6.48, 0, 0.83, 0.55, 0.066);
+    for (let j = 0; j < 3; j++)
+      for (let k = 0; k < 3; k++) {
+        cargo(ship, -4.9 + 2.72 * j, 2.04, 1.43 * (k - 1), j + 2 * k);
+        if (k !== 2 && j !== 0) cargo(ship, -4.9 + 2.72 * j, 3.28, 1.43 * (k - 1), j + k + 2);
+      }
+    return bake(ship);
+  }
+  function buildPort(world) {
+    const root = group(world, -55, 0, -21), p = group(root);
+    box(p, 7043976, 0, -0.04, 6, 31, 0.61, 17);
+    box(p, 11122361, 0, 0.285, 6, 31, 0.07, 17);
+    for (let i = -15; i <= 15; i++) {
+      box(p, i % 2 ? dark : yellow, i, 0.36, -2.37, 0.99, 0.17, 0.3);
+      if (i % 3 === 0) cyl(p, dark, i, 0.04, -2.62, 0.42, 0.28).rotation.x = Math.PI / 2;
+    }
+    for (let k = -3; k <= 3; k++) {
+      box(p, white2, k * 4, 0.333, 6, 0.11, 0.02, 5.7);
+      box(p, yellow, k * 4, 0.333, 2.2, 3, 0.02, 0.1);
+    }
+    for (let i = 0; i < 3; i++)
+      for (let j = 0; j < 3; j++) {
+        const x = -12 + i * 2.8, z = 4 + j * 1.5;
+        cargo(p, x, 0.94, z, i + j);
+        if (i !== 2) cargo(p, x, 2.18, z, i + j + 1);
+      }
+    for (const side of [-1, 1]) {
+      const x = side * 2.6;
+      for (const z of [-1.3, 5]) {
+        box(p, ocean, x, 0.66, z, 1, 0.8, 1.34);
+        box(p, yellow, x, 4.17, z, 0.48, 6.8, 0.51);
+        box(p, orange, x, 1.47, z, 0.51, 0.4, 0.54);
+      }
+      box(p, yellow, x, 7.67, -1.41, 0.5, 0.56, 14.64);
+      box(p, yellow, x, 4.42, 1.85, 0.31, 0.31, 8.15).rotation.x = 0.75 * side;
+      box(p, white2, x, 8.06, -1.38, 0.41, 0.15, 14.57);
+      box(p, yellow, 0, 7.67, side * 6 - 1, 5.4, 0.54, 0.56);
+    }
+    box(p, white2, 2.69, 6.33, -1.86, 1.34, 1.84, 1.87);
+    box(p, ocean, 2.69, 6.56, -1.86, 1.38, 0.88, 1.9);
+    for (const x of [8, 12]) {
+      cyl(p, white2, x, 2.43, 7, 1.82, 4.24);
+      for (const y of [0.58, 3.8, 4.31]) cyl(p, orange, x, y, 7, 1.84, 0.16);
+      cyl(p, steel, x, 4.83, 7, 1.85, 0.64, 0.3);
+      cyl(p, steel, x, 2.84, 5, 0.12, 5);
+    }
+    cyl(p, steel, 10, 5.3, 5, 0.12, 4.2).rotation.z = Math.PI / 2;
+    box(p, ocean, -5, 2, 11, 16, 3.45, 5.3);
+    box(p, white2, -5, 3.82, 11, 16.43, 0.27, 5.58);
+    for (let j = -2; j <= 2; j++) {
+      const x = j * 3 - 5;
+      box(p, steel, x, 4, 11, 2.67, 0.16, 3.82);
+      for (let n = -1; n <= 1; n++) box(p, 2129069, x, 4.11, 11 + n * 1.17, 2.48, 0.08, 1.07);
+      box(p, white2, x, 1.66, 13.69, 2.56, 2.68, 0.11);
+      box(p, 4293810, x, 1.6, 13.76, 2.27, 2.48, 0.12);
+      for (let y = 1; y < 2.68; y += 0.51) box(p, ocean, x, y, 13.84, 2.26, 0.055, 0.05);
+    }
+    sign(p, "WEST PORT", -5, 4.32, 13.93, 7, 1.25);
+    bake(p);
+    const ship = freighter(root), lift = group(root);
+    box(lift, orange, 0, 0, 0, 3.25, 0.25, 1.45);
+    cargo(lift, 0, -0.76, 0, 3);
+    bake(lift);
+    const trolley = group(root);
+    box(trolley, ocean, 0, 7.99, 0, 5.88, 0.43, 1.49);
+    bake(trolley);
+    const lines = [-1.25, 1.25].map((x) => box(root, dark, x, 0, 0, 0.058, 1, 0.062));
+    const crew2 = [0, 1, 2].map((k) => {
+      const g2 = person(root, 2 * k, false, true, k === 1 ? 16020770 : yellow);
+      const load2 = group(g2, 0, 1.03, 0.44);
+      box(load2, 12943422, 0, 0, 0, 0.57, 0.49, 0.42);
+      box(load2, white2, 0, 0, 0, 0.096, 0.51, 0.44);
+      bake(load2);
+      return { g: g2, load: load2 };
+    });
+    return {
+      root,
+      step(t, dt, c) {
+        const v = c.voyage, age = v ? 1 - v.left / v.duration : 0;
+        const outbound = (v == null ? void 0 : v.type) === "export";
+        const sailing = v ? outbound ? (age - 0.35) / 0.65 : age / 0.65 : 0;
+        const travel2 = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, sailing))), 2);
+        ship.position.set(-travel2 * 50, 0.05 * Math.sin(1.3 * t), -5.52 - travel2 * travel2 * 11);
+        ship.rotation.y = -travel2 * 0.33;
+        ship.rotation.x = 0.013 * Math.sin(1.9 * t);
+        const cycle = v ? outbound ? Math.min(age / 0.35, 1) : Math.min(1, (1 - age) / 0.35) : 0.5 + 0.5 * Math.sin(t * 0.54);
+        const slide = 0.5 - 0.5 * Math.cos(Math.PI * cycle);
+        const z = 3.5 - slide * 8.9, y = 2.04 + slide * 3.3 + 2.34 * Math.sin(cycle * Math.PI);
+        lift.position.set(0, y, z);
+        lift.visible = travel2 < 2e-3;
+        if (!lift.visible) lift.position.y = 7;
+        trolley.position.z = z;
+        for (const rope of lines) {
+          rope.position.z = z;
+          rope.visible = lift.visible;
+          rope.scale.y = 8 - y;
+          rope.position.y = (8 + y) / 2;
+        }
+        crew2.forEach(({ g: g2, load: load2 }, k) => {
+          const u = (t * 0.13 + k * 0.33) % 1, dir = u < 0.5 ? 1 : -1;
+          g2.position.set(-9 + 12 * Math.min(u, 1 - u) + k * 5.7, 0.33, -0.66 + k * 1.06);
+          g2.rotation.y = dir * Math.PI / 2;
+          g2.gait = 0.88;
+          g2.phase = t * 6.42 + k;
+          load2.visible = outbound ? dir === 1 : dir === -1;
+          g2.pose(dt, load2.visible);
+        });
+      }
+    };
+  }
+
+  // src/art/transit.js
+  function metro(p, moving) {
+    const z = 91;
+    for (let x = -52; x <= 52; x += 8) {
+      box(p, white, x, 2, z, 0.62, 4, 0.67);
+      box(p, steel, x, 3.74, z, 1, 0.39, 2.14);
+    }
+    box(p, white, 0, 4, z, 136, 0.37, 2.58);
+    for (const side of [-1, 1]) box(p, navy, 0, 4.26, z + 0.55 * side, 136, 0.14, 0.12);
+    for (let i = -5; i <= 5; i++) {
+      const x = i * 1.47;
+      cyl(p, white, x, 5.52, 89, 0.1, 3.26);
+      oval(p, mint, x, 7.04, 90.66, 0.82, 0.39, 2.97);
+      oval(p, white, x - 0.71, 7.09, 90.66, 0.09, 0.42, 3.02);
+    }
+    sign(p, "CENTRAL", 0, 6.79, 93.65, 5.52, 1.05);
+    const train = group(moving);
+    for (let i = -1; i <= 1; i++) {
+      const x = i * 6.83;
+      box(train, white, x, 1, 0, 6.68, 1.87, 1.89);
+      box(train, blue, x, 0.58, 0, 6.69, 0.22, 1.96);
+      for (let j = -3; j <= 3; j++) box(train, navy, x + j * 0.92, 1.27, 0, 0.84, 0.71, 1.96);
+      if (i) oval(train, white, x + i * 3.18, 0.98, 0, 1.61, 0.93, 0.95);
+    }
+    bake(train);
+    return (t) => {
+      train.position.set(54 * Math.sin(t * 0.22), 4.33, z);
+    };
+  }
+  function terminal(p, moving) {
+    box(p, 10663613, 0, -0.14, 106, 77, 0.31, 25.6);
+    box(p, 3950684, 0, 0.04, 110, 76, 0.051, 6);
+    for (let i = -11; i <= 11; i++) box(p, white, i * 2.96, 0.08, 110, 1.73, 0.021, 0.137);
+    for (const side of [-1, 1]) {
+      box(p, white, 0, 0.082, 110 + side * 2.77, 76, 0.013, 0.11);
+      for (let i = -4; i <= 4; i++) box(p, white, 34 * side, 0.096, 110 + i * 0.55, 2, 0.022, 0.22);
+      for (const x of [13, 20, 27]) {
+        const u = group(p, x * side, 0, 98);
+        box(u, white, 0, 1.6, 0, 6, 3.2, 6.3);
+        box(u, navy, 0, 1.4, 3.16, 5.12, 2.75, 0.05);
+        oval(u, blue, 0, 3.21, 0, 3.17, 0.97, 3.38);
+        box(p, sun2, x * side, 0.08, 105.4, 0.13, 0.03, 8.6);
+      }
+    }
+    for (let i = -2; i <= 2; i++) {
+      box(p, blue, i * 3, 2, 99, 2.89, 4, 7 - Math.abs(i));
+      oval(p, white, i * 3, 4, 99, 2.71, 0.58, 5 - Math.abs(i));
+    }
+    cyl(p, white, 8, 4, 101, 1.14, 8, 0.7);
+    cyl(p, navy, 8, 8.32, 101, 1.63, 1.59, 1.25);
+    cyl(p, white, 8, 9.2, 101, 2.17, 0.28);
+    cyl(p, steel, 8, 10, 101, 0.09, 2);
+    oval(p, red, 8, 11, 101, 0.19, 0.21);
+    for (let i = -2; i <= 2; i++) {
+      const z = 102.52 - Math.abs(i) * 0.5;
+      for (const dx of [-0.94, 0, 0.94]) box(p, white, i * 3 + dx, 1.96, z, 0.079, 3.92, 0.09);
+      for (const y of [1.22, 2.41, 3.67]) box(p, 7785962, i * 3, y, z, 2.94, 0.09, 0.09);
+      oval(p, 3192795, i * 3, 4.43, 99, 1.27, 0.28, 3.44 - Math.abs(i) * 0.53);
+    }
+    sign(p, "BAY AIRPORT", 0, 3.78, 104.16, 7, 1.36);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 10; i++) box(p, white, side * 30, 0.093, 107.85 + i * 0.47, 2, 0.04, 0.27);
+      for (let i = 0; i < 7; i++) {
+        const x = side * (10 + i * 4);
+        cyl(p, white, x, 0.48, 115.1, 0.071, 0.96);
+        oval(p, sun2, x, 0.98, 115.1, 0.15, 0.1);
+      }
+      for (const x of [13, 20, 27]) {
+        for (let j = -2; j <= 2; j++) box(p, steel, x * side + j, 1.42, 101.22, 0.05, 2.81, 0.08);
+        box(p, white, x * side, 2.79, 101.28, 5.41, 0.16, 0.16);
+      }
+    }
+    const plane = group(moving);
+    oval(plane, white, 0, 0, 0, 6, 0.94, 0.97);
+    oval(plane, navy, 4.72, 0.32, 0, 0.65, 0.39, 0.61);
+    for (let j = -4; j <= 4; j++)
+      box(plane, blue, j * 0.76, 0.21, 0, 0.33, 0.4, 1.91 - 0.058 * Math.abs(j));
+    for (const side of [-1, 1]) {
+      box(plane, white, -0.79, 0, side * 3.23, 1.73, 0.24, 5.83).rotation.y = -side * 0.37;
+      box(plane, red, -4.28, 0.43, side * 1.4, 1.05, 0.18, 2.51).rotation.y = -side * 0.41;
+      cyl(plane, red, -0.42, -0.53, side * 2.64, 0.49, 1.85).rotation.z = Math.PI / 2;
+      cyl(plane, navy, 0.53, -0.53, side * 2.64, 0.37, 0.09).rotation.z = Math.PI / 2;
+    }
+    box(plane, red, -4.52, 1.08, 0, 1.4, 2.44, 0.21).rotation.z = 0.41;
+    bake(plane);
+    return (t) => {
+      const x = (t * 5 + 43) % 151 - 53;
+      plane.position.set(x, 1.17 + Math.max(0, x - 13) * 0.32 + Math.max(0, -x - 29) * 0.29, 110);
+      plane.rotation.z = Math.max(0, Math.min(0.24, (x - 10) * 0.044));
+      plane.visible = x < 86;
+    };
+  }
+
+  // src/art/vehicles.js
+  function shell(parent, paint2, rings) {
+    const positions = [], indices = [];
+    const arcs = 4, count = 4 * (arcs + 1);
+    for (const [y, rear, front, width, r] of rings) {
+      const start = positions.length / 3;
+      for (let q = 0; q < 4; q++) {
+        const x = q === 0 || q === 3 ? front - r : rear + r;
+        const z = q < 2 ? width - r : r - width;
+        for (let j = 0; j <= arcs; j++) {
+          const a = (q + j / arcs) * Math.PI / 2;
+          positions.push(x + r * Math.cos(a), y, z + r * Math.sin(a));
+        }
+      }
+      if (start)
+        for (let i = 0; i < count; i++) {
+          const a = start + i, b = start + (i + 1) % count;
+          indices.push(a - count, a, b, a - count, b, b - count);
+        }
+    }
+    for (const base of [0, (rings.length - 1) * count]) {
+      const [y, left, right] = rings[base ? rings.length - 1 : 0];
+      const middle = positions.length / 3;
+      positions.push((left + right) / 2, y, 0);
+      for (let i = 0; i < count; i++) {
+        const a = base + i, b = base + (i + 1) % count;
+        if (base) indices.push(middle, b, a);
+        else indices.push(middle, a, b);
+      }
+    }
+    const g2 = new T.BufferGeometry();
+    g2.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+    g2.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
+    g2.setIndex(indices);
+    g2.computeVertexNormals();
+    shape(parent, g2, paint2, 0, 0, 0, 1, 1, 1);
+  }
+  var rubber = 1120547;
+  var trim = 1651520;
+  var glass = 3231845;
+  var paints2 = [16231465, 12141105, 2390390, 3697814, 15592931, 2639705, 10042933, 3766715];
+  var wheels = /* @__PURE__ */ new Map();
+  function axle(radius, width) {
+    if (wheels.has(radius)) return wheels.get(radius);
+    const unit = new T.Group();
+    const tire = new T.LatheGeometry(
+      [
+        [0.1, -0.3],
+        [0.84, -0.3],
+        [0.97, -0.23],
+        [1, -0.13],
+        [1, 0.13],
+        [0.97, 0.23],
+        [0.84, 0.3],
+        [0.1, 0.3]
+      ].map(([r, h]) => new T.Vector2(r, h)),
+      20
+    );
+    const disc = new T.CylinderGeometry(1, 1, 1, 20);
+    for (const side of [-1, 1]) {
+      const at = width - radius * 0.11;
+      shape(unit, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
+      for (const [r, z, c] of [
+        [0.64, 0.304, steel],
+        [0.51, 0.335, trim],
+        [0.21, 0.38, 13950688]
+      ]) {
+        shape(
+          unit,
+          disc,
+          c,
+          0,
+          0,
+          side * (at + z * radius),
+          r * radius,
+          0.038 * radius,
+          r * radius
+        ).rotation.x = Math.PI / 2;
+      }
+      for (let k = 0; k < 3; k++) {
+        box(
+          unit,
+          12438480,
+          0,
+          0,
+          side * (at + 0.36 * radius),
+          radius * 1.07,
+          radius * 0.118,
+          radius * 0.036
+        ).rotation.z = k * Math.PI / 3;
+      }
+    }
+    bake(unit);
+    wheels.set(radius, unit);
+    return unit;
+  }
+  function car(body2, paint2, taxi) {
+    shell(body2, paint2, [
+      [0.28, -1.9, 1.89, 0.75, 0.29],
+      [0.34, -2.02, 2.02, 0.863, 0.32],
+      [0.5, -2.083, 2.076, 0.897, 0.35],
+      [0.67, -2.08, 2.04, 0.902, 0.33],
+      [0.81, -2.04, 1.93, 0.888, 0.33],
+      [0.89, -1.96, 1.68, 0.857, 0.36],
+      [0.966, -1.76, 1.18, 0.808, 0.34],
+      [0.985, -1.56, 1.05, 0.775, 0.29]
+    ]);
+    shell(body2, glass, [
+      [0.899, -1.67, 1.22, 0.849, 0.31],
+      [1.016, -1.565, 1.085, 0.818, 0.32],
+      [1.315, -1.196, 0.704, 0.731, 0.28],
+      [1.436, -1.016, 0.494, 0.659, 0.27]
+    ]);
+    shell(body2, paint2, [
+      [1.353, -1.16, 0.64, 0.725, 0.28],
+      [1.434, -1.054, 0.505, 0.679, 0.26],
+      [1.49, -0.882, 0.312, 0.58, 0.25],
+      [1.521, -0.666, 0.141, 0.414, 0.21]
+    ]);
+    for (const side of [-1, 1]) {
+      for (const [x, angle, thick] of [
+        [-1.155, -0.82, 0.13],
+        [-0.235, -0.12, 0.088],
+        [0.725, 0.85, 0.063]
+      ]) {
+        const pillar = box(
+          body2,
+          x === -0.235 ? rubber : paint2,
+          x,
+          1.157,
+          side * 0.781,
+          thick,
+          0.51 / Math.cos(angle),
+          0.052
+        );
+        pillar.rotation.set(-side * 0.292, 0, angle);
+      }
+      oval(body2, paint2, 0.762, 0.995, side * 0.914, 0.119, 0.074, 0.158);
+      for (const x of [-0.94, 0.042]) oval(body2, trim, x, 0.807, side * 0.886, 0.105, 0.025, 0.018);
+      oval(body2, bulb, 1.996, 0.693, side * 0.585, 0.085, 0.074, 0.211).rotation.y = -side * 0.34;
+      oval(body2, 15218471, -2.025, 0.747, side * 0.588, 0.072, 0.078, 0.242).rotation.y = side * 0.37;
+      oval(body2, trim, 0, 0.341, side * 0.866, 0.94, 0.058, 0.031);
+    }
+    oval(body2, trim, 2.054, 0.555, 0, 0.061, 0.115, 0.421);
+    for (const y of [0.526, 0.581]) box(body2, steel, 2.116, y, 0, 0.012, 0.018, 0.645);
+    if (taxi) {
+      oval(body2, trim, -0.18, 1.524, 0, 0.196, 0.048, 0.356);
+      oval(body2, bulb, -0.18, 1.607, 0, 0.138, 0.124, 0.317);
+    }
+  }
+  function bus(body2, paint2) {
+    const ivory = 16773843;
+    shell(body2, paint2, [
+      [0.27, -3.29, 3.2, 0.924, 0.24],
+      [0.34, -3.46, 3.422, 1.049, 0.34],
+      [0.56, -3.49, 3.5, 1.09, 0.365],
+      [0.984, -3.48, 3.493, 1.084, 0.35],
+      [1.178, -3.468, 3.447, 1.059, 0.34]
+    ]);
+    shell(body2, ivory, [
+      [0.938, -3.49, 3.51, 1.094, 0.36],
+      [1.164, -3.475, 3.463, 1.078, 0.35]
+    ]);
+    shell(body2, glass, [
+      [1.154, -3.48, 3.47, 1.079, 0.36],
+      [1.92, -3.469, 3.365, 1.072, 0.368],
+      [2.273, -3.421, 3.227, 1.024, 0.396]
+    ]);
+    shell(body2, ivory, [
+      [2.207, -3.447, 3.266, 1.053, 0.372],
+      [2.345, -3.391, 3.192, 1.011, 0.365],
+      [2.471, -3.27, 3.049, 0.87, 0.35],
+      [2.522, -3.008, 2.797, 0.644, 0.31]
+    ]);
+    shell(body2, 11782084, [
+      [2.484, -1.877, 0.484, 0.589, 0.19],
+      [2.606, -1.726, 0.334, 0.529, 0.16]
+    ]);
+    for (let n = 0; n < 6; n++) box(body2, trim, -1.364 + n * 0.191, 2.608, 0, 0.067, 0.011, 0.727);
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < 6; i++) {
+        const x = -2.736 + i * 1.035;
+        box(body2, trim, x, 1.69, side * 1.067, 0.078, 1.055, 0.046).rotation.x = -side * 0.047;
+      }
+      box(body2, trim, 0, 1.957, side * 1.067, 6.214, 0.045, 0.033);
+      box(body2, 16758320, 0, 0.918, side * 1.092, 6.216, 0.068, 0.026);
+      oval(body2, trim, 3.02, 1.89, side * 1.158, 0.117, 0.178, 0.118);
+      oval(body2, bulb, 3.466, 0.72, side * 0.787, 0.069, 0.088, 0.204).rotation.y = -side * 0.39;
+      oval(body2, 16663087, -3.437, 0.744, side * 0.829, 0.087, 0.18, 0.116);
+    }
+    for (const x of [-0.661, 2.72]) {
+      box(body2, trim, x, 1.24, 1.099, 0.736, 1.794, 0.036);
+      for (const dx of [-0.164, 0.164]) box(body2, glass, x + dx, 1.39, 1.124, 0.284, 1.36, 0.019);
+    }
+    oval(body2, trim, 3.488, 0.617, 0, 0.052, 0.153, 0.516);
+    oval(body2, trim, 3.283, 2.125, 0, 0.077, 0.12, 0.679).rotation.z = 0.32;
+    box(body2, 16760149, 3.358, 2.128, 0, 0.025, 0.067, 0.665).rotation.z = 0.32;
+  }
+  var models = /* @__PURE__ */ new Map();
+  function vehicle(parent, index) {
+    const style = index % paints2.length;
+    const coach = style === 2 || style === 7;
+    const radius = coach ? 0.424 : 0.342;
+    const width = coach ? 1.09 : 0.9;
+    const wheelbase = coach ? [-2.179, 2.075] : [-1.317, 1.31];
+    if (!models.has(style)) {
+      const body2 = new T.Group();
+      shadow(body2, 0, 0, coach ? 9.6 : 5.7, coach ? 3.26 : 2.65);
+      if (coach) bus(body2, paints2[style]);
+      else car(body2, paints2[style], style === 0);
+      const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
+      for (const x of wheelbase)
+        for (const side of [-1, 1]) shape(body2, arch, rubber, x, radius, side * width, 1, 1, 1);
+      bake(body2);
+      models.set(style, body2);
+    }
+    const g2 = group(parent);
+    g2.add(models.get(style).clone());
+    const axles = wheelbase.map((x) => {
+      const pair = axle(radius, width).clone();
+      pair.position.set(x, radius, 0);
+      g2.add(pair);
+      return pair;
+    });
+    return { g: g2, axles, radius, coach };
+  }
+
+  // src/art/districts.js
+  var road = 3753305;
+  var grass = 8834645;
+  function streets(p) {
+    box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
+    box(p, road, -52, -0.16, 24, 5, 0.26, 62);
+    for (let j = -2; j <= 20; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 21;
+      for (const z of [55, 73, 91]) {
+        for (let j = -3; j <= 3; j++) box(p, white, x + 2.31 * j, -0.054, z, 1.14, 0.025, 0.09);
+        if (i === 2) continue;
+        for (let k = -3; k <= 3; k++) {
+          box(p, white, x + 7.83, -0.047, z + k * 0.54, 0.83, 0.017, 0.26);
+          box(p, white, x + 10.5 + k * 0.54, -0.047, z + 2.59, 0.26, 0.017, 0.83);
+        }
+      }
+      if (i !== 2)
+        for (const z of [64, 82])
+          for (let j = -2; j <= 2; j++) box(p, white, x + 10.5, -0.054, z + 2.37 * j, 0.097, 0.021, 1.18);
+    }
+  }
+  function plaza(g2) {
+    box(g2, grass, 0, 0.035, 0, 15.6, 0.058, 11.85);
+    for (const i of [-1, 1]) box(g2, 16766368, 0, 0.079, 0, 16, 0.04, 0.94).rotation.y = i * 0.61;
+    cyl(g2, white, 0, 0.25, 0, 2.47, 0.48);
+    cyl(g2, 2344680, 0, 0.51, 0, 2.23, 0.07);
+    cyl(g2, white, 0, 1.02, 0, 0.27, 1.1);
+    cyl(g2, blue, 0, 1.55, 0, 1.13, 0.29, 1.16);
+    oval(g2, 5693679, 0, 1.88, 0, 0.29, 0.54);
+    for (const side of [-1, 1])
+      for (let i = -1; i <= 1; i++) {
+        tree(g2, side * 5.62, i * 2.26, 2 + i);
+        box(g2, wood, side * 3.62, 0.36, i * 2.26, 0.53, 0.39, 1.29);
+      }
+  }
+  function station(g2) {
+    tower(g2, -3.83, -0.86, 0, 8);
+    tower(g2, 2.72, -1, 1, 6);
+    box(g2, navy, 0, 1.19, 2.69, 12, 2.39, 3.94);
+    box(g2, white, 0, 2.45, 2.69, 12.4, 0.29, 4.16);
+    for (let j = -4; j <= 4; j++) box(g2, blue, j * 1.28, 1.16, 4.69, 1.14, 2.21, 0.07);
+    sign(g2, "SKYLINE RAIL", 0, 2.85, 4.92, 6, 1.24);
+  }
+  function bank(g2) {
+    tower(g2, -2, -1.47, 2, 11);
+    tower(g2, 3.64, -1.47, 3, 9);
+    box(g2, navy, 0, 1.66, 2.47, 12, 3.3, 4.2);
+    for (let j = -4; j <= 4; j++) cyl(g2, white, j * 1.39, 1.67, 4.95, 0.19, 3.34);
+    box(g2, white, 0, 3.43, 2.66, 12.57, 0.41, 5.6);
+    sign(g2, "CITY BANK", 0, 3.8, 5.46, 6, 1.24);
+  }
+  function residences(g2, i) {
+    for (let j = -1; j <= 1; j++) block(g2, j * 4.91, -2.06, i + j, 3 + (j + i) % 3);
+    for (let j = -1; j <= 1; j++) {
+      tree(g2, j * 4.92, 3.77, j + 1);
+      box(g2, mint, j * 4.92, 0.21, 3.77, 2.18, 0.37, 1.61);
+      box(g2, grass, j * 4.92, 0.43, 3.77, 2.06, 0.08, 1.46);
+    }
+  }
+  function campus(root, phase, staff2) {
+    const p = group(root), moving = group(root), steps2 = [];
+    streets(p);
+    for (const i of [-2, -1, 0, 1, 2])
+      for (const z of [64, 82]) {
+        const g2 = group(p, i * 21, 0, z);
+        box(g2, 13884123, 0, -0.082, 0, 16.77, 0.158, 13.76);
+        for (const side of [-1, 1]) {
+          tree(g2, side * 7.45, 5.76, 1 + side);
+          cyl(g2, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
+          box(g2, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
+        }
+        if (i === 0 && z === 82 && staff2) headquarters(group(root, 0, 0, z), staff2);
+        else if (i === -1 && z === 82 && phase >= 1) residences(g2, 2);
+        else if (i === 1 && z === 82 && phase >= 2) bazaar(g2);
+        else if (i === 0 && z === 64 && phase >= 4) bank(g2);
+        else if (i === 1 && z === 64 && phase >= 5) station(g2);
+        else if (i === -1 && z === 64 && phase >= 6) {
+          tower(g2, 0, -1, 1, 12);
+          for (const side of [-1, 1]) tower(g2, side * 5.31, 1.3, 0, 6);
+        } else if (Math.abs(i) === 2 && phase >= (i < 0 ? 1 : 2) + (z === 64 ? 2 : 0))
+          residences(g2, z === 64 ? 4 : 1);
+        else plaza(g2);
+      }
+    if (phase >= 5) steps2.push(metro(p, moving));
+    if (phase >= 6) steps2.push(terminal(p, moving));
+    for (let i = 0; i < 15; i++) {
+      const x = -63 + 9 * i;
+      for (const side of [-1, 1]) {
+        const z = side > 0 ? 132 : 39;
+        if (side > 0 || Math.abs(x) > 54)
+          oval(p, i % 2 ? 7252059 : 7315062, x, -3, z + Math.sin(i) * 3, 15, 8 + i % 6, 10);
+      }
+      if (phase < 6) for (let j = 0; j < 3; j++) tree(p, x + Math.sin(i + j) * 3, 97 + j * 6 + i % 4, i);
+    }
+    bake(p);
+    for (let j = 0; j < 20; j++) {
+      const { g: g2, axles, radius } = vehicle(moving, j % 8);
+      const dir = j % 2 ? 1 : -1, speed = 4 + j % 2 * 0.47;
+      g2.scale.setScalar(0.72);
+      g2.rotation.y = dir === 1 ? 0 : Math.PI;
+      steps2.push((t) => {
+        g2.position.set(
+          dir * ((t * speed + Math.floor(j / 4) * 21.6 + j % 4 * 8) % 108 - 54),
+          -0.06,
+          (j % 4 < 2 ? 73 : 55) + dir * 1.02
+        );
+        for (const a of axles) a.rotation.z = -t * speed / (radius * 0.72);
+      });
+    }
+    return steps2;
+  }
+  var stamp;
+  var city;
+  var port;
+  var steps;
+  function drawCity(world, sim, dt) {
+    const p = sim.p, c = p.city, staff2 = cafeCount(p), key2 = c.built + ":" + staff2;
+    if (stamp !== key2) {
+      if (city) dispose(city);
+      city = group(world);
+      steps = campus(city, c.built, staff2);
+      stamp = key2;
+    }
+    const { x, y: z } = visuals.cameraTarget;
+    const range = visuals.radius * 1.35;
+    city.visible = z + range > 48 || x - range < -46;
+    if (city.visible) for (const step of steps) step(sim.time);
+    if (c.built >= 3 && !port) port = buildPort(world);
+    if (port) {
+      port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;
+      if (port.root.visible) port.step(sim.time, dt, c);
+    }
+  }
+
+  // src/art/burner.js
+  var material2 = new T.ShaderMaterial({
+    uniforms: { clock: { value: 0 } },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: "varying vec2 tex; void main(){tex=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}",
+    fragmentShader: `
+ varying vec2 tex; uniform float clock;
+ void main(){
+  float y=tex.y,x=tex.x;
+  float t=clock*6.;
+  float bend=sin(x*11.+t-y*4.)*.24+sin(x*28.-1.4*t+y*7.)*.16;
+  float jet=(x+.06*y*bend)*8.;
+  float ridge=.66+.17*sin(floor(jet)*19.+t)+.12*sin(9.*x-t*1.65);
+  float h=y/ridge;
+  float width=.53-.43*h;
+  float heat=1.-smoothstep(width-.14,width+.17,abs(fract(jet)-.5));
+  float fade=1.-smoothstep(.58,1.,h);
+  float mask=smoothstep(0.,.13,y)*fade*(.19+.81*heat)*(1.-smoothstep(.28,.48,abs(x-.5)));
+  vec3 flame=mix(vec3(1.,.26,.018),vec3(1.,.95,.43),heat*fade);
+  flame=mix(vec3(.14,.56,1.),flame,smoothstep(.13,.32,h));
+  gl_FragColor=vec4(flame,mask);
+ }`
+  });
+  function burner(parent) {
+    const fire = add(parent, new T.Mesh(geo.p, material2), 0, 0, 0);
+    fire.scale.set(1.16, 0.54, 1);
+    return fire;
+  }
+  function flicker(fire, t) {
+    material2.uniforms.clock.value = t;
+    fire.quaternion.copy(camera.quaternion);
   }
 
   // src/art/details.js
@@ -4329,24 +5524,24 @@
   // src/art/overgrowth.js
   var lots2 = [];
   function sapling(root, x, z, h) {
-    const tree = group(root, x, 0, z);
-    cyl(tree, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
+    const tree2 = group(root, x, 0, z);
+    cyl(tree2, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
     for (const i of [-1, 1])
-      cyl(tree, 6767401, i * h * 0.092, h * 0.449, 0, h * 0.025, h * 0.312).rotation.z = -i * 0.71;
+      cyl(tree2, 6767401, i * h * 0.092, h * 0.449, 0, h * 0.025, h * 0.312).rotation.z = -i * 0.71;
     for (const [u, y, w, r, color] of [
       [0, 0.65, -0.11, 0.36, 2117429],
       [-0.18, 0.69, 0.02, 0.25, 3766604],
       [0.19, 0.67, 0.05, 0.245, 4753222],
       [0, 0.88, 0.01, 0.227, 7840333]
     ]) {
-      oval(tree, color, u * h, y * h, w * h, r * h, r * h * 0.91, r * h * 0.92);
+      oval(tree2, color, u * h, y * h, w * h, r * h, r * h * 0.91, r * h * 0.92);
     }
-    return bake(tree);
+    return bake(tree2);
   }
   function patch(root, i, id) {
     const [x, z] = debris[i];
     const g2 = group(root, x, 0, z);
-    const tree = sapling(g2, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
+    const tree2 = sapling(g2, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
     const junk = group(g2);
     const dir = x < 0 ? 1 : -1;
     shadow(junk, 0.21, 0.03, 3.8, 2.42);
@@ -4376,7 +5571,7 @@
     for (let n = 0; n < 3; n++)
       box(junk, 8869424, dir * 1.93, 0.112 + n * 0.105, 1.43, 1.8, 0.105, 0.24).rotation.y = 0.49 * n;
     bake(junk);
-    return { g: g2, tree, junk };
+    return { g: g2, tree: tree2, junk };
   }
   function create(world, v) {
     const root = group(world, v.x, 0, v.z);
@@ -4393,15 +5588,15 @@
       const { root, patches } = lots2[v.id] ??= create(world, v);
       root.visible = true;
       const progress = s ? clearedFraction(sim, s) : 0;
-      patches.forEach(({ g: g2, tree, junk }, i) => {
+      patches.forEach(({ g: g2, tree: tree2, junk }, i) => {
         const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
         g2.visible = r > 0;
         if (!r) return;
         junk.position.set(Math.sign(-debris[i][0]) * (1 - r) * 1.5, -(1 - r) * 0.59, 0);
         junk.scale.setScalar(r);
-        tree.scale.setScalar(Math.min(1, r * 1.4));
-        tree.rotation.z = (1 - r) * Math.sign(debris[i][0]) * 1.33 + 0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
-        tree.rotation.x = 0.026 * Math.cos(sim.time * 1.4 + i);
+        tree2.scale.setScalar(Math.min(1, r * 1.4));
+        tree2.rotation.z = (1 - r) * Math.sign(debris[i][0]) * 1.33 + 0.047 * Math.sin(sim.time * 1.92 + v.id + i * 1.3) + 0.013 * Math.sin(sim.time * 4 + i);
+        tree2.rotation.x = 0.026 * Math.cos(sim.time * 1.4 + i);
       });
     }
   }
@@ -4410,7 +5605,7 @@
   var pose = new T.Object3D();
   var tint = new T.Color();
   var ellipsoid;
-  var block;
+  var block2;
   function startCrowd(world) {
     if (!ellipsoid) {
       const mat = new T.MeshStandardMaterial({ roughness: 0.9 });
@@ -4422,12 +5617,12 @@
         return mesh;
       };
       ellipsoid = batch(new T.SphereGeometry(1, 8, 6));
-      block = batch(new T.BoxGeometry(2, 2, 2));
+      block2 = batch(new T.BoxGeometry(2, 2, 2));
     }
-    ellipsoid.count = block.count = 0;
+    ellipsoid.count = block2.count = 0;
   }
   function endCrowd() {
-    for (const m of [block, ellipsoid])
+    for (const m of [block2, ellipsoid])
       if (m.count) {
         m.instanceMatrix.needsUpdate = true;
         m.instanceColor.needsUpdate = true;
@@ -4436,11 +5631,11 @@
   var skinTones = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886];
   var colors = [15029563, 4041376, 16759864, 5401805, 13258866, 7774530];
   function distant(kind, id, x, z, yaw2, v, t, a, load2 = 0) {
-    const guest2 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office2 = !guest2 && !crew2 && !chef2;
+    const guest2 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office3 = !guest2 && !crew2 && !chef2;
     const sin = Math.sin(yaw2), cos = Math.cos(yaw2);
     const skin = skinTones[id % 6], hair = id % 4 === 0 ? 7353878 : 2431254;
     const shirt = guest2 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
-    const apron = guest2 || office2 ? shirt : v.ink;
+    const apron = guest2 || office3 ? shirt : v.ink;
     const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
     const phase = (a == null ? void 0 : a.phase) || 0, swing = -Math.cos(phase) * walking2;
     const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
@@ -4494,7 +5689,7 @@
         0.075,
         0.163
       );
-      const use2 = chef2 || office2 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach * 0.43;
+      const use2 = chef2 || office3 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach * 0.43;
       part(
         ellipsoid,
         shirt,
@@ -4521,7 +5716,7 @@
     part(ellipsoid, skin, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
     part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
     if (guest2 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
-    if (office2) part(block, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
+    if (office3) part(block2, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
     if (chef2 || crew2) {
       const cap = chef2 ? 16776169 : apron;
       part(ellipsoid, cap, 0, hip + (chef2 ? 1.014 : 0.921), lean, 0.241, chef2 ? 0.167 : 0.097, 0.242);
@@ -4535,19 +5730,19 @@
 
   // src/art/work.js
   var sites = [];
-  var yellow = 15770926;
-  var rubber = 2307386;
+  var yellow2 = 15770926;
+  var rubber2 = 2307386;
   function sweeper(root) {
     const vehicle2 = group(root);
     const frame3 = group(vehicle2);
-    box(frame3, rubber, 0, 0.31, 0, 1.28, 0.31, 1.64);
-    box(frame3, yellow, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
+    box(frame3, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
+    box(frame3, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
     box(frame3, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
     box(frame3, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
     box(frame3, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
     for (let side of [-1, 1]) {
       for (let z of [-0.5, 0.46]) {
-        cyl(frame3, rubber, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
+        cyl(frame3, rubber2, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
         cyl(frame3, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
       }
       box(frame3, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
@@ -4609,9 +5804,9 @@
   function fitters(root) {
     const surface2 = group(root);
     for (const side of [-1, 1]) {
-      for (let h of [0.24, 0.59]) box(surface2, yellow, 0, h, side * 0.72, 2.16, 0.141, 0.078);
+      for (let h of [0.24, 0.59]) box(surface2, yellow2, 0, h, side * 0.72, 2.16, 0.141, 0.078);
       for (let i = -3; i <= 3; i++)
-        box(surface2, rubber, i * 0.299, 0.59, side * 0.72, 0.146, 0.148, 0.089).rotation.z = -0.49;
+        box(surface2, rubber2, i * 0.299, 0.59, side * 0.72, 0.146, 0.148, 0.089).rotation.z = -0.49;
       for (let x of [-1, 1]) cyl(surface2, steel, x, 0.4, side * 0.72, 0.056, 0.82);
     }
     bake(surface2);
@@ -4622,7 +5817,7 @@
     const hammer = group(root);
     cyl(hammer, wood, 0, 0.45, 0, 0.067, 0.94);
     box(hammer, steel, 0, 0.94, 0, 0.53, 0.24, 0.232);
-    box(hammer, rubber, -0.26, 0.94, 0, 0.124, 0.28, 0.27);
+    box(hammer, rubber2, -0.26, 0.94, 0, 0.124, 0.28, 0.27);
     bake(hammer);
     const pipe = group(root);
     cyl(pipe, steel, 0, 0.25, 0, 0.074, 0.5);
@@ -4985,10 +6180,10 @@
     const { root, map, arrow } = marker;
     const { pad } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
     const label = sim.unlimited ? "FREE" : "\u2726" + due;
-    const stamp = job.id + "-" + job.token + "-" + label;
-    if (marker.stamp !== stamp) {
+    const stamp2 = job.id + "-" + job.token + "-" + label;
+    if (marker.stamp !== stamp2) {
       paint(map, job, label, 1 - due / job.cost);
-      marker.stamp = stamp;
+      marker.stamp = stamp2;
     }
     root.visible = true;
     root.position.set(pad.x, 0, pad.z);
@@ -5044,7 +6239,7 @@
   }
 
   // src/art/furniture.js
-  function terminal(p, x, z, rank2) {
+  function terminal2(p, x, z, rank2) {
     box(p, dark, x, 1.18, z, 0.54, 0.07, 0.39);
     box(p, steel, x, 1.3, z, 0.14, 0.29, 0.1);
     box(p, dark, x, 1.53, z, 0.58 + rank2 * 0.061, 0.43, 0.1).rotation.x = -0.3;
@@ -5060,9 +6255,9 @@
     box(p, r === 3 ? gold : wood, x, 1, z, w + 0.1, 0.105, 1.14);
     box(p, r === 3 ? stone : cream, x, 1.096, z, w + 0.18, 0.124, 1.19);
   }
-  function office(p, v, s, hr2, dispatch) {
+  function office2(p, v, s, hr2, dispatch2) {
     cabinets(p, -8, -5.49, 1.86, 3426407, s.style);
-    terminal(p, -7.65, -5.52, 2);
+    terminal2(p, -7.65, -5.52, 2);
     if (hr2) {
       box(p, wood, -8, 1.2, -8.39, 1.91, 2.4, 0.463);
       for (let j = 0; j < 3; j++) {
@@ -5082,7 +6277,7 @@
       for (let i = 0; i < s.training + 1; i++)
         box(p, i % 2 ? cream : v.accent, -8.47, 1.198 + i * 0.081, -5.42, 0.595, 0.069, 0.427);
     }
-    if (dispatch) {
+    if (dispatch2) {
       cabinets(p, 8, -6.4, 1.62, v.ink, s.delivery);
       for (let i = 0; i < s.delivery; i++) {
         box(p, 14259028, 8, 1.336 + i * 0.44, -6.38, 1.03, 0.428, 0.717);
@@ -5166,7 +6361,7 @@
     const g2 = group(root, x, 0, z);
     const w = 2.75 + r * 0.209;
     cabinets(g2, 0, 0, w - 0.16, r > 1 ? body[v.id] : v.ink, r);
-    terminal(g2, 1.013, 0, r);
+    terminal2(g2, 1.013, 0, r);
     if (v.id === 0) {
       for (const a of [-1, 1]) {
         cyl(g2, dark, a * 1.05, 0.344, 0.522, 0.324, 0.193).rotation.x = 1.571;
@@ -5255,55 +6450,7 @@
     }
     if (!s.counter) return;
     cabinets(p, 8, -2.85, 1.44, v.ink, s.style);
-    terminal(p, 7.85, -2.8, s.style);
-  }
-
-  // src/content/districts.js
-  var reserves = [
-    { kind: "housing", title: "Harbour Homes", x: -19, z: 63 },
-    { kind: "market", title: "Market Row", x: 0, z: 63 },
-    { kind: "finance", title: "City Bank", x: 19, z: 63 }
-  ];
-
-  // src/art/districts.js
-  function futureLots(root) {
-    box(root, 14600874, 0, -0.29, 63, 58, 0.48, 19);
-    for (const { kind, title, x, z } of reserves) {
-      const site = group(root, x, 0, z), ink = 2316121;
-      box(site, 6396010, 0, -0.063, 0, 17, 0.092, 16);
-      for (const side of [-1, 1]) {
-        for (let i = -7; i <= 7; i++) {
-          box(site, cream, side * 7.66, 4e-3, i, 0.068, 0.03, 0.58);
-          box(site, cream, i, 4e-3, side * 7.5, 0.58, 0.03, 0.068);
-        }
-        for (let k = -1; k <= 1; k++) {
-          cyl(site, wood, side * 6.42, 0.8, k * 5, 0.14, 1.7);
-          oval(site, k ? 3308373 : 4559705, side * 6.42, 2, k * 5, 0.79, 1.24);
-        }
-      }
-      box(site, ink, 0, 0.17, 0, 10.7, 0.42, 6.7);
-      box(site, gold, 0, 0.41, 0, 10.5, 0.08, 6.5);
-      sign(site, title, 0, 1.03, 3.41, 9, 1.58);
-      if (kind === "finance") {
-        box(site, ink, 0, 2, -0.7, 8, 3, 3);
-        for (let i = -2; i <= 2; i++) cyl(site, cream, i * 1.64, 2, 1.74, 0.32, 3.1);
-        box(site, cream, 0, 3.66, 0, 9, 0.43, 4.9);
-        box(site, gold, 0, 4, 0, 8.4, 0.3, 4.3);
-        oval(site, ink, 0, 4.12, 0, 1.64, 1.34);
-      } else
-        for (let i = -1; i <= 1; i++) {
-          const house = kind === "housing", h = house ? 3.7 + i * 0.7 : 2.6;
-          const c = [11818557, 1669244, 14917173][i + 1];
-          box(site, cream, i * 3.18, h / 2 + 0.45, 0, 3, h, 4);
-          box(site, ink, i * 3.18, 1.59, 2.01, 1.98, 2.18, 0.09);
-          if (house)
-            for (let j of [-1, 1])
-              box(site, c, i * 3.18, h + 1.04, j * 1.12, 3.14, 0.24, 2.62).rotation.x = j * 0.46;
-          else
-            for (let j = -3; j <= 3; j++)
-              box(site, j % 2 ? cream : c, i * 3.18 + j * 0.446, 3, 1.8, 0.445, 0.2, 1.71).rotation.x = 0.39;
-        }
-    }
+    terminal2(p, 7.85, -2.8, s.style);
   }
 
   // src/art/ambience.js
@@ -5490,17 +6637,17 @@
       box(p, gold, 0, 0.996, 0, w, 0.154, 1.17);
       box(p, v.ink, 0, 1.079, 0, w - 0.065, 0.045, 1.126);
       for (let j = 0; j < 4; j++) {
-        const seat2 = group(p);
-        if (j >= 2) seat2.rotation.y = Math.PI;
+        const seat3 = group(p);
+        if (j >= 2) seat3.rotation.y = Math.PI;
         const u = (j % 2 - 0.5) * 1.03;
-        box(seat2, cream, u, 1.115, -0.256, 0.841, 0.017, 0.481);
-        box(seat2, gold, u, 1.128, -0.48, 0.74, 0.016, 0.029);
-        box(seat2, wood, u, 0.24, -0.9, 0.941, 0.46, 0.59);
-        oval(seat2, v.accent, u, 0.496, -0.9, 0.483, 0.112, 0.321);
-        box(seat2, v.ink, u, 0.901, -1.21, 0.987, 0.93, 0.102);
-        oval(seat2, v.accent, u, 0.932, -1.164, 0.453, 0.402, 0.089);
-        for (const a of [-1, 1]) oval(seat2, gold, u + a * 0.144, 1.11, -1.091, 0.037, 0.034);
-        box(seat2, gold, u, 1.364, -1.21, 0.996, 0.047, 0.107);
+        box(seat3, cream, u, 1.115, -0.256, 0.841, 0.017, 0.481);
+        box(seat3, gold, u, 1.128, -0.48, 0.74, 0.016, 0.029);
+        box(seat3, wood, u, 0.24, -0.9, 0.941, 0.46, 0.59);
+        oval(seat3, v.accent, u, 0.496, -0.9, 0.483, 0.112, 0.321);
+        box(seat3, v.ink, u, 0.901, -1.21, 0.987, 0.93, 0.102);
+        oval(seat3, v.accent, u, 0.932, -1.164, 0.453, 0.402, 0.089);
+        for (const a of [-1, 1]) oval(seat3, gold, u + a * 0.144, 1.11, -1.091, 0.037, 0.034);
+        box(seat3, gold, u, 1.364, -1.21, 0.996, 0.047, 0.107);
       }
     } else if (r === 1) {
       cyl(p, dark, 0, 0.252, -0.9, 0.108, 0.48);
@@ -5703,233 +6850,6 @@
     decal(parent, mat, 0, 0, 23, 20, 0.015);
   }
 
-  // src/art/vehicles.js
-  function shell(parent, paint2, rings) {
-    const positions = [], indices = [];
-    const arcs = 4, count = 4 * (arcs + 1);
-    for (const [y, rear, front, width, r] of rings) {
-      const start = positions.length / 3;
-      for (let q = 0; q < 4; q++) {
-        const x = q === 0 || q === 3 ? front - r : rear + r;
-        const z = q < 2 ? width - r : r - width;
-        for (let j = 0; j <= arcs; j++) {
-          const a = (q + j / arcs) * Math.PI / 2;
-          positions.push(x + r * Math.cos(a), y, z + r * Math.sin(a));
-        }
-      }
-      if (start)
-        for (let i = 0; i < count; i++) {
-          const a = start + i, b = start + (i + 1) % count;
-          indices.push(a - count, a, b, a - count, b, b - count);
-        }
-    }
-    for (const base of [0, (rings.length - 1) * count]) {
-      const [y, left, right] = rings[base ? rings.length - 1 : 0];
-      const middle = positions.length / 3;
-      positions.push((left + right) / 2, y, 0);
-      for (let i = 0; i < count; i++) {
-        const a = base + i, b = base + (i + 1) % count;
-        if (base) indices.push(middle, b, a);
-        else indices.push(middle, a, b);
-      }
-    }
-    const g2 = new T.BufferGeometry();
-    g2.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
-    g2.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
-    g2.setIndex(indices);
-    g2.computeVertexNormals();
-    shape(parent, g2, paint2, 0, 0, 0, 1, 1, 1);
-  }
-  var rubber2 = 1120547;
-  var trim = 1651520;
-  var glass = 3231845;
-  var paints = [16231465, 12141105, 2390390, 3697814, 15592931, 2639705, 10042933, 3766715];
-  var wheels = /* @__PURE__ */ new Map();
-  function axle(radius, width) {
-    if (wheels.has(radius)) return wheels.get(radius);
-    const unit = new T.Group();
-    const tire = new T.LatheGeometry(
-      [
-        [0.1, -0.3],
-        [0.84, -0.3],
-        [0.97, -0.23],
-        [1, -0.13],
-        [1, 0.13],
-        [0.97, 0.23],
-        [0.84, 0.3],
-        [0.1, 0.3]
-      ].map(([r, h]) => new T.Vector2(r, h)),
-      20
-    );
-    const disc = new T.CylinderGeometry(1, 1, 1, 20);
-    for (const side of [-1, 1]) {
-      const at = width - radius * 0.11;
-      shape(unit, tire, rubber2, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
-      for (const [r, z, c] of [
-        [0.64, 0.304, steel],
-        [0.51, 0.335, trim],
-        [0.21, 0.38, 13950688]
-      ]) {
-        shape(
-          unit,
-          disc,
-          c,
-          0,
-          0,
-          side * (at + z * radius),
-          r * radius,
-          0.038 * radius,
-          r * radius
-        ).rotation.x = Math.PI / 2;
-      }
-      for (let k = 0; k < 3; k++) {
-        box(
-          unit,
-          12438480,
-          0,
-          0,
-          side * (at + 0.36 * radius),
-          radius * 1.07,
-          radius * 0.118,
-          radius * 0.036
-        ).rotation.z = k * Math.PI / 3;
-      }
-    }
-    bake(unit);
-    wheels.set(radius, unit);
-    return unit;
-  }
-  function car(body2, paint2, taxi) {
-    shell(body2, paint2, [
-      [0.28, -1.9, 1.89, 0.75, 0.29],
-      [0.34, -2.02, 2.02, 0.863, 0.32],
-      [0.5, -2.083, 2.076, 0.897, 0.35],
-      [0.67, -2.08, 2.04, 0.902, 0.33],
-      [0.81, -2.04, 1.93, 0.888, 0.33],
-      [0.89, -1.96, 1.68, 0.857, 0.36],
-      [0.966, -1.76, 1.18, 0.808, 0.34],
-      [0.985, -1.56, 1.05, 0.775, 0.29]
-    ]);
-    shell(body2, glass, [
-      [0.899, -1.67, 1.22, 0.849, 0.31],
-      [1.016, -1.565, 1.085, 0.818, 0.32],
-      [1.315, -1.196, 0.704, 0.731, 0.28],
-      [1.436, -1.016, 0.494, 0.659, 0.27]
-    ]);
-    shell(body2, paint2, [
-      [1.353, -1.16, 0.64, 0.725, 0.28],
-      [1.434, -1.054, 0.505, 0.679, 0.26],
-      [1.49, -0.882, 0.312, 0.58, 0.25],
-      [1.521, -0.666, 0.141, 0.414, 0.21]
-    ]);
-    for (const side of [-1, 1]) {
-      for (const [x, angle, thick] of [
-        [-1.155, -0.82, 0.13],
-        [-0.235, -0.12, 0.088],
-        [0.725, 0.85, 0.063]
-      ]) {
-        const pillar = box(
-          body2,
-          x === -0.235 ? rubber2 : paint2,
-          x,
-          1.157,
-          side * 0.781,
-          thick,
-          0.51 / Math.cos(angle),
-          0.052
-        );
-        pillar.rotation.set(-side * 0.292, 0, angle);
-      }
-      oval(body2, paint2, 0.762, 0.995, side * 0.914, 0.119, 0.074, 0.158);
-      for (const x of [-0.94, 0.042]) oval(body2, trim, x, 0.807, side * 0.886, 0.105, 0.025, 0.018);
-      oval(body2, bulb, 1.996, 0.693, side * 0.585, 0.085, 0.074, 0.211).rotation.y = -side * 0.34;
-      oval(body2, 15218471, -2.025, 0.747, side * 0.588, 0.072, 0.078, 0.242).rotation.y = side * 0.37;
-      oval(body2, trim, 0, 0.341, side * 0.866, 0.94, 0.058, 0.031);
-    }
-    oval(body2, trim, 2.054, 0.555, 0, 0.061, 0.115, 0.421);
-    for (const y of [0.526, 0.581]) box(body2, steel, 2.116, y, 0, 0.012, 0.018, 0.645);
-    if (taxi) {
-      oval(body2, trim, -0.18, 1.524, 0, 0.196, 0.048, 0.356);
-      oval(body2, bulb, -0.18, 1.607, 0, 0.138, 0.124, 0.317);
-    }
-  }
-  function bus(body2, paint2) {
-    const ivory = 16773843;
-    shell(body2, paint2, [
-      [0.27, -3.29, 3.2, 0.924, 0.24],
-      [0.34, -3.46, 3.422, 1.049, 0.34],
-      [0.56, -3.49, 3.5, 1.09, 0.365],
-      [0.984, -3.48, 3.493, 1.084, 0.35],
-      [1.178, -3.468, 3.447, 1.059, 0.34]
-    ]);
-    shell(body2, ivory, [
-      [0.938, -3.49, 3.51, 1.094, 0.36],
-      [1.164, -3.475, 3.463, 1.078, 0.35]
-    ]);
-    shell(body2, glass, [
-      [1.154, -3.48, 3.47, 1.079, 0.36],
-      [1.92, -3.469, 3.365, 1.072, 0.368],
-      [2.273, -3.421, 3.227, 1.024, 0.396]
-    ]);
-    shell(body2, ivory, [
-      [2.207, -3.447, 3.266, 1.053, 0.372],
-      [2.345, -3.391, 3.192, 1.011, 0.365],
-      [2.471, -3.27, 3.049, 0.87, 0.35],
-      [2.522, -3.008, 2.797, 0.644, 0.31]
-    ]);
-    shell(body2, 11782084, [
-      [2.484, -1.877, 0.484, 0.589, 0.19],
-      [2.606, -1.726, 0.334, 0.529, 0.16]
-    ]);
-    for (let n = 0; n < 6; n++) box(body2, trim, -1.364 + n * 0.191, 2.608, 0, 0.067, 0.011, 0.727);
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        const x = -2.736 + i * 1.035;
-        box(body2, trim, x, 1.69, side * 1.067, 0.078, 1.055, 0.046).rotation.x = -side * 0.047;
-      }
-      box(body2, trim, 0, 1.957, side * 1.067, 6.214, 0.045, 0.033);
-      box(body2, 16758320, 0, 0.918, side * 1.092, 6.216, 0.068, 0.026);
-      oval(body2, trim, 3.02, 1.89, side * 1.158, 0.117, 0.178, 0.118);
-      oval(body2, bulb, 3.466, 0.72, side * 0.787, 0.069, 0.088, 0.204).rotation.y = -side * 0.39;
-      oval(body2, 16663087, -3.437, 0.744, side * 0.829, 0.087, 0.18, 0.116);
-    }
-    for (const x of [-0.661, 2.72]) {
-      box(body2, trim, x, 1.24, 1.099, 0.736, 1.794, 0.036);
-      for (const dx of [-0.164, 0.164]) box(body2, glass, x + dx, 1.39, 1.124, 0.284, 1.36, 0.019);
-    }
-    oval(body2, trim, 3.488, 0.617, 0, 0.052, 0.153, 0.516);
-    oval(body2, trim, 3.283, 2.125, 0, 0.077, 0.12, 0.679).rotation.z = 0.32;
-    box(body2, 16760149, 3.358, 2.128, 0, 0.025, 0.067, 0.665).rotation.z = 0.32;
-  }
-  var models = /* @__PURE__ */ new Map();
-  function vehicle(parent, index) {
-    const style = index % paints.length;
-    const coach = style === 2 || style === 7;
-    const radius = coach ? 0.424 : 0.342;
-    const width = coach ? 1.09 : 0.9;
-    const wheelbase = coach ? [-2.179, 2.075] : [-1.317, 1.31];
-    if (!models.has(style)) {
-      const body2 = new T.Group();
-      shadow(body2, 0, 0, coach ? 9.6 : 5.7, coach ? 3.26 : 2.65);
-      if (coach) bus(body2, paints[style]);
-      else car(body2, paints[style], style === 0);
-      const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
-      for (const x of wheelbase)
-        for (const side of [-1, 1]) shape(body2, arch, rubber2, x, radius, side * width, 1, 1, 1);
-      bake(body2);
-      models.set(style, body2);
-    }
-    const g2 = group(parent);
-    g2.add(models.get(style).clone());
-    const axles = wheelbase.map((x) => {
-      const pair = axle(radius, width).clone();
-      pair.position.set(x, radius, 0);
-      g2.add(pair);
-      return pair;
-    });
-    return { g: g2, axles, radius, coach };
-  }
-
   // src/art/street.js
   function highStreet(root) {
     const p = group(root, 0, 0, 32.3);
@@ -5954,6 +6874,13 @@
       let x = j * 4.3, c = [1799036, 12806968, 9719121, 4679305][(j + 16) % 4];
       let h = 4.8 + Math.cos(j * 3.36) * 1.6;
       box(p, c, x, h / 2, -20, 4.25, h, 2.5);
+      box(p, cream, x, h + 0.07, -20, 4.32, 0.15, 2.59);
+      box(p, steel, x + 0.63, h + 0.31, -20, 0.84, 0.36, 0.71);
+      for (let y = 1; y < h - 0.44; y += 1.51)
+        for (let n = -1; n <= 1; n++) {
+          box(p, cream, x + n * 1.23, y, -21.27, 0.91, 1.04, 0.09);
+          box(p, 1271953, x + n * 1.23, y, -21.34, 0.76, 0.88, 0.07);
+        }
       box(p, 2113360, x, 1.05, -18.7, 3.85, 2.08, 0.121);
       for (let k = -2; k <= 2; k++) box(p, cream, x + k * 0.889, 1.05, -18.6, 0.062, 2.1, 0.12);
       box(p, c, x, 2.3, -18.34, 4.3, 0.29, 1.11).rotation.x = 0.17;
@@ -6067,7 +6994,7 @@
       }
     }
     if (s.counter && !hasLead(p, s)) sign(part, "STAFF", -8, 1.95, -5.64, 1.6, 0.46);
-    if (s.counter || hasLead(p, s)) office(part, v, s, hasHR(p, s), dispatchOpen(p, s));
+    if (s.counter || hasLead(p, s)) office2(part, v, s, hasHR(p, s), dispatchOpen(p, s));
     if (hasLead(p, s))
       sign(part, hasHR(p, s) ? "HR  /  OFFICE" : "OFFICE", -7.924, 2.06, -8.01, 2.16, 0.5);
     if (dispatchOpen(p, s)) sign(part, "DELIVERY", 8, 2.05, -7.3, 2.13, 0.491);
@@ -6115,7 +7042,6 @@
         for (let a of [-8, -4, 0, 4, 8])
           box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
       }
-    futureLots(root);
     highStreet(root);
     bake(root);
     return root;
@@ -6464,7 +7390,7 @@
     const p = sim.p;
     for (const v of venues) {
       const s = p.shops[v.id];
-      const stamp = s ? [
+      const stamp2 = s ? [
         s.style,
         (_a = s.work) == null ? void 0 : _a.job.key,
         (_b = s.work) == null ? void 0 : _b.job.index,
@@ -6485,10 +7411,10 @@
         hasHR(p, s),
         level(p) >= 9
       ].join("|") : "closed" + (p.shops.length === v.id && !plotInProgress(p));
-      if (stamp !== panes[v.id]) {
+      if (stamp2 !== panes[v.id]) {
         if (plots[v.id]) dispose(plots[v.id]);
         plots[v.id] = building(visuals.world, p, v);
-        panes[v.id] = stamp;
+        panes[v.id] = stamp2;
       }
       if (plots[v.id].lights) plots[v.id].lights.visible = !!p.night;
     }
@@ -6518,10 +7444,18 @@
     icons[0].visible = p.shops.length > 0;
     traffic();
     drawBeach(sim, dt);
+    drawCity(visuals.world, sim, dt);
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
     sun.position.set(x - 10, 26, z + 13);
     sun.target.position.set(x, 0, z);
-    renderer.shadowMap.enabled = visuals.radius < 51;
+    const urban = interfaceState.mode === "city" && visuals.radius < 96;
+    const span = urban ? Math.min(44, Math.max(20, visuals.radius * 0.59)) : 19;
+    const sc = sun.shadow.camera;
+    if (sc.right !== span) {
+      Object.assign(sc, { left: -span, right: span, top: span, bottom: -span });
+      sc.updateProjectionMatrix();
+    }
+    renderer.shadowMap.enabled = urban || visuals.radius < 51;
     drawUpgrade(visuals.world, sim);
     renderer.render(scene, camera);
   }
@@ -6709,6 +7643,14 @@
         "Tap here to check on the opening.",
         () => visit(waiting.id)
       );
+    if (!next && p.shops.some((site) => !site.ceo))
+      return instruction(
+        "Founder\u2019s office",
+        "Complete your CEO team",
+        "Review each remaining business.",
+        () => menu("city"),
+        "expand"
+      );
     if (!next)
       return instruction(
         "Six restaurants open",
@@ -6724,9 +7666,9 @@
         interfaceState.focus = prev.id;
         target(v, "restaurant");
       });
-    const action2 = goals(p, next.id).find(([title, n, max]) => n < max);
+    const action2 = goals(p, next.id).find(([title2, n, max]) => n < max);
     if (action2) {
-      const [title, n, max, tab2] = action2;
+      const [title2, n, max, tab2] = action2;
       if (s.id !== prev.id)
         return instruction(
           label,
@@ -6734,7 +7676,7 @@
           "Tap here to work on the next requirement.",
           () => visit(prev.id)
         );
-      if (title === "Tables") {
+      if (title2 === "Tables") {
         const job = project(p, prev, "table", prev.tables.indexOf(0));
         if (job && p.cash < balanceDue(prev, job) && p.till) return takeSales(sim);
         if (job && !runtime.unlimited && p.cash < balanceDue(prev, job))
@@ -6752,7 +7694,7 @@
           showTables(v)
         );
       }
-      if (title === "Caf\xE9 level")
+      if (title2 === "Caf\xE9 level")
         return instruction(
           label,
           "Grow this caf\xE9 to level 3",
@@ -6760,7 +7702,7 @@
           () => menu("build", prev.id),
           "build"
         );
-      if (title === "Orders served")
+      if (title2 === "Orders served")
         return instruction(
           label,
           "Serve " + (max - n) + " more orders here",
@@ -6771,17 +7713,17 @@
       if (tab2 === "hr")
         return instruction(
           label,
-          "Hire " + (title === "HR officer" ? "an HR officer" : title === "Server" ? "a server" : "a manager") + " at " + v.name,
+          "Hire " + (title2 === "HR officer" ? "an HR officer" : title2 === "Server" ? "a server" : "a manager") + " at " + v.name,
           "Tap HR & skills to recruit.",
           () => menu("hr", prev.id),
           "hr"
         );
-      const cook = prev.kitchen > prev.cooks && title === "Staffed stoves";
+      const cook = prev.kitchen > prev.cooks && title2 === "Staffed stoves";
       const name = {
         "Staffed stoves": "Build a stove",
         Counters: "Build a counter",
         "Interior rank": "Upgrade the interior"
-      }[title];
+      }[title2];
       return instruction(
         label + " \xB7 " + n + "/" + max,
         cook ? "Hire a cook" : name,
@@ -6790,6 +7732,14 @@
         cook ? "hr" : "build"
       );
     }
+    if (!prev.ceo)
+      return instruction(
+        label,
+        "Appoint a CEO for " + v.name,
+        "Choose who runs this caf\xE9 for you.",
+        () => menu("city", void 0, void 0, prev.id),
+        "expand"
+      );
     if (p.skill < next.skill && ((_a = skillCourses[p.skill]) == null ? void 0 : _a[1]) <= lv) {
       if (p.till && p.cash < quote(p, s, "skill").cost) return takeSales(sim);
       return instruction(
@@ -6851,15 +7801,15 @@
         ((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "See your bookings and build on the shore." : "Grow six staffed caf\xE9s to level 3 to lease the beach.",
         () => menu("shore", 0)
       );
-    if (interfaceState.mode === "city")
+    if (interfaceState.mode === "city") {
+      const c = p.city, port2 = interfaceState.tracked.site === 2 && portOpen(c), lead = c.built > c.leads.length;
       return instruction(
-        "City preview",
-        "Homes, market & bank",
-        "Reserved for future updates. Tap to return.",
-        follow2,
-        "land",
-        "Return"
+        port2 ? "Cargo terminal" : "Founder\u2019s office",
+        port2 ? c.voyage ? c.voyage.type + " \xB7 " + Math.ceil(c.voyage.left) + "s left" : "Import & export" : lead ? "Choose CEO \xB7 " + districts[c.built - 1].title : "City operations",
+        "Drag to pan. Tap here to manage businesses.",
+        () => menu("city", void 0, void 0, port2 ? "trade" : lead ? 6 + activeSite(c) : void 0)
       );
+    }
     if (interfaceState.mode === "land")
       return instruction(
         "Property view",
@@ -6991,7 +7941,7 @@
         },
         { passive: true }
       );
-    for (const [id, ic, title] of [
+    for (const [id, ic, title2] of [
       ["build", "build", "Build"],
       ["expand", "open", "Expand"],
       ["hr", "hr", "HR & skills"],
@@ -7000,7 +7950,7 @@
       ["progress", "chart", "Sales"],
       ["test", null, "Test"]
     ]) {
-      html(id, (ic ? icon(ic) : "") + title);
+      html(id, (ic ? icon(ic) : "") + title2);
       $("#" + id).onclick = () => menu(id === "test" ? "dev" : id, void 0, id === "build" ? "Dining" : void 0);
     }
     html(
@@ -7053,10 +8003,10 @@
         "stage",
         (runtime.sandbox ? "Test \xB7 " : "") + (((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "Beach & lodging" : "Coastal preview")
       );
-    if (interfaceState.mode === "city") text("stage", "FUTURE SITES");
+    if (interfaceState.mode === "city") text("stage", p.city.leads.length + " / 6 DISTRICTS");
     text(
       "location",
-      interfaceState.mode === "city" ? "City preview" : coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name
+      interfaceState.mode === "city" ? interfaceState.tracked.site === 2 ? "West Port" : interfaceState.tracked.site === -2 ? "Head office" : "Tawa City" : coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name
     );
     text("balance", runtime.unlimited ? "\u2726 \u221E" : compact(p.cash));
     html("collect", icon("cash") + "Collect " + compact(p.till));
@@ -7125,6 +8075,7 @@
     return true;
   }
   function cameraStep(sim, dt) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
     if (!sim.p.shops.length) {
       showCompletion(sim);
       const d = Math.max(43, 27.5 / camera.aspect) / 0.83;
@@ -7150,7 +8101,7 @@
     const dest = survey ? v : dining ? spot(v, 0, 5) : wide ? interfaceState.pan : interfaceState.mode === "follow" ? player : interfaceState.tracked;
     const a = camera.aspect;
     const width = {
-      city: 62,
+      city: ((_a = interfaceState.tracked) == null ? void 0 : _a.site) === -1 ? Math.min(63, 69 * a) : ((_b = interfaceState.tracked) == null ? void 0 : _b.site) === 2 ? 29 : ((_c = interfaceState.tracked) == null ? void 0 : _c.site) === 5 ? 49 : ((_d = interfaceState.tracked) == null ? void 0 : _d.site) === 3 || ((_e = interfaceState.tracked) == null ? void 0 : _e.site) === 4 ? 24 : 17,
       shore: Math.min(72, 42 * a),
       resort: 17,
       survey: 27,
@@ -7163,7 +8114,7 @@
       follow: 14.4
     }[interfaceState.mode];
     const height = {
-      city: 35,
+      city: ((_f = interfaceState.tracked) == null ? void 0 : _f.site) === -1 ? 54 : ((_g = interfaceState.tracked) == null ? void 0 : _g.site) === 2 ? 27 : ((_h = interfaceState.tracked) == null ? void 0 : _h.site) === 5 ? 33 : ((_i = interfaceState.tracked) == null ? void 0 : _i.site) === 3 || ((_j = interfaceState.tracked) == null ? void 0 : _j.site) === 4 ? 32 : 18,
       shore: 29,
       resort: 18,
       survey: 30,
@@ -7176,7 +8127,7 @@
       follow: 19.8
     }[interfaceState.mode];
     const span = (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) * (wide ? interfaceState.wideZoom : interfaceState.zoom);
-    const angle = yaw + (turned ? Math.PI / 2 : wide ? 0 : interfaceState.mode === "kitchen" ? -0.077 : -0.142);
+    const angle = yaw + (turned ? Math.PI / 2 : wide ? 0 : interfaceState.mode === "city" ? -0.39 : interfaceState.mode === "kitchen" ? -0.077 : -0.142);
     const pitch = survey || dining ? 1.01 : wide ? 1.055 : interfaceState.mode === "kitchen" ? 0.436 : interfaceState.mode === "restaurant" ? 1.01 : 0.758;
     const k = visuals.radius ? 1 - Math.exp(-dt * 6.7) : 1;
     const r = span / (2 * Math.tan(camera.fov * Math.PI / 360));
@@ -7249,14 +8200,21 @@
   }
   function tap(x, y) {
     var _a;
-    if (interfaceState.mode === "city") {
-      notify("Reserved for future city expansion");
-      return;
-    }
     const sim = runtime.sim, ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), camera);
     const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     if (!pos) return;
+    if (interfaceState.mode === "city") {
+      const c = sim.p.city;
+      const i = pos.z > 95 && Math.abs(pos.x) < 39 ? 5 : districts.findIndex((d2) => Math.abs(d2.x - pos.x) < 9 && Math.abs(d2.z - pos.z) < 8);
+      if (i === 2 || pos.x < -40 && pos.z < -9)
+        menu("city", void 0, void 0, portOpen(c) ? "trade" : void 0);
+      else if (i >= 0 && i < c.built && i >= c.leads.length) menu("city", void 0, void 0, 6 + i);
+      else if (i >= 0 && i < c.built && i !== interfaceState.tracked.site)
+        target({ ...cityCentre(i), site: i }, "city");
+      else menu("city");
+      return;
+    }
     if (!sim.shifts.length) {
       menu("expand");
       return;
@@ -7394,11 +8352,13 @@
       }
       if (!drag || distance(point, drag) < 7 && !drag.moved) return;
       drag.moved = true;
-      if (interfaceState.mode === "land") {
+      if (interfaceState.mode === "land" || interfaceState.mode === "city") {
         const f = visuals.radius * 0.83 / innerHeight, c = Math.cos(visuals.angle), s = Math.sin(visuals.angle);
         const dx = (prev.x - point.x) * f, dz = (prev.z - point.z) * f;
-        interfaceState.pan.x = T.MathUtils.clamp(interfaceState.pan.x + dx * c + dz * s, -38, 38);
-        interfaceState.pan.z = T.MathUtils.clamp(interfaceState.pan.z + dz * c - dx * s, -18, 66);
+        const city2 = interfaceState.mode === "city", pt = city2 ? interfaceState.tracked : interfaceState.pan;
+        pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city2 ? -68 : -38, city2 ? 52 : 38);
+        pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city2 ? -35 : -18, city2 ? 117 : 66);
+        if (city2) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
       } else {
         if (interfaceState.mode !== "follow") follow2();
         const d = Math.max(36, distance(point, drag));
@@ -7437,6 +8397,7 @@
 
   // src/main.js
   function effect(key2, at, value) {
+    var _a;
     if (key2 === "started" || key2 === "helped") {
       store(runtime);
       sound(755);
@@ -7446,6 +8407,14 @@
     if (key2 === "fund" || key2 === "built") {
       store(runtime);
       if (key2 === "built") enqueueCompletion(runtime.sim, at, value);
+      return;
+    }
+    if (key2 === "cargo") {
+      store(runtime);
+      sound(945);
+      notify(
+        at.type === "export" ? "Export complete \xB7 " + money(value) + " in the till" : "West Port \xB7 " + value + " spice sacks received"
+      );
       return;
     }
     if (key2 === "level") {
@@ -7462,7 +8431,9 @@
       notify(money(value) + " collected");
       sound(832);
     } else if (key2 === "delivery") {
-      notify("Courier \xB7 " + money(value) + " in the till");
+      notify(
+        "Courier \xB7 " + money(value) + (((_a = runtime.progress.shops[at.id]) == null ? void 0 : _a.ceo) ? " sent to wallet" : " in the till")
+      );
       sound(780);
     } else if (Math.hypot(at.x - runtime.sim.player.x, at.z - runtime.sim.player.z) < 13) sound(642);
   }
@@ -7498,8 +8469,8 @@
       sim.now += Math.max(0, elapsed - dt);
       sim.stick = axes();
       sim.unlimited = runtime.unlimited;
-      const steps = Math.max(1, Math.ceil(dt / 0.032));
-      for (let i = 0; i < steps; i++) tick(sim, dt / steps);
+      const steps2 = Math.max(1, Math.ceil(dt / 0.032));
+      for (let i = 0; i < steps2; i++) tick(sim, dt / steps2);
       runtime.time = sim.time;
       cameraStep(sim, dt);
       if (now >= hudAt) {

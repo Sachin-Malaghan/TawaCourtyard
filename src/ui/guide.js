@@ -114,7 +114,7 @@ export function help(m) {
   );
   copy(
     host,
-    'Open Expand for your checklist. Fill all six table spots, install all three counters, staff three stoves and recruit a manager and HR officer. Existing restaurants keep serving while you build.',
+    'Open Expand for your checklist. Meet the local goals and appoint a CEO to send new sales to your wallet. In City operations, build sites and choose district CEOs to earn shared income. After three café handoffs build West Port. Import spices, then export preserves from the market to unlock new projects.',
   );
   element(host, 'small', '', 'Growing profits');
   copy(

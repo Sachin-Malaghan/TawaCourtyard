@@ -1,3 +1,4 @@
+import { operations } from './city.js';
 import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
 import { collect } from '../sim/shift.js';
@@ -21,6 +22,7 @@ let live = [],
   seat = 0,
   restore = null;
 const titles = {
+  city: 'City operations',
   shore: 'Beach & lodging',
   item: 'Site details',
   works: 'Work in progress',
@@ -115,6 +117,29 @@ function developer(host) {
     },
     'wide hot',
   ).id = 'unlockCoast';
+  button(
+    host,
+    'Explore full city',
+    () => {
+      const p = sample(30, true);
+      for (const s of p.shops) {
+        s.orders = Math.max(140, s.orders);
+        s.ceo = 1 + (s.id % 2);
+      }
+      Object.assign(p.city, {
+        built: 6,
+        leads: [1, 2, 1, 2, 1, 2],
+        crates: 16,
+        spices: 8,
+        imports: 4,
+        exports: 6,
+      });
+      replace(p);
+      close();
+      target({ x: 0, z: 80, site: -1 }, 'city');
+    },
+    'wide hot',
+  ).id = 'unlockCity';
   button(host, 'Test beach construction', () => {
     const estate = sample(30, true);
     estate.shops.forEach((s) => {
@@ -294,7 +319,7 @@ export function menu(id, focus, section, item) {
     pay,
     free: state.unlimited,
     live: (fn) => live.push(fn),
-    go: (key, focus, section) => menu(key, focus, section),
+    go: (key, focus, section, item) => menu(key, focus, section, item),
     page: (name) => {
       tab = name;
       menu(id);
@@ -336,7 +361,8 @@ export function menu(id, focus, section, item) {
       else target(what, 'worker');
     },
   };
-  if (id === 'shore') shorePanel(tools);
+  if (id === 'city') operations(tools, item);
+  else if (id === 'shore') shorePanel(tools);
   else if (id === 'item') itemPanel(tools, item);
   else if (opening) lesson(tools, id);
   else if (training) roleLesson(tools);
@@ -351,6 +377,7 @@ export function menu(id, focus, section, item) {
       },
       'wide hot',
     ).id = 'nightMode';
+    if (s && p.orders >= 3) button(host, 'City operations', () => menu('city')).id = 'openCity';
     if (s) button(host, 'Beach & lodging', () => menu('shore', 0));
     card(
       host,
@@ -369,7 +396,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.17 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.18 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

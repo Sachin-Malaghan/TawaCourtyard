@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const {
   fresh,
+  appoint,
   sample,
   initialize,
   tick,
@@ -114,14 +115,16 @@ const incomplete = sample(30, true);
 incomplete.shops.length = 1;
 incomplete.cash = 1e7;
 const prev = incomplete.shops[0];
+assert.match(gate(incomplete, 1), /CEO/);
+assert(appoint(incomplete, 0, 2));
 assert.equal(gate(incomplete, 1), '');
 for (const field of ['counter', 'cooks', 'manager', 'hr', 'server']) {
   const original = prev[field];
-  prev[field] = typeof original === 'boolean' ? false : 2;
+  prev[field] = typeof original === 'boolean' ? false : 1;
   assert.ok(!buy(incomplete, prev, 'land', 1), field);
   prev[field] = original;
 }
-prev.tables[5] = 0;
+prev.tables.fill(0, 2);
 assert.ok(!buy(incomplete, prev, 'land', 1));
 prev.tables.fill(0);
 prev.tables[0] = 1;

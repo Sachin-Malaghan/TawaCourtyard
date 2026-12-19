@@ -4,6 +4,8 @@ const code = buildSync({
   stdin: {
     contents: [
       'core/rewards',
+      'sim/city',
+      'content/districts',
       'sim/batches',
       'sim/shift',
       'sim/resort',

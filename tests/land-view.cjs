@@ -17,6 +17,7 @@ const { sample, key } = require('./state.cjs');
     data.shops.length = 1;
     data.shops[0].tables.fill(1);
     data.shops[0].kitchen = data.shops[0].cooks = data.shops[0].counter = 3;
+    data.shops[0].ceo = 1;
     data.cash = 0;
     data.till = 2450;
     await p.addInitScript(({ key, data }) => localStorage.setItem(key, JSON.stringify(data)), {
@@ -48,7 +49,7 @@ const { sample, key } = require('./state.cjs');
     await shot('Land-view');
     const result = await p.evaluate((key) => JSON.parse(localStorage.getItem(key)), key);
     assert.equal(result.shops.length, 2);
-    assert.ok(result.shops[1].work.seconds >= 195);
+    assert.ok(result.shops[1].work.seconds >= 135);
     assert.equal(result.shops[1].kitchen, 0);
     assert.deepEqual(errors, []);
     console.log('Land zoom, hidden details, till transfer and next purchase passed');

@@ -1,0 +1,231 @@
+import {
+  cityIncome,
+  activeSite,
+  buildLock,
+  cafeCount,
+  cityCentre,
+  districts,
+  executives,
+  tradeTerms,
+  tradePayout,
+  portOpen,
+} from '../content/districts.js';
+import { appoint, dispatch, develop, tradeLock, handoffLock } from '../sim/city.js';
+import { goals } from '../core/economy.js';
+import { venues } from '../content/venues.js';
+import { durationText } from '../content/projects.js';
+import { card, copy, bar, button, element, money, text, notify } from './components.js';
+import { store } from '../core/persistence.js';
+import { runtime } from '../core/session.js';
+const title = (i) => (i < 6 ? venues[i].name : districts[i - 6].title);
+const visitSite = (m, i) => m.watch({ ...cityCentre(i), view: 'city', site: i });
+function contract(m, index) {
+  const { host, p } = m,
+    s = p.shops[index];
+  text('heading', title(index));
+  button(host, '‹ Operations', () => m.go('city'));
+  const pick = s?.ceo || p.city.leads[index - 6];
+  if (pick) {
+    copy(host, 'CEO · ' + executives[index][pick - 1] + ' reports to you.');
+    copy(
+      host,
+      s ? money(s.remitted || 0) + ' transferred directly to your wallet.' : districts[index - 6].detail,
+    );
+    button(host, 'Visit business', () => (s ? m.visit(index) : visitSite(m, index)), 'wide hot');
+    return;
+  }
+  if (s && handoffLock(p, s)) {
+    copy(host, 'Before handing over · ' + handoffLock(p, s));
+    for (const [name, n, target] of goals(p, index + 1)) bar(host, name, n, target);
+    button(host, 'Work on this café', () => m.visit(index), 'wide hot');
+    return;
+  }
+  copy(
+    host,
+    'Choose a permanent CEO. You keep control of construction and hiring.' +
+      (s ? ' New sales go straight to your wallet.' : ''),
+  );
+  executives[index].forEach((name, k) => {
+    const benefit = s
+      ? k
+        ? '5% more sales revenue. Orders count twice at Market Row.'
+        : '15% more sales revenue.'
+      : k
+        ? 'One extra crate every 30 seconds once the market opens.'
+        : '25% more income from this district.';
+    card(
+      host,
+      name + ' · ' + (k ? 'Logistics' : 'Sales'),
+      benefit,
+      'Appoint',
+      () => {
+        if (!appoint(p, index, k + 1)) return;
+        store(runtime);
+        notify(name + ' now runs ' + title(index));
+        if (s && p.shops.length < 6 && s.id === p.shops.length - 1) m.go('expand');
+        else m.go('city');
+      },
+      'hr',
+      true,
+    ).id = 'appoint' + (k + 1);
+  });
+}
+function shipping(m) {
+  const { host, p, free } = m,
+    c = p.city,
+    t = tradeTerms;
+  text('heading', 'West Port');
+  button(host, '‹ Operations', () => m.go('city'));
+  button(host, 'Watch the docks', () => visitSite(m, 2));
+  bar(host, 'Spice sacks', c.spices, 12);
+  bar(host, 'Preserve crates', c.crates, 24);
+  copy(
+    host,
+    c.imports +
+      ' imports · ' +
+      c.exports +
+      ' exports · ' +
+      c.packed +
+      '/5 toward the next crate. Keep cafés serving to pack goods.',
+  );
+  if (c.voyage) {
+    button(
+      host,
+      c.voyage.type + ' · ' + durationText(c.voyage.left) + ' left · Resume',
+      () => visitSite(m, 2),
+      'hot wide',
+    );
+    return;
+  }
+  for (const type of ['import', 'export']) {
+    const lock = tradeLock(p, type, free);
+    const label =
+      type === 'import'
+        ? 'Import 6 sacks · ' + (free ? 'Free' : money(t.importCost))
+        : 'Export for ' + money(tradePayout(c));
+    const detail =
+      type === 'import' ? 'Bring in spices for export orders.' : 'Ship 4 crates with 2 spice sacks.';
+    card(
+      host,
+      label,
+      detail,
+      lock || 'Send',
+      lock
+        ? null
+        : () => {
+            if (dispatch(p, type, free)) visitSite(m, 2);
+          },
+      'open',
+      !lock,
+    ).id = 'ship-' + type;
+  }
+  copy(
+    host,
+    'One ship · ' +
+      (c.leads.length >= 5 ? 22 : 35) +
+      ' seconds per run. Export proceeds enter the shared till.',
+  );
+}
+export function operations(m, page) {
+  const { p, host, free } = m,
+    c = p.city,
+    k = activeSite(c),
+    next = districts[k];
+  text('subtitle', 'Founder · ' + (free ? 'Test' : money(p.cash)) + '  /  Till ' + money(p.till));
+  if (Number.isInteger(page)) return contract(m, page);
+  if (page === 'trade' && portOpen(c)) return shipping(m);
+  const managed = cafeCount(p);
+  text('heading', 'City operations');
+  const open = (i) => m.go('city', undefined, undefined, i);
+  element(
+    host,
+    'div',
+    'line',
+    'Café CEOs ' + managed + '/6 <span>' + money(cityIncome(c)) + ' / 30s</span>',
+  );
+  if (c.built > c.leads.length)
+    card(
+      host,
+      next.title,
+      'Open for business. Appoint a CEO to start earning.',
+      'Choose',
+      () => open(k + 6),
+      'hr',
+      true,
+    ).id = 'districtCEO';
+  else if (next) {
+    const lock = buildLock(p);
+    card(host, next.title, next.detail, free ? 'Free' : money(next.cost), () => visitSite(m, k), 'plot');
+    const b = button(
+      host,
+      lock || 'Build ' + next.title,
+      () => {
+        if (develop(p, k, free)) visitSite(m, k);
+        else
+          notify(
+            p.till
+              ? 'Collect your till or earn more Stars'
+              : 'Need ' + money(next.cost - p.cash) + ' more',
+          );
+      },
+      'wide hot',
+    );
+    b.disabled = !!lock;
+    b.id = 'buildDistrict';
+  } else
+    copy(host, 'All six districts are operating. Continue shipping goods and improving your cafés.');
+  if (portOpen(c))
+    button(
+      host,
+      'West Port · ' + (c.voyage ? durationText(c.voyage.left) : 'Import & export'),
+      () => open('trade'),
+      'wide hot',
+    ).id = 'tradeDesk';
+  for (const s of p.shops.filter((s) => !s.ceo)) {
+    const lock = handoffLock(p, s);
+    card(
+      host,
+      title(s.id),
+      lock || 'Choose a CEO to run this café',
+      lock ? 'Goals' : 'Choose',
+      () => open(s.id),
+      'hr',
+      !lock,
+    ).id = 'delegate' + s.id;
+  }
+  button(host, 'View city', () => visitSite(m, -1)).id = 'skyline';
+  if (managed) button(host, 'Enter founder’s office', () => visitSite(m, -2)).id = 'headOffice';
+  else
+    copy(
+      host,
+      'Your office opens with your first CEO. Three café CEOs and a staffed market unlock the port.',
+    );
+  element(host, 'small', '', 'City plan · ' + money(c.income) + ' earned');
+  districts.forEach((d, i) => {
+    const leader = c.leads[i];
+    card(
+      host,
+      d.title,
+      leader
+        ? 'CEO · ' + executives[i + 6][leader - 1] + ' · ' + d.detail
+        : d.cafes +
+            ' café CEOs' +
+            (d.trades ? ' · ' + d.trades + ' exports' : '') +
+            ' · ' +
+            money(d.cost),
+      leader ? 'Visit' : i < c.built ? 'Choose' : 'Site',
+      () => (i < c.built && !leader ? open(i + 6) : visitSite(m, i)),
+      leader ? 'check' : 'plot',
+    );
+  });
+  for (const s of p.shops.filter((s) => s.ceo))
+    card(
+      host,
+      title(s.id),
+      'CEO · ' + executives[s.id][s.ceo - 1],
+      money(s.remitted || 0),
+      () => open(s.id),
+      'hr',
+    );
+  button(host, 'Restaurant expansion', () => m.go('expand'));
+}

@@ -24,7 +24,7 @@ const start = Date.now() / 1000;
 assert.ok(buy(p, null, 'land', 0, false, start));
 const backup = JSON.stringify(p);
 const restored = initialize(normalize(JSON.parse(backup)));
-restored.now = start + 96;
+restored.now = start + 21;
 tick(restored, 0.02);
 assert.equal(Math.ceil(remaining(restored.p.shops[0].work, restored.now)), 24);
 restored.now = start + 121;
@@ -39,10 +39,10 @@ for (const key of ['hire', 'manager', 'hr', 'cook']) assert.ok(q(a, key) < q(b, 
 for (const key of ['table', 'counter', 'kitchen', 'style', 'wash', 'delivery'])
   assert.ok(q(a, key) < q(b, key));
 assert.ok(landPrice(a, venues[1]).land < landPrice(b, venues[1]).land);
-assert.equal(secondsFor({ key: 'table' }, 2), 30);
+assert.equal(secondsFor({ key: 'table' }, 2), 14);
 assert.equal(secondsFor({ key: 'table' }, 30), 60);
-assert.equal(secondsFor({ key: 'land' }, 1), 120);
-assert.equal(secondsFor({ key: 'land' }, 30), 555);
+assert.equal(secondsFor({ key: 'land' }, 1), 45);
+assert.equal(secondsFor({ key: 'land' }, 30), 255);
 const s0 = a.shops[0],
   s1 = a.shops[1];
 a.cash = 0;

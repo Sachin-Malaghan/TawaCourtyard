@@ -1,3 +1,4 @@
+import { drawCity } from './districts.js';
 import { burner, flicker } from './burner.js';
 import { canCook } from '../sim/batches.js';
 import { setupBeach, drawBeach } from './shore.js';
@@ -457,11 +458,19 @@ export function draw(sim, dt) {
   icons[0].visible = p.shops.length > 0;
   traffic();
   drawBeach(sim, dt);
+  drawCity(visuals.world, sim, dt);
   const x = visuals.cameraTarget.x,
     z = visuals.cameraTarget.y;
   sun.position.set(x - 10, 26, z + 13);
   sun.target.position.set(x, 0, z);
-  renderer.shadowMap.enabled = visuals.radius < 51;
+  const urban = ui.mode === 'city' && visuals.radius < 96;
+  const span = urban ? Math.min(44, Math.max(20, visuals.radius * 0.59)) : 19;
+  const sc = sun.shadow.camera;
+  if (sc.right !== span) {
+    Object.assign(sc, { left: -span, right: span, top: span, bottom: -span });
+    sc.updateProjectionMatrix();
+  }
+  renderer.shadowMap.enabled = urban || visuals.radius < 51;
   drawUpgrade(visuals.world, sim);
   renderer.render(scene, camera);
 }

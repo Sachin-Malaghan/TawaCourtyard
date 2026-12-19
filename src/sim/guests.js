@@ -131,10 +131,10 @@ export function serve(sim, sh, g, o) {
   const personal = o === sim.player;
   const amount = bill(sim.p, sh.s, g, personal);
   if (personal) sh.s.selfServed = (sh.s.selfServed || 0) + 1;
-  credit(sim.p, sh.s, amount);
+  const paid = credit(sim.p, sh.s, amount);
   if (g.vip) sh.s.vipOrders = (sh.s.vipOrders || 0) + 1;
-  g.paid = amount;
-  sim.effect('sale', g, amount);
+  g.paid = paid;
+  sim.effect('sale', g, paid);
   return true;
 }
 export function diners(sim, sh, people, dt) {

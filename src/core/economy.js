@@ -1,3 +1,4 @@
+import { cityState } from '../content/districts.js';
 import { ownsCard } from '../core/rewards.js';
 import {
   coast,
@@ -56,6 +57,7 @@ export function newShop(id) {
 export function fresh() {
   return {
     shops: [],
+    city: cityState(),
     cash: 500,
     till: 0,
     sales: 0,
@@ -91,7 +93,11 @@ export function landPrice(p, v) {
   const { land, open } = pricedPlot(v);
   if (!v.id) return { land, open };
   return {
-    land: growthPrice(p, v, scale(350 + land + 240 * v.id * v.id, level(p))),
+    land: growthPrice(
+      p,
+      v,
+      scale((350 + land + 240 * v.id * v.id) * (v.id === 1 ? 0.56 : v.id === 2 ? 0.75 : 1), level(p)),
+    ),
     open: growthPrice(p, v, scale(150 + open, level(p))),
   };
 }
@@ -103,14 +109,14 @@ export function goals(p, id) {
   const rows = [
     ['Server', Number(s.server !== false), 1, 'hr'],
     ['Manager', Number(hasLead(p, s)), 1, 'hr'],
-    ['Tables', s.tables.filter(Boolean).length, 6, 'Dining'],
-    ['Counters', s.counter, 3, 'Kitchen'],
-    ['Staffed stoves', s.cooks, 3, 'Kitchen'],
+    ['Tables', s.tables.filter(Boolean).length, Math.min(6, 2 + id), 'Dining'],
+    ['Counters', s.counter, id < 3 ? 2 : 3, 'Kitchen'],
+    ['Staffed stoves', s.cooks, id < 3 ? 2 : 3, 'Kitchen'],
     ['HR officer', Number(hasHR(p, s)), 1, 'hr'],
-    ['Orders served', s.orders, [0, 18, 24, 32, 40, 50][id], null],
+    ['Orders served', s.orders, [0, 14, 20, 28, 36, 46, 60][id], null],
   ];
   if (id >= 2) rows.push(['Café level', cafeLevel(s), 3, null]);
-  if (id >= 4) rows.push(['Interior rank', s.style, id === 5 ? 3 : 2, 'Interior']);
+  if (id >= 4) rows.push(['Interior rank', s.style, id >= 5 ? 3 : 2, 'Interior']);
   return rows;
 }
 export function gate(p, id) {
@@ -119,6 +125,7 @@ export function gate(p, id) {
   if (id && p.shops[id - 1].work) return 'Finish the current construction';
   const goal = goals(p, id).find(([, n, max]) => n < max);
   if (goal) return goal[0] + ' · ' + goal[1] + ' / ' + goal[2] + ' at ' + venues[id - 1].name;
+  if (id && !p.shops[id - 1].ceo) return 'Appoint a CEO for ' + venues[id - 1].name;
   if (level(p) < v.level) return 'Serve ' + ordersLeft(p, v.level) + ' more orders';
   if (p.skill < v.skill) return 'Train to skill ' + v.skill;
   if (p.sales < v.sales) return 'Sell ✦' + (v.sales - p.sales) + ' more';
@@ -314,14 +321,27 @@ export function finishWork(s) {
   return install(s, job);
 }
 export function credit(p, s, amount, delivery = false) {
-  p.till += amount;
+  if (s.ceo) {
+    amount = Math.round(amount * (s.ceo === 1 ? 1.15 : 1.05));
+    p.cash += amount;
+    s.remitted = (s.remitted || 0) + amount;
+  } else p.till += amount;
   p.sales += amount;
   s.sales += amount;
   if (delivery) s.deliveries++;
   else {
     p.orders++;
     s.orders++;
+    const c = p.city;
+    if (c?.leads.length >= 2 && c.crates < 24) {
+      c.packed += s.ceo === 2 ? 2 : 1;
+      if (c.packed >= 5) {
+        c.crates++;
+        c.packed -= 5;
+      }
+    }
   }
+  return amount;
 }
 export function sample(lv, full = false) {
   const p = fresh();

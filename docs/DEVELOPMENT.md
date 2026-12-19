@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.17 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.18 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -30,7 +30,7 @@ The design intentionally separates a shared till from spendable cash. A new site
 ## Debugging and verification
 
 * Use **Pause → Master key · Tester controls → Start test mode** to work with an in-memory copy. Start on vacant land for onboarding, load a level for progression, or choose the full property for crowd and rendering tests. Return to the normal save afterwards. Avoid clearing the player's browser or app data.
-* The save key is `tawa.property.3`. Preserve existing job deadlines, partial payments and table choices on reload. Guests and active staff errands are reconstructed. Store playTime in seconds and resume it without charging background time. Legacy stamp values may be in milliseconds. Check both a fresh game and a resumed one.
+* On pre-city saves, normalize supplies a fresh city ledger. Existing cafés retain teams and equipment. Appoint CEOs manually. The save key is `tawa.property.3`. Preserve existing job deadlines, partial payments and table choices on reload. Guests and active staff errands are reconstructed. Store playTime in seconds and resume it without charging background time. Legacy stamp values may be in milliseconds. Check both a fresh game and a resumed one.
 * [tests/state.cjs](../tests/state.cjs) bundles simulation exports in memory for Node tests. Touch tests use the generated browser bundle. Rebuild after edits before interpreting browser failures. The game intentionally works from a local file URL.
 * For screenshots in PowerShell, set `$env:SHOTS='1'` before the relevant browser test. Unset it with `Remove-Item Env:SHOTS` afterwards. This writes real scene captures into the repo root. Inspect the images and stage only intended changes. [Street](../Street.png) and [close view](../Street-close.png) use a dedicated test camera.
 * For a versioned test build keep package.json, package-lock.json, Android versionCode and versionName, the pause panel and release notes consistent. Keep the preview certificate outside the project and reuse it for updates. Confirm that the signed APK contains exactly the tested browser assets. Browser touch emulation cannot verify phone performance or Android lifecycle behavior.
@@ -49,7 +49,11 @@ The washroom approach splits from the exit before the corner. Guests walk back o
 
 ## City preview and crew rewards
 
-Keep the [reserved city sites](../src/content/districts.js) separate from restaurant IDs and the purchase gate. [District models](../src/art/districts.js) share the static grounds. The city camera is read-only. Housing, banking and the market need their own operating rules before purchase can be enabled.
+Keep [districts](../src/content/districts.js) separate from restaurant IDs. The [operations panel](../src/ui/city.js) uses appointment indices 0–5 for restaurants and 6–11 for district directors. The first six use the local checklist in economy.goals, including the final café. The next restaurant checks both its immediate predecessor’s CEO and company milestones. The generic CEO check must stay out of the appointment checklist itself.
+
+[City simulation](../src/sim/city.js) checks the purchase index and the length of the staffed project list. Only one built site can await a CEO. The shared 30-second income clock and voyages use active simulation seconds. Reservations and final payout are separate. Debit at dispatch and store the locked value, type and remaining time. On arrival, credit once and clear the voyage. Kitchen orders pack preserves in economy.credit. A café CEO’s remittances go to the wallet. City revenue enters the shared till and lifetime sales.
+
+[City scene](../src/art/districts.js) rebuilds for project and café CEO counts. [Buildings](../src/art/urban.js), [transport](../src/art/transit.js) and [port](../src/art/port.js) share world coordinates. Moving meshes remain separate from baked geometry. The port camera looks west of the seafront. The city camera uses a copy of a site position for mutable pan. Use **Explore full city** in the developer sandbox. Check [trade simulation](../tests/trade.cjs) and [touch and sandbox tests](../tests/metropolis.cjs) as well as the full suite.
 
 [Free gifts](../src/core/rewards.js) use order thresholds and the saved cards array. Previous managers grant eligibility. [Kitchen batches](../src/sim/batches.js) track batchUsed and refill on each shop. The clock advances in simulation time, including for offscreen shops. Use the supply-clock selector for restocking and data-marker work-0 for the first restaurant's construction.
 
