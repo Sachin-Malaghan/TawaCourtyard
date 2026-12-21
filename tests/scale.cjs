@@ -10,20 +10,43 @@ const { key, sample, ...g } = require('./state.cjs');
   assert.ok(g.pavement >= 3 && g.pavement <= 5);
   assert.ok(2 * g.boulevard >= 16 && 2 * g.street >= 10, 'road widths');
   for (const v of [g.blockSize.w, g.blockSize.d]) assert.ok(v >= 60 && v <= 90, 'block');
+  const used = new Set(),
+    touch = ([x, z, w, d], [a, b, u, v]) =>
+      Math.abs(x - a) < (w + u) / 2 - 0.01 && Math.abs(z - b) < (d + v) / 2 - 0.01;
+  const inside = (name, [x, z, w, d]) => {
+    assert.ok(Math.abs(x) + w / 2 <= g.blockSize.w / 2 - g.pavement + 0.01, name + ' width');
+    assert.ok(Math.abs(z) + d / 2 <= g.blockSize.d / 2 - g.pavement + 0.01, name + ' depth');
+  };
   for (const [name, at] of Object.entries(g.grounds)) {
-    const list = at.buildings || [];
-    for (const [i, [x, z, w, d, floors]] of list.entries()) {
-      assert.ok(w >= 8 && d >= 8 && floors >= 2, name + ' building ' + i);
-      assert.ok(Math.abs(x) + w / 2 <= g.blockSize.w / 2 - g.pavement + 0.01, name + ' width ' + i);
-      assert.ok(Math.abs(z) + d / 2 <= g.blockSize.d / 2 - g.pavement + 0.01, name + ' depth ' + i);
-      // Towers may stand on a wider hall, but no other buildings overlap.
-      for (const [j, [a, b, u, v]] of list.entries())
-        if (j > i && !(i === 0 && ['bank', 'rail'].includes(name)))
-          assert.ok(
-            Math.abs(x - a) >= (w + u) / 2 - 0.01 || Math.abs(z - b) >= (d + v) / 2 - 0.01,
-            name + ' overlap ' + i + ' ' + j,
-          );
+    const halls = (at.buildings || []).map((b) => b.slice(0, 4)),
+      lots = (at.lots || []).map((l) => (used.add(l.kind), { ...l, box: g.footprint(l) }));
+    for (const b of at.buildings || []) assert.ok(b[2] >= 8 && b[3] >= 8 && b[4] >= 2, name);
+    for (const box of [...halls, ...lots.map((l) => l.box)]) inside(name, box);
+    for (const [i, a] of lots.entries()) {
+      // Towers stand on the wide hall of the bank and the station.
+      const tower = ['bank', 'rail'].includes(name) && a.z === 2;
+      if (!tower) for (const h of halls) assert.ok(!touch(a.box, h), name + ' hall and ' + a.kind);
+      for (const b of lots.slice(i + 1))
+        assert.ok(!touch(a.box, b.box), name + ' overlap ' + a.kind + ' ' + b.kind);
     }
+    // Corners of the inner blocks stay clear of the circus.
+    for (const box of [...halls, ...lots.map((l) => l.box)]) {
+      const dx = Math.max(0, Math.abs(at.x + box[0] - g.centre.x) - box[2] / 2),
+        dz = Math.max(0, Math.abs(at.z + box[1] - g.centre.z) - box[3] / 2);
+      assert.ok(Math.hypot(dx, dz) > g.circus.ring + 3, name + ' at the circus');
+    }
+  }
+  // There are twenty types, and the town uses every one.
+  assert.equal(Object.keys(g.kinds).length, 20);
+  assert.deepEqual([...used].sort(), Object.keys(g.kinds).sort());
+  for (const [name, k] of Object.entries(g.kinds))
+    assert.ok(k.w >= 9 && k.d >= 12 && k.floors >= 2, name);
+  for (let n = 0; n < 20; n++) {
+    const boxes = g.fullBlock(n).map(g.footprint);
+    boxes.forEach((a, i) => {
+      inside('block ' + n, a);
+      for (const b of boxes.slice(i + 1)) assert.ok(!touch(a, b), 'block overlap ' + n);
+    });
   }
 }
 const owner = () => {

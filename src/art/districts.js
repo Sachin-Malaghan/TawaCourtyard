@@ -1,7 +1,8 @@
 import { T, box, bake, group, cyl, oval, dispose, sign } from './engine.js';
 import { white, headquarters } from './urban.js';
 import { buildPort } from './port.js';
-import { building, realTree } from './buildings.js';
+import { building } from './buildings.js';
+import { drawSet, setBlock } from './cityset.js';
 import { nearView } from './street.js';
 import { metro, terminal } from './transit.js';
 import { rickshawIndex, vehicle } from './vehicles.js';
@@ -70,6 +71,13 @@ function drawBlock(p, b, key, state) {
       g,
       state === 'sale' && (places[key]?.title || districts.find((d) => d.ground === key)?.title),
     );
+  // Buildings and trees are shared copies, placed in world metres.
+  const local = (g.userData.trees || []).map(([x, z, n, size]) => [b.x + x, b.z + z, n, size]);
+  setBlock(
+    key,
+    open ? (grounds[key].lots || []).map((l) => ({ ...l, x: b.x + l.x, z: b.z + l.z })) : [],
+    [...local, ...(flat.userData.trees || [])],
+  );
   bake(g);
   free();
   const extra = group(g);
@@ -78,7 +86,33 @@ function drawBlock(p, b, key, state) {
     headquarters(group(extra, x, 0.02, z), cafeCount(p));
   }
   if (open) people[key]?.forEach((at, i) => guest(extra, at, i));
+  still(extra);
+  freeze(g);
   return { g, extra, b };
+}
+// People who sit or stand still become one model for the whole block.
+function still(extra) {
+  const hidden = [];
+  extra.traverse((o) => o.visible || hidden.push(o));
+  for (const o of hidden) o.removeFromParent();
+  bake(extra);
+}
+// Nothing in a finished block moves, so its positions are worked out once.
+function freeze(g) {
+  g.updateMatrixWorld(true);
+  g.traverse((o) => (o.matrixAutoUpdate = false));
+}
+// Trees close the view beyond the ring road.
+function belt() {
+  const list = [];
+  const add = (x, z, i) =>
+    list.push([x + ((i * 37) % 7) - 3, z + ((i * 23) % 7) - 3, i, 1 + (i % 4) * 0.12]);
+  for (const s of [-1, 1]) {
+    for (let i = 0; i < 72; i++) add(s * (166 + (i % 3) * 11), 54 + i * 3.1, i);
+    for (let i = 0; i < 30; i++) add(s * (88 + (i % 10) * 8), 279 + Math.floor(i / 10) * 11, i);
+    for (let i = 0; i < 27; i++) add(s * (74 + (i % 9) * 9.6), 6 + Math.floor(i / 9) * 13, i);
+  }
+  return list;
 }
 const keyed = blocks.map((b) => [
   b,
@@ -110,6 +144,8 @@ function setup(world) {
   }
   harbourRoad(plain);
   bake(plain);
+  freeze(plain);
+  setBlock('belt', [], belt());
   const splash = water(town);
   movers = [
     ride(town),
@@ -203,7 +239,11 @@ function drawTransit(p) {
     south = airport.z - 210;
   if (n > 0) steps.push(metro(at(fixed, metroLine.x, line), at(live, metroLine.x, line)));
   if (n > 1) steps.push(terminal(at(fixed, 0, south), at(live, 0, south)));
-  else for (let i = 0; i < 34; i++) realTree(fixed, -150 + i * 9, 276 + ((i * 7) % 5) * 6, i);
+  setBlock(
+    'south',
+    [],
+    n > 1 ? [] : Array.from({ length: 18 }, (_, i) => [-77 + i * 9, 276 + ((i * 7) % 5) * 6, i]),
+  );
   bake(fixed);
   transit = { n, root, steps };
 }
@@ -222,7 +262,14 @@ function drawBlocks(p) {
   update('fountain', square, () => {
     const g = group(town, centre.x, 0, centre.z);
     fountain(g, square);
-    return { g: bake(g), b: centre };
+    setBlock(
+      'fountain',
+      [],
+      (g.userData.trees || []).map(([x, z, n, size]) => [centre.x + x, centre.z + z, n, size]),
+    );
+    bake(g);
+    freeze(g);
+    return { g, b: centre };
   });
   for (const [b, key] of keyed) {
     const state = occupant(p, key),
@@ -266,6 +313,7 @@ export function drawCity(world, sim, dt) {
   if (town.visible) {
     drawBlocks(p);
     drawTransit(p);
+    drawSet(town);
     for (const step of movers) step(sim.time, dt, c);
     for (const step of transit.steps) step(sim.time, dt);
   }

@@ -62,7 +62,7 @@ export function building(parent, p, v) {
     sign(part, hasHR(p, s) ? 'HR  /  OFFICE' : 'OFFICE', -7.924, 2.06, -8.01, 2.16, 0.5);
   if (dispatchOpen(p, s)) sign(part, 'DELIVERY', 8, 2.05, -7.3, 2.13, 0.491);
   const lamps = fittings(part, v, s);
-  bake(part);
+  bake(part, true);
   part.lights = lightShop(part, lamps);
   return part;
 }
@@ -109,6 +109,5 @@ export function grounds(parent) {
     }
 
   highStreet(root);
-  bake(root);
-  return root;
+  return bake(root, true);
 }

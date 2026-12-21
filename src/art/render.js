@@ -19,6 +19,7 @@ import {
   camera,
   sun,
   dispose,
+  showFar,
   bake,
   box,
   cyl,
@@ -32,6 +33,7 @@ import {
 import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 import { building, grounds } from './estate.js';
 import { person, stature } from './people.js';
+import { flushFleet } from './vehicles.js';
 import { quality, simple } from './quality.js';
 import { drawNightlife } from './nightlife.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
@@ -389,7 +391,7 @@ function route(sim, pad) {
 }
 export function setup() {
   visuals.world = group(scene);
-  grounds(visuals.world);
+  visuals.estate = grounds(visuals.world);
   setupBeach(visuals.world);
   setupTraffic();
   deliveryVan();
@@ -409,6 +411,9 @@ let rested = 0;
 export function draw(sim, dt) {
   const p = sim.p;
   rested += dt;
+  // From high above, cafés use their light models and guests are too small to see.
+  const high = ui.mode !== 'walk' && visuals.radius > 150;
+  showFar(visuals.estate, high);
   for (const v of venues) {
     const s = p.shops[v.id];
     const stamp = s
@@ -441,6 +446,7 @@ export function draw(sim, dt) {
       plots[v.id] = building(visuals.world, p, v);
       panes[v.id] = stamp;
     }
+    showFar(plots[v.id], high);
     if (plots[v.id].lights) plots[v.id].lights.visible = !!visuals.lit;
   }
   matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -449,7 +455,7 @@ export function draw(sim, dt) {
   for (const list of models.values()) list.n = 0;
   for (const sh of sim.shifts) {
     const { v, s } = sh;
-    if (!nearby(v)) continue;
+    if (high || !nearby(v)) continue;
     stock(sh, dt);
     officeTeam(sh, dt);
     for (const a of sh.guests) if (a.stage !== 'washroom' || !a.outAt) walking(a, v, s, dt, []);
@@ -483,6 +489,7 @@ export function draw(sim, dt) {
   drawBeach(sim, dt);
   drawNightlife(visuals.world, p, dt);
   drawCity(visuals.world, sim, dt);
+  flushFleet();
   const x = visuals.cameraTarget.x,
     z = visuals.cameraTarget.y,
     floor = (street && ui.walker.y) || 0;

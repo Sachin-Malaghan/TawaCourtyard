@@ -10,6 +10,7 @@ const code = buildSync({
       'sim/city',
       'content/districts',
       'content/town',
+      'content/buildings',
       'sim/batches',
       'sim/shift',
       'sim/resort',

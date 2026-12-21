@@ -522,7 +522,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.25 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.26 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'sound') {

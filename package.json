@@ -1,7 +1,7 @@
 {
   "name": "tawa-courtyard",
   "private": true,
-  "version": "0.25.0",
+  "version": "0.26.0",
   "description": "An offline café and estate management game",
   "scripts": {
     "build": "node build.cjs",

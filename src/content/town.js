@@ -1,3 +1,4 @@
+import { kinds } from './buildings.js';
 // The town plan. One unit is one metre in real life, for every road, block and
 // building. Two boulevards cross at a fountain circus, and streets and a ring
 // road grow outwards. The drawings, map, people, traffic and walls read this.
@@ -25,64 +26,113 @@ export const blocks = across.flatMap((_, col) => down.map((_, row) => site(col, 
 export const shopFloor = 4.3,
   upperFloor = 3.2;
 export const heightOf = (floors) => shopFloor + (floors - 1) * upperFloor;
+// Rows of buildings stand wall to wall along the edge of a block and face the
+// street. Numbers leave a gap: a gate to the courtyard behind. A lot is a kind,
+// its middle, its quarter turns and a colour number.
+const edge = { x: blockSize.w / 2 - pavement, z: blockSize.d / 2 - pavement };
+let painted = 0;
+function row(side, from, ...list) {
+  const out = [];
+  for (const kind of list) {
+    if (typeof kind === 'number') {
+      from += kind;
+      continue;
+    }
+    const { w, d } = kinds[kind],
+      at = from + w / 2;
+    from += w;
+    const [x, z, turn] = {
+      s: [at, edge.z - d / 2, 0],
+      e: [edge.x - d / 2, at, 1],
+      n: [at, d / 2 - edge.z, 2],
+      w: [d / 2 - edge.x, at, 3],
+    }[side];
+    out.push({ kind, x, z, turn, colour: painted });
+    painted += 4;
+  }
+  return out;
+}
+const lot = (kind, x, z) => ({ kind, x, z, turn: 0, colour: painted++ });
+// A whole block of homes and shops around a courtyard, for the speed test and
+// for new districts.
+const long = [
+    ['block', 'arcade', 3, 'hostel'],
+    ['flats', 'court', 3, 'walkup', 'loft'],
+    ['chai', 'corner', 'civic', 3, 'terrace'],
+    ['mansion', 'flats', 3, 'narrow', 'office'],
+    ['hostel', 3, 'rowhouse', 'loft', 'corner'],
+  ],
+  short = [
+    ['rowhouse', 2, 'arcade'],
+    ['walkup', 2, 'flats'],
+    ['court', 2, 'chai'],
+    ['terrace', 2, 'loft'],
+  ];
+export const fullBlock = (n) => [
+  ...row('n', -edge.x, ...long[n % 5]),
+  ...row('s', -edge.x, ...long[(n + 2) % 5]),
+  ...row('w', -13, ...short[n % 4]),
+  ...row('e', -13, ...short[(n + 1) % 4]),
+];
 const roof = (x, z, w, d, floors) => ({ x, z, w, d, floors, y: heightOf(floors) });
-// Footprints are local to the block. Buildings are
-// [x, z, width, depth, floors, colour, glass]. Solids are [x, z, width, depth]
+// Footprints are local to the block. Lots are shared types. One-off buildings
+// are [x, z, width, depth, floors, colour, glass]. Solids are [x, z, width, depth]
 // or [x, z, radius].
 export const grounds = {
   office: {
     ...site(1, 0),
-    buildings: [
-      [-18.5, -16, 16, 17, 6, 0],
-      [2, -15, 22, 19, 14, 1, 1],
-      [20.5, -16.5, 13, 16, 5, 2],
-      [-19.5, 8, 14, 24, 5, 3],
+    lots: [
+      ...row('n', -27, 'court', 'tower', 2, 'mansion'),
+      ...row('w', -13, 'loft', 2, 'narrow'),
+      ...row('s', -27, 'corner'),
+      ...row('e', -8, 'flats'),
     ],
     office: [-1.5, 12],
   },
   homes: {
     ...site(1, 1),
-    buildings: [
-      [-18.5, 17, 17, 15, 7, 4],
-      [0, 17, 17, 15, 9, 1],
-      [18.5, 17, 17, 15, 6, 0],
-      [-20, -2, 14, 19, 5, 5],
-      [-16, -18.5, 22, 12, 4, 3],
+    lots: [
+      ...row('s', -27, 'court', 'flats', 'rowhouse', 'block'),
+      ...row('n', -27, 'hostel', 3, 'arcade'),
+      ...row('w', -13, 'rowhouse', 2, 'mansion'),
+      ...row('e', -11, 'terrace', 'walkup'),
     ],
   },
   market: {
     ...site(2, 1),
-    buildings: [
-      [-18.5, 17, 17, 15, 4, 2],
-      [0, 17, 17, 15, 6, 5],
-      [18.5, 17, 17, 15, 5, 0],
-      [20, -4, 14, 22, 4, 4],
+    lots: [
+      ...row('s', -27, 'bazaar', 'narrow', 'office', 'corner'),
+      ...row('e', -12, 'chai', 'court'),
+      ...row('n', 9, 'hostel'),
+      ...row('w', 0, 'walkup'),
     ],
-    stalls: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [-8 + (i % 4) * 5.4, i < 4 ? -14 : -4]),
+    stalls: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [-9 + (i % 4) * 5.4, i < 4 ? -9.6 : 1]),
   },
   bank: {
     ...site(1, 2),
-    buildings: [
-      [0, 6, 46, 30, 2, 6],
-      [-11, 2, 22, 20, 18, 1, 1],
-      [12.5, 2, 18, 18, 13, 7, 1],
+    buildings: [[0, 6, 46, 30, 2, 6]],
+    lots: [
+      lot('tower', -11, 2),
+      lot('spire', 12.5, 2),
+      ...row('n', -27, 'office', 'loft', 3, 'arcade', 'narrow'),
     ],
   },
   rail: {
     ...site(2, 2),
-    buildings: [
-      [0, 6, 46, 30, 2, 6],
-      [-11.5, 2, 20, 18, 11, 7, 1],
-      [11, 2, 20, 20, 15, 1, 1],
+    buildings: [[0, 6, 46, 30, 2, 6]],
+    lots: [
+      lot('slab', -11.5, 2),
+      lot('crown', 11, 2),
+      ...row('n', -27, 'flats', 'court', 3, 'narrow', 'arcade'),
     ],
   },
   corner: {
     ...site(2, 0),
-    buildings: [
-      [-18.5, -17, 17, 15, 5, 5],
-      [0, -17, 17, 15, 7, 4],
-      [18.5, -17, 17, 15, 6, 1],
-      [20, 7, 14, 26, 5, 3],
+    lots: [
+      ...row('n', -27, 'mansion', 'flats', 'rowhouse', 'block'),
+      ...row('e', -13, 'loft', 2, 'walkup'),
+      ...row('s', 9, 'civic'),
+      ...row('w', -13, 'chai'),
     ],
     round: [-13, 11, 6],
     tables: [
@@ -105,31 +155,23 @@ export const grounds = {
   },
   rooftop: {
     ...site(3, 0),
-    buildings: [
-      [0, 11, 34, 20, 5, 8],
-      [-18, -17, 17, 14, 3, 5],
-      [0, -17, 17, 14, 4, 2],
-      [18, -17, 17, 14, 3, 0],
+    buildings: [[0, 11, 34, 20, 5, 8]],
+    lots: [
+      ...row('n', -27, 'arcade', 'terrace', 3, 'walkup', 'corner'),
+      ...row('w', -13, 'loft'),
+      ...row('e', -13, 'flats'),
     ],
     roof: roof(0, 11, 34, 20, 5),
   },
   maidan: { ...site(0, 1), solids: [[0, -21.6, 30, 5.4]] },
   cinema: {
     ...site(3, 1),
-    buildings: [
-      [-18, -17.5, 17, 13, 5, 3],
-      [0, -17.5, 17, 13, 4, 4],
-      [18, -17.5, 17, 13, 6, 5],
-    ],
+    lots: row('n', -27, 'hostel', 3, 'chai', 'court', 'narrow'),
     solids: [[0, 5.6, 41.6, 27.2]],
   },
   trucks: {
     ...site(0, 2),
-    buildings: [
-      [-18, -17.5, 17, 13, 4, 1],
-      [0, -17.5, 17, 13, 6, 0],
-      [18, -17.5, 17, 13, 5, 2],
-    ],
+    lots: row('n', -27, 'loft', 'rowhouse', 'bazaar', 3, 'corner'),
     solids: [
       [-18, -6, 6.2, 2.8],
       [-6, -6, 6.2, 2.8],
@@ -141,6 +183,7 @@ export const grounds = {
   hotel: {
     ...site(3, 2),
     buildings: [[0, 9, 42, 24, 12, 6]],
+    lots: [...row('w', -24, 'mansion'), ...row('e', -24, 'arcade')],
     solids: [[0, -14, 18, 9]],
     roof: roof(0, 9, 42, 24, 12),
   },
@@ -237,10 +280,15 @@ export const roofOf = (key) => {
     r = g?.roof;
   return r && { x: g.x + r.x, z: g.z + r.z, w: r.w, d: r.d, y: r.y };
 };
+export function footprint({ kind, x, z, turn }) {
+  const { w, d } = kinds[kind];
+  return turn % 2 ? [x, z, d, w] : [x, z, w, d];
+}
 export function solidsOf(key) {
   const g = grounds[key];
   return [
     ...(g.buildings || []).map((b) => b.slice(0, 4)),
+    ...(g.lots || []).map(footprint),
     ...(g.stalls || []).map(([x, z]) => [x, z + 3.6, 3.9, 1.4]),
     ...(g.tables || []).map(([x, z]) => [x, z, 0.75]),
     ...(g.round ? [g.round] : []),

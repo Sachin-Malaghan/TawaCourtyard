@@ -1,6 +1,6 @@
 import { T, bake, box, bulb, cyl, group, material, oval, shadow, sign, steel, wood } from './engine.js';
 import { white, navy, mint, sun, red, stall } from './urban.js';
-import { building, realTree } from './buildings.js';
+import { building, gem } from './buildings.js';
 import { person, stature } from './people.js';
 import {
   blockSize,
@@ -52,8 +52,8 @@ function zebra(p, x, z, along, width) {
   }
 }
 function lamp(p, x, z, dx = 0, dz = 0) {
-  cyl(p, navy, x, 2.7, z, 0.1, 5.4);
-  cyl(p, navy, x, 0.2, z, 0.2, 0.4);
+  box(p, navy, x, 2.7, z, 0.15, 5.4, 0.15);
+  box(p, navy, x, 0.2, z, 0.34, 0.4, 0.34);
   box(
     p,
     navy,
@@ -76,10 +76,10 @@ function bench(p, x, z, turn = 0) {
 // Tall palms leave the view along the boulevards open.
 function palm(p, x, z, n = 0) {
   const h = 4.6 + (n % 3) * 0.7;
-  cyl(p, 0x9a6b43, x, h / 2, z, 0.2, h, 0.6);
+  box(p, 0x9a6b43, x, h / 2, z, 0.26, h, 0.26);
   for (let i = 0; i < 7; i++) {
     const a = (i * 2 * Math.PI) / 7 + n;
-    oval(
+    gem(
       p,
       i % 2 ? 0x2fa35a : 0x57bd4c,
       x + Math.cos(a) * 0.95,
@@ -125,15 +125,15 @@ export function streets(p) {
       const k = ((i + 0.5) / n - 0.5) * (l - 2);
       palm(p, u + (flat ? k : 0), t + (flat ? 0 : k), i);
       for (const s of [-1.6, 1.6])
-        oval(
+        gem(
           p,
           [red, sun, 0xe36bd0][i % 3],
           u + (flat ? k + s : 0),
           0.2,
           t + (flat ? 0 : k + s),
-          0.5,
-          0.2,
-          0.4,
+          0.3,
+          0.24,
+          0.3,
         );
     }
   };
@@ -180,9 +180,13 @@ export function streets(p) {
     ).rotation.y = -a;
   }
 }
+// Trees are shared copies, so a drawing only notes where they stand.
+function plant(g, x, z, n = 0, size = 1) {
+  (g.userData.trees ??= []).push([x, z, n, size]);
+}
 function streetTree(p, x, z, n) {
   box(p, 0x8a6a4a, x, 0.02, z, 1.2, 0.03, 1.2);
-  realTree(p, x, z, n);
+  plant(p, x, z, n);
 }
 // Pavement, planting and lamps around one block. Returns its clean-up.
 export function pad(p, b, ground) {
@@ -214,7 +218,7 @@ export function pad(p, b, ground) {
 }
 // Homes, shops and towers are placed from the same list the walls use.
 function buildings(g, key) {
-  const { buildings: list, roof: top } = grounds[key];
+  const { buildings: list = [], roof: top } = grounds[key];
   for (const [n, spec] of list.entries())
     building(g, spec, { n: n + key.length, open: !!top && spec[0] === top.x && spec[1] === top.z });
 }
@@ -234,7 +238,7 @@ function table(p, x, y, z, c = red, n = 0) {
 function lights(p, x0, y0, z0, x1, z1, n = 12) {
   for (let i = 0; i <= n; i++) {
     const k = i / n;
-    oval(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
+    gem(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
   }
 }
 function roofCafe(p, r, c, name) {
@@ -265,7 +269,8 @@ function roofCafe(p, r, c, name) {
   sign(p, name, x, y + 4.1, back, 7.5, 1.3);
   roofTables(r).forEach(([u, t], i) => table(p, x + u, y, z + t, i % 2 ? c : sun, i));
 }
-const garden = (g, points) => points.forEach(([x, z, size], i) => realTree(g, x, z, i, size));
+const garden = (g, points) =>
+  points.forEach(([x, z, size], i) => plant(g, x, z, i + Math.round(x), size));
 // Glass doors with an arrow show where the lift is.
 function lift(g, z) {
   box(g, 0xe0b04c, 0, 1.6, z, 3, 3.2, 0.3);
@@ -284,43 +289,45 @@ export const draw = {
   office(g) {
     buildings(g, 'office');
     garden(g, [
-      [-9.5, 23],
-      [9.5, 22.6],
-      [9.6, 0],
-      [-9.6, 1],
+      [-10.5, 21],
+      [7.4, 4],
+      [7.8, 0],
+      [-11.4, 9],
     ]);
-    bench(g, 9.2, 5, -Math.PI / 2);
-    bench(g, 9.2, 9, -Math.PI / 2);
+    bench(g, 8.4, 9, -Math.PI / 2);
+    bench(g, -11, 14, Math.PI / 2);
   },
   homes(g) {
     buildings(g, 'homes');
     garden(g, [
-      [-7, -6],
-      [1, -9],
-      [9, -4],
-      [20, -3],
-      [22, 4],
-      [2, 3],
-      [12, 4],
+      [-11, -9],
+      [-11, 8],
+      [2, -10],
+      [11, 9],
+      [0, 8],
+      [11, -10],
+      [19, -21],
     ]);
     // A small playground between the homes.
-    box(g, 0xf0c27a, 13, 0.03, -3, 9, 0.03, 7);
-    for (const x of [10.6, 13.4]) cyl(g, red, x, 1.2, -3, 0.06, 2.4);
-    box(g, red, 12, 2.4, -3, 3, 0.1, 0.1);
-    box(g, sun, 12, 0.6, -3, 0.6, 0.06, 0.3);
-    box(g, mint, 16, 1, -3, 0.7, 0.08, 3).rotation.x = 0.6;
-    bench(g, 4, -4, Math.PI / 2);
+    box(g, 0xf0c27a, 4, 0.03, -1, 11, 0.03, 9);
+    for (const x of [0.6, 3.4]) box(g, red, x, 1.2, -1, 0.12, 2.4, 0.12);
+    box(g, red, 2, 2.4, -1, 3, 0.1, 0.1);
+    box(g, sun, 2, 0.6, -1, 0.6, 0.06, 0.3);
+    box(g, mint, 7, 1, -1, 0.7, 0.08, 3).rotation.x = 0.6;
+    bench(g, -4, -1, Math.PI / 2);
+    bench(g, 4, 5, Math.PI);
   },
   market(g) {
     buildings(g, 'market');
     grounds.market.stalls.forEach(([x, z], i) => stall(g, x, z, i, 1.12));
-    sign(g, 'MARKET ROW', 0, 7.4, 25.2, 9, 1.7);
+    sign(g, 'MARKET ROW', -18, 6.4, 25.9, 9, 1.7);
     garden(g, [
-      [-21, 3],
-      [-13, 4],
-      [-3, 5.4],
-      [6, 5.4],
-      [22, -20],
+      [-13, -21],
+      [2, -21],
+      [-22, -8],
+      [-14, -3],
+      [12, -9],
+      [12, 9],
     ]);
   },
   corner(g) {
@@ -366,7 +373,7 @@ export const draw = {
         x = 11 + Math.cos(a) * r,
         z = -7 + Math.sin(a) * r;
       cyl(g, 0x2f9d55, x, 0.23, z, 0.5, 0.05);
-      if (i % 2) oval(g, 0xff8fc0, x, 0.36, z, 0.22, 0.2);
+      if (i % 2) gem(g, 0xff8fc0, x, 0.36, z, 0.22, 0.2);
     }
     // The banyan has a wide crown on many hanging roots.
     cyl(g, 0x8a5d3b, -12, 3.2, -5, 1.6, 6.4, 0.7);
@@ -414,8 +421,9 @@ export const draw = {
       [22.6, 20],
       [-22.6, 8],
       [22.6, 8],
-      [-10, -6],
-      [10, -6],
+      [-9, -6],
+      [0, -6],
+      [9, -6],
     ]);
   },
   maidan(g) {
@@ -507,12 +515,10 @@ export const draw = {
       box(g, i % 2 ? white : 0xffd23e, i * 2.4, 0.6, -20.8, 0.7, 0.1, 0.7).rotation.x = 0.7;
     }
     garden(g, [
-      [-20, -20],
-      [-16, -9],
-      [20, -20],
-      [16, -9],
-      [-24.4, 0],
-      [24.4, 0],
+      [-24.4, -6],
+      [24.4, -6],
+      [-24.4, 1],
+      [24.4, 1],
       [-24.4, 14],
       [24.4, 14],
     ]);
@@ -613,7 +619,7 @@ export function fountain(g, state) {
     if (state === 'works') return works(g, 9, 9);
     for (let i = 0; i < 6; i++) {
       const a = (i * Math.PI) / 3 + 0.5;
-      realTree(g, Math.cos(a) * 8, Math.sin(a) * 8, i, 0.8);
+      plant(g, Math.cos(a) * 8, Math.sin(a) * 8, i, 0.8);
     }
     return board(g, 'Fountain Square', 5);
   }

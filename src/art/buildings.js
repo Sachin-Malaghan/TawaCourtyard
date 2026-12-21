@@ -1,5 +1,6 @@
 import { T, box, cyl, group, shadow, shape, steel, surface, wood } from './engine.js';
 import { heightOf, shopFloor } from '../content/town.js';
+import { kinds } from '../content/buildings.js';
 
 // The building kit. Every size is in real metres: a floor is 3.2 m, a shop
 // floor 4.3 m and a door 2.1 m. Windows are painted on a repeating picture that
@@ -56,6 +57,72 @@ function skinOf(glass) {
   }
   return m;
 }
+// Three more walls: brick with tall panes, long office windows, and arches.
+const pictures = {
+  brick(c, w, s) {
+    c.fillStyle = '#0000001c';
+    for (let r = 0; r < 64; r++) {
+      c.fillRect(0, r * 8, w, 1.6);
+      for (let i = 0; i < 26; i++) c.fillRect(i * 20 + (r % 2) * 10, r * 8, 1.6, 8);
+    }
+    cells(c, s, (x, y, n) => {
+      c.fillStyle = '#f7f1e4';
+      c.fillRect(x + 24, y + 20, s - 48, s - 44);
+      c.fillStyle = n % 3 ? '#33556a' : '#58839a';
+      for (const u of [0, 1])
+        for (const v of [0, 1]) c.fillRect(x + 30 + u * 35, y + 26 + v * 37, 31, 33);
+    });
+  },
+  band(c, w, s) {
+    for (let j = 0; j < 4; j++) {
+      const sky = c.createLinearGradient(0, j * s + 30, 0, j * s + 100);
+      sky.addColorStop(0, '#6fa9c4');
+      sky.addColorStop(1, '#274c63');
+      c.fillStyle = sky;
+      c.fillRect(0, j * s + 28, w, 68);
+      c.fillStyle = '#eef3f4';
+      for (let i = 0; i < 8; i++) c.fillRect((i * s) / 2 - 2, j * s + 28, 4, 68);
+      c.fillStyle = '#00000022';
+      c.fillRect(0, j * s + 96, w, 6);
+    }
+  },
+  arch(c, w, s) {
+    cells(c, s, (x, y, n) => {
+      const hole = (inset, color) => {
+        c.fillStyle = color;
+        c.beginPath();
+        c.arc(x + s / 2, y + 46, s / 2 - 34 - inset, Math.PI, 0);
+        c.lineTo(x + s - 34 - inset, y + s - 22 - inset);
+        c.lineTo(x + 34 + inset, y + s - 22 - inset);
+        c.fill();
+      };
+      hole(-7, '#fffaf0');
+      hole(0, n % 3 ? '#3d6277' : '#6c98ab');
+      c.fillStyle = '#fffaf0';
+      c.fillRect(x + s / 2 - 2, y + 18, 4, s - 42);
+      c.fillRect(x + 34, y + 64, s - 68, 4);
+      c.fillStyle = '#0000001f';
+      c.fillRect(x, y + s - 8, s, 5);
+    });
+  },
+};
+function cells(c, s, draw) {
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) draw(i * s, j * s, (i * 5 + j * 3) % 7);
+}
+function wallOf(name) {
+  if (!pictures[name]) return skinOf(name === 'glass' ? 1 : 0);
+  const m = surface(name + '-wall', 512, 512, (c, w) => {
+    c.fillStyle = '#ffffff';
+    c.fillRect(0, 0, w, w);
+    pictures[name](c, w, w / 4);
+  });
+  if (!m.vertexColors) {
+    m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
+    m.vertexColors = true;
+    m.roughness = 0.85;
+  }
+  return m;
+}
 function skin(p, c, glass, x, y, z, w, h, d, floors) {
   const g = new T.BoxGeometry(w, h, d),
     uv = g.attributes.uv;
@@ -65,7 +132,7 @@ function skin(p, c, glass, x, y, z, w, h, d, floors) {
     if (face === 2 || face === 3) uv.setXY(i, 0.004, 0.012);
     else uv.setXY(i, (uv.getX(i) * Math.round((face < 2 ? d : w) / bay)) / 4, (uv.getY(i) * floors) / 4);
   }
-  const m = shape(p, g, skinOf(glass), x, y, z, 1, 1, 1);
+  const m = shape(p, g, typeof glass === 'string' ? wallOf(glass) : skinOf(glass), x, y, z, 1, 1, 1);
   m.userData.tint = new T.Color(c);
 }
 // Shop windows, one real door and an awning on both street sides.
@@ -149,6 +216,336 @@ export function building(
   if (!open) rooftop(p, x, z, w, d, h, n);
   else box(p, white, x, h - 0.27, z, w + 0.6, 0.42, d + 0.6);
 }
+// Wall colours for each kind of wall.
+export const tones = {
+  home: walls,
+  arch: [0xf6e3c0, 0xffd0a6, 0xf9c3cf, 0xc9dcf4, 0xd8eccb, 0xffe29a],
+  brick: [0xd9785a, 0xc4634a, 0xe0a06f, 0xb5735c, 0xe9c39a],
+  band: [0xf4f1ea, 0xcfe0ea, 0xf3d9b8, 0xd5e6d2, 0xe6d4e4],
+  glass: [0x9fd4f2, 0x9ae0d8, 0xb7c4f2, 0xffc98f, 0xb9e3b0],
+};
+// Unit shapes with few faces. Merged models need numbered corners.
+const units = {};
+function unit(name, make) {
+  if (units[name]) return units[name];
+  let g = make();
+  if (g.index) g = g.toNonIndexed();
+  g.computeVertexNormals();
+  g.setIndex([...Array(g.attributes.position.count).keys()]);
+  return (units[name] = g);
+}
+const post = (p, c, x, y, z, r, h, top = 1) =>
+  shape(
+    p,
+    unit('post' + top, () => new T.CylinderGeometry(top, 1, 1, 8)),
+    c,
+    x,
+    y,
+    z,
+    r,
+    h,
+    r,
+  );
+export const gem = (p, c, x, y, z, a, b, d = a) =>
+  shape(
+    p,
+    unit('gem', () => new T.IcosahedronGeometry(1, 0)),
+    c,
+    x,
+    y,
+    z,
+    a,
+    b,
+    d,
+  );
+const prism = () => {
+  const s = new T.Shape([new T.Vector2(-0.5, 0), new T.Vector2(0.5, 0), new T.Vector2(0, 1)]);
+  return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false })
+    .translate(0, 0, -0.5)
+    .rotateY(Math.PI / 2);
+};
+const slope = () =>
+  new T.CylinderGeometry(0.76, 1, 1, 4).rotateY(Math.PI / 4).scale(Math.SQRT1_2, 1, Math.SQRT1_2);
+const vault = () => new T.CylinderGeometry(0.5, 0.5, 1, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+const half = () => new T.SphereGeometry(1, 12, 5, 0, 2 * Math.PI, 0, Math.PI / 2);
+const slate = 0x6f7f8c,
+  tile = 0xc7573c,
+  deck = 0xc98a52;
+function parapet(p, w, d, h, floor = 0xb9bfc2) {
+  for (const s of [-1, 1]) {
+    box(p, white, 0, h + 0.35, s * (d / 2 - 0.15), w, 0.8, 0.3);
+    box(p, white, s * (w / 2 - 0.15), h + 0.35, 0, 0.3, 0.8, d);
+  }
+  box(p, floor, 0, h + 0.06, 0, w - 0.3, 0.14, d - 0.3);
+}
+function tank(p, x, h, z) {
+  post(p, 0x2b3138, x, h + 1.1, z, 0.85, 1.8);
+  post(p, 0x2b3138, x, h + 2.1, z, 0.4, 0.25);
+}
+const hut = (p, x, h, z) => {
+  box(p, 0xefe7d6, x, h + 1.35, z, 3, 2.6, 2.8);
+  box(p, slate, x, h + 2.72, z, 3.3, 0.16, 3.1);
+};
+const roofs = {
+  gable(p, w, d, h) {
+    shape(p, unit('prism', prism), tile, 0, h, 0, w, 3.1, d + 1.2).rotation.y = 0;
+    box(p, 0xb5735c, w * 0.28, h + 2.4, -d * 0.18, 0.9, 2.2, 0.9);
+  },
+  tank(p, w, d, h) {
+    parapet(p, w, d, h);
+    hut(p, -w * 0.22, h, -d * 0.2);
+    tank(p, w * 0.12, h, -d * 0.24);
+    tank(p, w * 0.32, h, -d * 0.24);
+    // Washing dries on a line.
+    for (const s of [0, 1]) box(p, 0x8a6a4a, -w * 0.3 + s * w * 0.6, h + 0.95, d * 0.2, 0.09, 1.7, 0.09);
+    for (let i = 0; i < 4; i++)
+      box(
+        p,
+        [0xef5841, 0xffffff, 0x3f8fd0, 0xffc53d][i],
+        (i - 1.5) * w * 0.13,
+        h + 1.35,
+        d * 0.2,
+        w * 0.1,
+        0.8,
+        0.05,
+      );
+  },
+  solar(p, w, d, h) {
+    parapet(p, w, d, h);
+    hut(p, w * 0.24, h, -d * 0.2);
+    for (let i = 0; i < 4; i++)
+      box(p, 0x24446e, (i - 1.5) * w * 0.21, h + 0.8, d * 0.18, w * 0.18, 0.09, 3.2).rotation.x = 0.4;
+    box(p, 0xd7dbdc, -w * 0.22, h + 0.7, -d * 0.22, 1.8, 1.1, 1.4);
+  },
+  garden(p, w, d, h) {
+    parapet(p, w, d, h, 0x7cc653);
+    hut(p, -w * 0.24, h, -d * 0.2);
+    box(p, deck, w * 0.16, h + 0.16, d * 0.1, w * 0.5, 0.1, d * 0.45);
+    for (let i = 0; i < 5; i++)
+      gem(p, i % 2 ? leaf : 0x86c24a, (i - 2) * w * 0.2, h + 0.7, d * 0.36, 0.9, 0.75);
+    gem(p, 0x3f9d4c, w * 0.34, h + 1.6, -d * 0.28, 1.2, 1.5);
+  },
+  cupola(p, w, d, h) {
+    parapet(p, w, d, h);
+    post(p, 0xfff3dc, 0, h + 1.9, d * 0.16, 2.9, 3.6);
+    for (let i = 0; i < 8; i++) {
+      const a = (i * Math.PI) / 4 + 0.39;
+      box(p, pane, Math.sin(a) * 2.72, h + 2, d * 0.16 + Math.cos(a) * 2.72, 1.2, 2.2, 0.12).rotation.y =
+        a;
+    }
+    shape(p, unit('half', half), 0x1f8f7f, 0, h + 3.7, d * 0.16, 3.1, 2.7, 3.1);
+    post(p, 0xf4b73a, 0, h + 7, d * 0.16, 0.12, 1.6);
+  },
+  steps(p, w, d, h) {
+    parapet(p, w, d, h);
+    hut(p, 0, h, -d * 0.2);
+    for (const s of [-1, 1]) gem(p, leaf, s * w * 0.32, h + 0.8, d * 0.3, 1.2, 0.8);
+    post(p, 0xef5841, -w * 0.18, h + 2.3, d * 0.16, 1.7, 0.6, 0.1);
+    box(p, 0x8a6a4a, -w * 0.18, h + 1.1, d * 0.16, 0.1, 2.2, 0.1);
+  },
+  mansard(p, w, d, h) {
+    shape(p, unit('slope', slope), slate, 0, h + 1.5, 0, w * 1.02, 3, d * 1.03);
+    box(p, 0x8c9aa5, 0, h + 3.04, 0, w * 0.72, 0.1, d * 0.72);
+    for (const s of [-1, 1])
+      for (const u of [-0.28, 0, 0.28]) {
+        box(p, white, u * w, h + 1.3, s * d * 0.44, 1.7, 2, 1.5);
+        box(p, pane, u * w, h + 1.35, s * (d * 0.44 + 0.76), 1.1, 1.4, 0.08);
+      }
+    for (const s of [-1, 1]) box(p, 0xb5735c, s * w * 0.3, h + 3.6, 0, 1, 1.9, 1.4);
+  },
+  vault(p, w, d, h) {
+    const g = shape(p, unit('vault', vault), 0x35b39c, 0, h, 0, w, 7.4, d + 0.8);
+    g.scale.set(w + 0.6, 6.2, d + 0.8);
+    for (const u of [-0.3, 0, 0.3]) box(p, 0xcdf3ea, u * w, h + 2.6, 0, 1.2, 1.1, d * 0.72);
+  },
+  deck(p, w, d, h) {
+    parapet(p, w, d, h, deck);
+    hut(p, -w * 0.32, h, -d * 0.22);
+    for (const u of [-0.05, 0.16, 0.36]) {
+      box(p, 0x203b52, u * w, h + 1.2, d * 0.14, 0.09, 2.3, 0.09);
+      post(
+        p,
+        [0xef5841, 0xffb22b, 0x08af9b][Math.round(u * 5 + 0.3) % 3],
+        u * w,
+        h + 2.4,
+        d * 0.14,
+        1.5,
+        0.5,
+        0.08,
+      );
+      box(p, white, u * w, h + 0.8, d * 0.14, 1, 0.08, 1);
+    }
+    for (const u of [0, 0.3]) gem(p, leaf, u * w, h + 0.8, -d * 0.32, 1.1, 0.8);
+  },
+  dome(p, w, d, h) {
+    parapet(p, w, d, h);
+    post(p, 0xfff3dc, 0, h + 1.2, 0, 4.4, 2.2);
+    shape(p, unit('half', half), 0x2f8fc4, 0, h + 2.3, 0, 4.5, 3.9, 4.5);
+    post(p, 0xf4b73a, 0, h + 6.9, 0, 0.16, 1.8);
+    for (const s of [-1, 1]) gem(p, leaf, s * w * 0.38, h + 0.8, d * 0.24, 1, 0.8);
+  },
+  mast(p, w, d, h) {
+    parapet(p, w, d, h);
+    box(p, 0xd7dbdc, 0, h + 1.4, 0, w * 0.42, 2.6, d * 0.4);
+    post(p, white, 0, h + 7, 0, 0.22, 9, 0.4);
+    for (const s of [-1, 1]) box(p, 0x9aa4ac, s * w * 0.32, h + 0.9, d * 0.2, 2.4, 1.4, 2.4);
+  },
+};
+const plaster = 0xe6dcc8;
+// The courtyard side has a back door, windows and pots on the sills.
+function rear(p, w, d, n, trim) {
+  const count = Math.round(w / 3);
+  for (let i = 0; i < count; i++) {
+    const u = (i - (count - 1) / 2) * (w / count),
+      z = -d / 2;
+    if (i === (n + 1) % count) {
+      box(p, trim, u, 1.1, z, 1.05, 2.2, 0.14);
+      box(p, white, u, 2.5, z - 0.4, 1.7, 0.12, 0.9);
+      continue;
+    }
+    box(p, white, u, 1.9, z, 1.5, 1.6, 0.12);
+    box(p, pane, u, 1.9, z - 0.04, 1.2, 1.3, 0.1);
+    if (i % 2) gem(p, leaf, u, 1.1, z - 0.2, 0.6, 0.28, 0.25);
+  }
+  box(p, 0xcfc4ae, 0, 0.25, 0, w - 0.02, 0.5, d + 0.02);
+}
+const fronts = {
+  shop(p, w, d, n, trim) {
+    const count = Math.max(2, Math.round(w / 4)),
+      step = w / count,
+      face = d / 2;
+    box(p, plaster, 0, shopFloor / 2, -0.3, w - 0.06, shopFloor, d - 0.6);
+    box(p, navy, 0, shopFloor / 2, face - 0.3, w - 0.04, shopFloor, 0.54);
+    for (let i = 0; i < count; i++) {
+      const u = (i + 0.5) * step - w / 2;
+      if (i === n % count) {
+        box(p, wood, u, 1.12, face, 1.4, 2.24, 0.16);
+        box(p, pane, u, 1.12, face + 0.07, 0.95, 1.9, 0.08);
+        continue;
+      }
+      box(p, pane, u, 1.7, face, step - 0.6, 2.4, 0.12);
+      box(p, 0xfff0c9, u, 0.7, face + 0.02, step - 0.9, 0.4, 0.12);
+    }
+    box(p, trim, 0, 3.72, face + 0.05, w - 0.3, 0.85, 0.24);
+    for (let i = 0; i < Math.round(w / 1.5); i++) {
+      const m = Math.round(w / 1.5),
+        a = (w - 0.8) / m;
+      box(p, i % 2 ? white : trim, (i - (m - 1) / 2) * a, 3.02, face + 0.75, a, 0.1, 1.6).rotation.x =
+        0.24;
+    }
+  },
+  arcade(p, w, d, n, trim) {
+    const count = Math.round(w / 3);
+    box(p, plaster, 0, shopFloor / 2, -1.2, w - 0.06, shopFloor, d - 2.5);
+    box(p, navy, 0, shopFloor / 2, d / 2 - 2.5, w - 0.08, shopFloor, 0.4);
+    for (let i = 0; i < count; i++)
+      box(
+        p,
+        i === n % count ? wood : pane,
+        (i - (count - 1) / 2) * (w / count),
+        1.5,
+        d / 2 - 2.2,
+        1.9,
+        2.7,
+        0.14,
+      );
+    // People walk through behind the columns.
+    for (let i = 0; i <= count; i++)
+      box(p, 0xfff3dc, (i / count - 0.5) * (w - 0.6), shopFloor / 2, d / 2 - 0.3, 0.55, shopFloor, 0.55);
+    box(p, 0xfff3dc, 0, shopFloor - 0.4, d / 2 - 0.3, w, 0.8, 0.6);
+    box(p, trim, 0, shopFloor - 0.4, d / 2 + 0.03, w * 0.6, 0.55, 0.1);
+  },
+  home(p, w, d, n, trim) {
+    const count = Math.round(w / 3);
+    box(p, plaster, 0, shopFloor / 2, 0, w - 0.04, shopFloor, d - 0.04);
+    for (let i = 0; i < count; i++) {
+      const u = (i - (count - 1) / 2) * (w / count);
+      if (i === n % count) {
+        box(p, trim, u, 1.75, d / 2, 1.1, 2.2, 0.14);
+        box(p, 0xb9b2a4, u, 0.32, d / 2 + 0.5, 1.8, 0.64, 1.1);
+        box(p, white, u, 3.05, d / 2 + 0.4, 2, 0.14, 1);
+      } else {
+        box(p, white, u, 2.1, d / 2, 1.7, 1.9, 0.12);
+        box(p, pane, u, 2.1, d / 2 + 0.05, 1.35, 1.55, 0.1);
+        box(p, leaf, u, 1.08, d / 2 + 0.22, 1.6, 0.32, 0.36);
+      }
+    }
+  },
+  hall(p, w, d, n, trim) {
+    const count = Math.round(w / 3.4);
+    box(p, 0xf3ead8, 0, shopFloor / 2, 0, w, shopFloor, d);
+    for (const s of [-1, 1])
+      for (let i = 0; i < count; i++)
+        box(p, pane, (i - (count - 1) / 2) * (w / count), 1.9, (s * d) / 2, 2.4, 3.2, 0.14);
+    box(p, trim, 0, 3.95, d / 2 + 0.9, w * 0.5, 0.3, 2);
+    for (const s of [-1, 1]) post(p, 0xfff3dc, s * w * 0.22, 1.9, d / 2 + 1.6, 0.2, 3.8);
+  },
+};
+// One shared model, standing at the origin with its front to +z. Level 0 is
+// for the street, level 1 for views from above and level 2 for the horizon.
+export function drawKind(p, name, level = 0) {
+  const { w, d, floors, wall, base, roof, balcony } = kinds[name],
+    n = Object.keys(kinds).indexOf(name),
+    h = heightOf(floors),
+    trim = trims[n % trims.length],
+    rise = h - shopFloor;
+  if (level === 2) {
+    skin(p, 0xffffff, wall, 0, h / 2, 0, w, h, d, floors);
+    box(p, roof === 'gable' ? tile : roof === 'garden' ? 0x7cc653 : 0xd3d3cb, 0, h + 0.3, 0, w, 0.7, d);
+    return;
+  }
+  if (level) {
+    box(p, plaster, 0, shopFloor / 2, 0, w - 0.05, shopFloor, d - 0.05);
+    if (base !== 'home') box(p, navy, 0, shopFloor / 2, d / 2 - 0.2, w - 0.04, shopFloor, 0.44);
+    box(p, pane, 0, 1.8, 0, w - 1.6, 1.9, d + 0.1);
+    box(p, base === 'arcade' ? 0xfff3dc : trim, 0, 3.7, d / 2, w - 0.3, 0.8, 0.3);
+    if (base === 'shop') box(p, trim, 0, 3, d / 2 + 0.75, w - 0.8, 0.1, 1.6).rotation.x = 0.24;
+  } else {
+    fronts[base](p, w, d, n, trim);
+    if (base !== 'hall') rear(p, w, d, n, trim);
+  }
+  // Tall and terraced buildings step back near the top.
+  const upper = floors - 1,
+    set = wall === 'glass' ? Math.round(upper * 0.3) : roof === 'steps' ? 2 : 0,
+    low = (rise * (upper - set)) / upper,
+    k = wall === 'glass' ? 0.8 : 1,
+    back = roof === 'steps' ? 3.4 : 0;
+  skin(p, 0xffffff, wall, 0, shopFloor + low / 2, 0, w, low, d, upper - set);
+  if (set) {
+    skin(p, 0xffffff, wall, 0, h - (rise - low) / 2, -back / 2, w * k, rise - low, d * k - back, set);
+    parapet(p, w, d, shopFloor + low, back ? 0x7cc653 : 0xb9bfc2);
+    if (back)
+      for (const s of [-1, 0, 1])
+        gem(p, leaf, s * w * 0.3, shopFloor + low + 0.8, d / 2 - 1.3, 1.1, 0.7);
+  }
+  box(p, white, 0, shopFloor + 0.05, 0, w, 0.3, d + 0.3);
+  roofs[roof](p, w * k, d * k - back, h);
+  if (level || !balcony) return;
+  for (let f = 1; f < floors; f++)
+    for (const u of balcony > 1 ? (w > 13 ? [-0.32, 0, 0.32] : [-0.25, 0.25]) : [f % 2 ? -0.2 : 0.2]) {
+      const at = shopFloor + (f - 1) * 3.2 + 0.1,
+        z = d / 2;
+      box(p, white, u * w, at, z + 0.6, 2.9, 0.16, 1.25);
+      box(p, trim, u * w, at + 0.55, z + 1.2, 2.9, 0.95, 0.07);
+      if ((f + Math.round(u * 9)) % 3 === 0) gem(p, leaf, u * w + 0.9, at + 0.5, z + 0.75, 0.45, 0.5);
+    }
+}
+export const greens = [0x3f9d4c, 0x6cba45, 0x2e8b57, 0x86c24a];
+// The same tree with two shapes. Its colour comes from the list of copies.
+export function farTree(p) {
+  shape(
+    p,
+    unit('gem1', () => new T.IcosahedronGeometry(1, 1)),
+    0xffffff,
+    0,
+    5.3,
+    0,
+    2.15,
+    2.4,
+    2.15,
+  );
+  box(p, 0xb08a5c, 0, 1.6, 0, 0.36, 3.2, 0.36);
+}
 // A street tree, 6 to 9 metres tall, from very few faces.
 let crown, trunk;
 export function realTree(p, x, z, n = 0, size = 1) {
@@ -159,9 +556,9 @@ export function realTree(p, x, z, n = 0, size = 1) {
   }
   const k = Math.abs(Math.round(n)),
     g = group(p, x, 0, z),
-    h = (3.4 + (k % 4) * 0.55) * size,
-    r = (1.9 + ((k * 3) % 5) * 0.16) * size,
-    c = [0x3f9d4c, 0x6cba45, 0x2e8b57, 0x86c24a][k % 4];
+    h = (3.4 + (k % 4) * 0.35) * size,
+    r = (1.95 + (k % 3) * 0.2) * size,
+    c = greens[k % 4];
   g.rotation.y = k;
   shape(g, trunk, 0x7a4d2c, 0, h / 2, 0, 0.2 * size, h, 0.2 * size);
   shape(g, crown, c, 0, h + r * 0.55, 0, r, r * 1.1, r);

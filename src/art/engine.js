@@ -168,20 +168,76 @@ export function sign(p, txt, x, y, z, w, h) {
 // this writes straight into arrays of the final size.
 const local = new T.Matrix4(),
   turned = new T.Matrix3();
-export function bake(root) {
+// "far" also keeps a second, much lighter version for views from high above.
+// It leaves out small parts and rounds the rest with fewer faces.
+const low = new Map();
+function lighter(o) {
+  const g = o.geometry,
+    { type, parameters: q } = g;
+  if (!type.startsWith('Sphere') && !type.startsWith('Cylinder')) return g;
+  const key = type + (q.radiusTop ?? '') + ':' + (q.radiusBottom ?? '');
+  if (!low.has(key))
+    low.set(
+      key,
+      type[0] === 'S'
+        ? new T.SphereGeometry(q.radius, 6, 4)
+        : new T.CylinderGeometry(q.radiusTop, q.radiusBottom, q.height, 7),
+    );
+  return low.get(key);
+}
+const reach = new T.Vector3();
+function tiny(o) {
+  if (o.material.transparent) return true;
+  if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+  const e = o.matrixWorld.elements,
+    s = [0, 4, 8].map((i) => reach.set(e[i], e[i + 1], e[i + 2]).length()).sort((a, b) => b - a);
+  // Long thin parts such as poles and trims vanish as well.
+  return s[0] < 0.5 || s[1] < 0.22;
+}
+export function showFar(root, on) {
+  if (!root.userData.far || root.userData.shown === on) return;
+  root.userData.shown = on;
+  for (const o of root.children) if (o.userData.view !== undefined) o.visible = o.userData.view === on;
+}
+export function bake(root, far = false) {
   root.updateWorldMatrix(true, true);
+  const all = [];
+  root.traverse((o) => o.isMesh && all.push(o));
+  const merged = [merge(root, all, false)];
+  if (far)
+    merged.push(
+      merge(
+        root,
+        all.filter((o) => !tiny(o)),
+        true,
+      ),
+    );
+  for (const o of all) if (o.userData.baked) o.geometry.dispose();
+  root.clear();
+  for (const [i, list] of merged.entries())
+    for (const mesh of list) {
+      root.add(mesh);
+      if (!far) continue;
+      mesh.userData.view = i > 0;
+      mesh.visible = !i;
+    }
+  root.userData.far = far;
+  root.userData.shown = false;
+  return root;
+}
+function merge(root, all, light) {
   const inv = root.matrixWorld.clone().invert(),
-    sets = new Map();
-  root.traverse((o) => {
-    if (!o.isMesh) return;
+    sets = new Map(),
+    shapeOf = (o) => (light ? lighter(o) : o.geometry);
+  for (const o of all) {
     const m = o.material,
       key = m.map ? m : m.metalness ? 'metal' : 'paint';
     let set = sets.get(key);
     if (!set) sets.set(key, (set = { parts: [], points: 0, corners: 0 }));
     set.parts.push(o);
-    set.points += o.geometry.attributes.position.count;
-    set.corners += o.geometry.index.count;
-  });
+    set.points += shapeOf(o).attributes.position.count;
+    set.corners += shapeOf(o).index.count;
+  }
   const merged = [];
   for (const [key, set] of sets) {
     const n = set.points,
@@ -193,13 +249,15 @@ export function bake(root) {
     let at = 0,
       corner = 0;
     for (const o of set.parts) {
-      const { attributes: from, index: order } = o.geometry,
+      const { attributes: from, index: order } = shapeOf(o),
         p = from.position.array,
         q = from.normal.array,
         count = from.position.count,
         e = local.multiplyMatrices(inv, o.matrixWorld).elements,
         f = turned.getNormalMatrix(local).elements,
-        { r, g, b } = o.userData.tint ?? o.material.color;
+        { r, g, b } = o.userData.tint ?? o.material.color,
+        // Models that were merged before bring their own colours.
+        old = o.material.vertexColors && !o.userData.tint && from.color?.array;
       for (let i = 0; i < 3 * count; i += 3) {
         const x = p[i],
           y = p[i + 1],
@@ -218,9 +276,9 @@ export function bake(root) {
         normal[t] = a * s;
         normal[t + 1] = c * s;
         normal[t + 2] = d * s;
-        color[t] = r;
-        color[t + 1] = g;
-        color[t + 2] = b;
+        color[t] = old ? r * old[i] : r;
+        color[t + 1] = old ? g * old[i + 1] : g;
+        color[t + 2] = old ? b * old[i + 2] : b;
       }
       uv.set(from.uv.array, 2 * at);
       for (let i = 0; i < order.count; i++) index[corner++] = order.array[i] + at;
@@ -228,7 +286,7 @@ export function bake(root) {
     }
     merged.push([key, { position, normal, uv, color }, index]);
   }
-  root.clear();
+  const out = [];
   for (const [key, data, index] of merged) {
     let g = new T.BufferGeometry();
     g.setIndex(new T.BufferAttribute(index, 1));
@@ -245,9 +303,9 @@ export function bake(root) {
     let mesh = new T.Mesh(g, m);
     mesh.castShadow = mesh.receiveShadow = !m.transparent;
     mesh.userData.baked = true;
-    root.add(mesh);
+    out.push(mesh);
   }
-  return root;
+  return out;
 }
 
 export function dispose(root) {

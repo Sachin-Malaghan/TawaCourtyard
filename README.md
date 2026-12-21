@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.25
+# Tawa Courtyard · offline preview 0.26
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -93,7 +93,7 @@ Open **Expand → City operations** or use **Pause → City operations** during 
 
 A CEO appointment lasts for the rest of the save. In a café, Sales adds 15% to new order and courier receipts. Logistics adds 5% and counts each served order twice toward packing. Both send these receipts directly to the wallet. Other sales and district income use **Collect**. You retain hiring and spending decisions. At the final café, complete 60 orders and reach interior rank 3 to appoint your last café CEO.
 
-The town grows outwards from a fountain on a central circus. Wide boulevards meet there, smaller streets run between the blocks, and pavements are five metres wide. Everything is in real sizes: one unit is one metre, a floor is 3.2 metres, a block 64 by 60 metres and the tallest tower has 18 floors. Fountain Square opens Harbour Homes and Corner Café. Banyan Park, Rooftop Café, the cricket maidan, Starlight Cinema, the food truck yard and the Grand Hotel with its Sky Lounge follow as their neighbours are built. One crew builds one place at a time, and each place pays every 30 seconds. Tap a block to see what it needs. In the street view, stand at the gold doors of Rooftop Café or the Grand Hotel and take the lift up.
+The town grows outwards from a fountain on a central circus. Wide boulevards meet there, smaller streets run between the blocks, and pavements are five metres wide. Everything is in real sizes: one unit is one metre, a floor is 3.2 metres, a block 64 by 60 metres and the tallest tower has 18 floors. Twenty types of buildings, from chai houses to glass towers, stand wall to wall around courtyards with trees. Fountain Square opens Harbour Homes and Corner Café. Banyan Park, Rooftop Café, the cricket maidan, Starlight Cinema, the food truck yard and the Grand Hotel with its Sky Lounge follow as their neighbours are built. One crew builds one place at a time, and each place pays every 30 seconds. Tap a block to see what it needs. In the street view, stand at the gold doors of Rooftop Café or the Grand Hotel and take the lift up.
 
 Build each district in sequence. After each purchase choose a district CEO to activate the business and enable the next project. District Sales raises that business’s income by 25%. Each Logistics CEO contributes one extra packed crate every 30 seconds after the market opens.
 

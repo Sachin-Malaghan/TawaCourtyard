@@ -1,10 +1,12 @@
 import { T, bake, box, bulb, camera, cyl, geo, group, renderer, shape } from './engine.js';
-import { building, realTree } from './buildings.js';
+import { drawKind, farTree, greens, realTree, tones } from './buildings.js';
+import { kinds } from '../content/buildings.js';
+import { pool } from './pool.js';
 import { model, wheelsOf } from './vehicles.js';
 import { distant, endCrowd, startCrowd } from './crowd.js';
 import { person, stature } from './people.js';
 import { forceLevel, quality } from './quality.js';
-import { blockSize, pavement, street } from '../content/town.js';
+import { blockSize, fullBlock, pavement, street } from '../content/town.js';
 
 // The speed test: a 40-block city at real size, for measuring a phone before
 // the real city grows. It has its own scene and never touches the game.
@@ -12,18 +14,7 @@ const cols = 8,
   rows = 5,
   pitch = { x: blockSize.w + 2 * street, z: blockSize.d + 2 * street },
   half = { x: (cols * pitch.x) / 2, z: (rows * pitch.z) / 2 };
-// Homes, shops and towers in real sizes: width, depth, floors, colour, glass.
-const kinds = [
-  [17, 15, 4, 6],
-  [17, 15, 6, 6],
-  [15, 17, 7, 6],
-  [20, 16, 9, 6],
-  [16, 15, 3, 6],
-  [22, 19, 15, 6, 1],
-  [24, 20, 22, 6, 1],
-  [28, 18, 12, 6],
-];
-const tones = [0xffb39b, 0xb6dcf5, 0xffdf9f, 0xc9bcf6, 0xa9e4d1, 0xf9bccb, 0xffffff, 0xffc38f];
+const names = Object.keys(kinds);
 const traffic = [0, 1, 2, 3, 4, 5];
 const views = [
   { name: 'From above', time: 10 },
@@ -34,53 +25,7 @@ const warmUp = 2.5,
   // The street the camera follows.
   road = pitch.z / 2;
 
-// Many copies of one baked model, with one draw call for each material.
-const copies = new Map();
-function shared(m) {
-  if (!copies.has(m)) copies.set(m, m.clone());
-  return copies.get(m);
-}
-function pool(world, root, max, shadows = false) {
-  root.updateWorldMatrix(true, true);
-  const inverse = root.matrixWorld.clone().invert(),
-    parts = [];
-  root.traverse((o) => {
-    if (!o.isMesh) return;
-    const mesh = new T.InstancedMesh(o.geometry, shared(o.material), max);
-    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-    mesh.setColorAt(0, new T.Color(0xffffff));
-    mesh.frustumCulled = false;
-    mesh.castShadow = shadows && o.castShadow;
-    mesh.receiveShadow = o.receiveShadow;
-    mesh.userData.own = o.userData.baked;
-    const at = inverse.clone().multiply(o.matrixWorld);
-    parts.push({ mesh, at: at.equals(new T.Matrix4()) ? null : at });
-    world.add(mesh);
-  });
-  const full = new T.Matrix4(),
-    white = new T.Color(0xffffff);
-  let n = 0;
-  return {
-    add(matrix, color = white) {
-      if (n >= max) return;
-      for (const { mesh, at } of parts) {
-        mesh.setMatrixAt(n, at ? full.multiplyMatrices(matrix, at) : matrix);
-        // Only the walls take the colour of each building.
-        mesh.setColorAt(n, mesh.material.map && !mesh.material.transparent ? color : white);
-      }
-      n++;
-    },
-    flush() {
-      for (const { mesh } of parts) {
-        mesh.count = n;
-        mesh.visible = n > 0;
-        if (!n) continue;
-        mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
-      }
-      n = 0;
-    },
-  };
-}
+const cache = new Map();
 const place = new T.Object3D();
 function matrixAt(x, y, z, turn = 0, size = 1) {
   place.position.set(x, y, z);
@@ -112,13 +57,6 @@ function plot(root, full) {
   }
   return bake(root);
 }
-function farTree(root) {
-  const ball = new T.IcosahedronGeometry(1, 0);
-  ball.setIndex([...Array(ball.attributes.position.count).keys()]);
-  shape(root, ball, 0x4ca548, 0, 5.6, 0, 2.5, 2.9, 2.5);
-  box(root, 0x7a4d2c, 0, 1.6, 0, 0.4, 3.2, 0.4);
-  return bake(root);
-}
 function build() {
   const world = new T.Scene();
   world.background = new T.Color(0x9fdcf3);
@@ -144,30 +82,22 @@ function build() {
         z = (r + 0.5) * pitch.z - half.z,
         n = c * 5 + r * 3;
       blocks.push({ x, z, r: 46, at: matrixAt(x, 0, z) });
-      // Taller buildings stand in the middle of the city, as they do in life.
-      const tall = Math.hypot(c - 3.5, (r - 2) * 1.4) < 2.4,
-        list = [
-          [-18, -16, tall ? 3 : n % 3],
-          [0, -16, tall && n % 2 ? 5 : (n + 1) % 3],
-          [18, -16, (n + 2) % 5],
-          [-17, 15, tall && n % 3 === 0 ? 6 : n % 5],
-          [2, 16, tall && n % 2 ? 7 : (n + 3) % 3],
-          [20, 16, 4 - (n % 3)],
-        ];
-      if (list[4][2] === 7) list.pop();
-      list.forEach(([u, v, kind], i) => {
-        const wide = kinds[kind],
-          color = new T.Color(tones[(n + i * 3) % 8]);
+      // The blocks in the middle also carry a tower in the courtyard.
+      const lots = fullBlock(n);
+      if (Math.hypot(c - 3.5, (r - 2) * 1.4) < 2.4)
+        lots.push({ kind: ['tower', 'spire', 'slab', 'crown'][n % 4], x: 0, z: 0, turn: 0, colour: n });
+      for (const l of lots) {
+        const { w, floors, wall } = kinds[l.kind];
         houses.push({
-          x: x + u,
-          z: z + v,
-          r: wide[2] * 1.7 + 14,
-          y: wide[2] * 1.6,
-          kind,
-          color,
-          at: matrixAt(x + u, 0, z + v),
+          x: x + l.x,
+          z: z + l.z,
+          r: floors * 1.7 + w * 0.7,
+          y: floors * 1.6,
+          kind: names.indexOf(l.kind),
+          color: new T.Color(tones[wall][(l.colour + n) % tones[wall].length]),
+          at: matrixAt(x + l.x, 0, z + l.z, (l.turn * Math.PI) / 2),
         });
-      });
+      }
       for (let i = 0; i < 18; i++) {
         const side = i % 2 ? 1 : -1,
           k = i >> 1,
@@ -179,28 +109,23 @@ function build() {
           r: 5,
           y: 4,
           kind: i % 3,
+          color: new T.Color(greens[i % 3]),
           at: matrixAt(x + u, 0, z + v, i, 0.85 + ((i * 7 + n) % 5) * 0.08),
         });
       }
     }
-  const make = (draw, max, shadows) => {
+  const make = (draw, max, shadows, tinted) => {
     const g = new T.Group();
-    return pool(world, draw(g) || bake(g), max, shadows);
+    return pool(world, draw(g) || bake(g), max, { shadows, cache, tinted });
   };
   const count = (kind) => houses.filter((h) => h.kind === kind).length;
   // Three detail levels for each building.
-  const homes = kinds.map(([w, d, floors, c, glass], kind) =>
-    [0, 1, 2].map((level) =>
-      make(
-        (g) => void building(g, [0, 0, w, d, floors, c, glass], { n: kind, level }),
-        count(kind),
-        level < 2,
-      ),
-    ),
+  const homes = names.map((name, kind) =>
+    [0, 1, 2].map((level) => make((g) => void drawKind(g, name, level), count(kind) || 1, level < 2)),
   );
-  const greens = [
+  const leaves = [
     ...[0, 1, 2].map((n) => make((g) => void realTree(g, 0, 0, n), 260, true)),
-    make(farTree, trees.length),
+    make((g) => void farTree(g), trees.length, false, true),
   ];
   const plots = [make((g) => plot(g, true), 40), make((g) => plot(g, false), 40)];
 
@@ -231,7 +156,7 @@ function build() {
       pair.position.set(x, m.radius, 0);
       near.add(pair);
     }
-    return [pool(world, near, 60, true), pool(world, m.far, cars.length)];
+    return [pool(world, near, 60, { shadows: true, cache }), pool(world, m.far, cars.length, { cache })];
   });
 
   // People walk around their own block.
@@ -250,7 +175,7 @@ function build() {
     g.visible = false;
     return { g, who: null };
   });
-  return { world, sun, blocks, houses, trees, homes, greens, plots, cars, wheels, people, figures };
+  return { world, sun, blocks, houses, trees, homes, leaves, plots, cars, wheels, people, figures };
 }
 const lap = (() => {
   const w = blockSize.w - 5,
@@ -310,7 +235,10 @@ function fill(city, part, t, dt) {
       city.homes[h.kind][d < (strong ? 130 : 60) ? 0 : d < 220 ? 1 : 2].add(h.at, h.color);
     }
   for (const o of city.trees)
-    if (seen(o)) city.greens[far(o) < (strong ? 130 : 50) ? o.kind : 3].add(o.at);
+    if (seen(o)) {
+      const close = far(o) < (strong ? 90 : 45);
+      city.leaves[close ? o.kind : 3].add(o.at, close ? undefined : o.color);
+    }
   for (const c of city.cars) {
     const s = ((((c.from + t * c.speed) % (2 * c.reach)) + 2 * c.reach) % (2 * c.reach)) - c.reach,
       o = c.down ? { x: c.at, z: c.way * s, r: 6 } : { x: c.way * s, z: c.at, r: 6 };
@@ -320,7 +248,7 @@ function fill(city, part, t, dt) {
     const turn = c.down ? (-c.way * Math.PI) / 2 : c.way > 0 ? 0 : Math.PI;
     city.wheels[c.kind][d < (strong ? 80 : 40) ? 0 : 1].add(matrixAt(o.x, -0.09, o.z, turn));
   }
-  for (const list of [...city.homes, ...city.wheels, city.greens, city.plots])
+  for (const list of [...city.homes, ...city.wheels, city.leaves, city.plots])
     for (const p of list) p.flush();
   startCrowd(city.world);
   let drawn = 0;
@@ -397,10 +325,10 @@ export function endTest(finished) {
   city.world.traverse((o) => {
     if (!o.isInstancedMesh || !o.instanceColor || !o.material) return;
     if (o.userData.own) o.geometry.dispose();
-    if ([...copies.values()].includes(o.material)) o.dispose();
+    if ([...cache.values()].includes(o.material)) o.dispose();
   });
-  for (const m of copies.values()) m.dispose();
-  copies.clear();
+  for (const m of cache.values()) m.dispose();
+  cache.clear();
   city.sun.shadow.map?.dispose();
   forceLevel(null);
   done(finished ? { parts, level, ratio: round(renderer.getPixelRatio()), pass: passed(parts) } : null);

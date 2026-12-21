@@ -1,3 +1,4 @@
+import { pool } from './pool.js';
 import { T, bake, box, bulb, group, oval, shadow, shape, steel } from './engine.js';
 
 // Horizontal sections follow the curves of the bonnet, glass and roof.
@@ -329,13 +330,20 @@ export function model(index) {
   return made;
 }
 export const wheelsOf = ({ radius, width }) => axle(radius, width);
+// Vehicles far from the camera are copies of a few boxes, one call per style.
+const fleet = new Map();
+function distantOf(parent, index) {
+  const style = index % kinds.length;
+  if (!fleet.has(style)) fleet.set(style, pool(parent, model(index).far, 24, { shadows: true }));
+  return fleet.get(style);
+}
+export const flushFleet = () => fleet.forEach((p) => p.flush());
 export function vehicle(parent, index) {
   const m = model(index),
     g = group(parent),
-    near = group(g),
-    far = m.far.clone();
-  near.add(m.near.clone());
-  g.add(far);
+    near = m.near.clone(),
+    far = distantOf(parent, index);
+  g.add(near);
   const axles = (m.name === 'rickshaw' ? [...m.base, 0.95] : m.base).map((x, i) => {
     const pair = axle(m.radius, i && m.name === 'rickshaw' ? 0.04 : m.width).clone();
     pair.position.set(x, m.radius, 0);
@@ -347,9 +355,12 @@ export function vehicle(parent, index) {
     axles,
     radius: m.radius,
     half: m.half,
+    // Call this after moving the vehicle. A far one is only noted as a copy.
     detail(close) {
-      near.visible = close;
-      far.visible = !close;
+      g.visible = close;
+      if (close) return;
+      g.updateMatrix();
+      far.add(g.matrix);
     },
   };
 }

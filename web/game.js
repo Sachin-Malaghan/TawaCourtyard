@@ -174,24 +174,73 @@
   }
   var local = new T.Matrix4();
   var turned = new T.Matrix3();
-  function bake(root) {
+  var low = /* @__PURE__ */ new Map();
+  function lighter(o) {
+    const g2 = o.geometry, { type, parameters: q } = g2;
+    if (!type.startsWith("Sphere") && !type.startsWith("Cylinder")) return g2;
+    const key2 = type + (q.radiusTop ?? "") + ":" + (q.radiusBottom ?? "");
+    if (!low.has(key2))
+      low.set(
+        key2,
+        type[0] === "S" ? new T.SphereGeometry(q.radius, 6, 4) : new T.CylinderGeometry(q.radiusTop, q.radiusBottom, q.height, 7)
+      );
+    return low.get(key2);
+  }
+  var reach = new T.Vector3();
+  function tiny(o) {
+    if (o.material.transparent) return true;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const e = o.matrixWorld.elements, s = [0, 4, 8].map((i) => reach.set(e[i], e[i + 1], e[i + 2]).length()).sort((a, b) => b - a);
+    return s[0] < 0.5 || s[1] < 0.22;
+  }
+  function showFar(root, on) {
+    if (!root.userData.far || root.userData.shown === on) return;
+    root.userData.shown = on;
+    for (const o of root.children) if (o.userData.view !== void 0) o.visible = o.userData.view === on;
+  }
+  function bake(root, far = false) {
     root.updateWorldMatrix(true, true);
-    const inv = root.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
-    root.traverse((o) => {
-      if (!o.isMesh) return;
+    const all = [];
+    root.traverse((o) => o.isMesh && all.push(o));
+    const merged = [merge(root, all, false)];
+    if (far)
+      merged.push(
+        merge(
+          root,
+          all.filter((o) => !tiny(o)),
+          true
+        )
+      );
+    for (const o of all) if (o.userData.baked) o.geometry.dispose();
+    root.clear();
+    for (const [i, list] of merged.entries())
+      for (const mesh of list) {
+        root.add(mesh);
+        if (!far) continue;
+        mesh.userData.view = i > 0;
+        mesh.visible = !i;
+      }
+    root.userData.far = far;
+    root.userData.shown = false;
+    return root;
+  }
+  function merge(root, all, light) {
+    var _a;
+    const inv = root.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map(), shapeOf = (o) => light ? lighter(o) : o.geometry;
+    for (const o of all) {
       const m = o.material, key2 = m.map ? m : m.metalness ? "metal" : "paint";
       let set = sets.get(key2);
       if (!set) sets.set(key2, set = { parts: [], points: 0, corners: 0 });
       set.parts.push(o);
-      set.points += o.geometry.attributes.position.count;
-      set.corners += o.geometry.index.count;
-    });
+      set.points += shapeOf(o).attributes.position.count;
+      set.corners += shapeOf(o).index.count;
+    }
     const merged = [];
     for (const [key2, set] of sets) {
       const n = set.points, position = new Float32Array(3 * n), normal = new Float32Array(3 * n), color = new Float32Array(3 * n), uv = new Float32Array(2 * n), index = n > 65535 ? new Uint32Array(set.corners) : new Uint16Array(set.corners);
       let at = 0, corner2 = 0;
       for (const o of set.parts) {
-        const { attributes: from, index: order } = o.geometry, p = from.position.array, q = from.normal.array, count = from.position.count, e = local.multiplyMatrices(inv, o.matrixWorld).elements, f = turned.getNormalMatrix(local).elements, { r, g: g2, b } = o.userData.tint ?? o.material.color;
+        const { attributes: from, index: order } = shapeOf(o), p = from.position.array, q = from.normal.array, count = from.position.count, e = local.multiplyMatrices(inv, o.matrixWorld).elements, f = turned.getNormalMatrix(local).elements, { r, g: g2, b } = o.userData.tint ?? o.material.color, old = o.material.vertexColors && !o.userData.tint && ((_a = from.color) == null ? void 0 : _a.array);
         for (let i = 0; i < 3 * count; i += 3) {
           const x = p[i], y = p[i + 1], z = p[i + 2], u = q[i], v = q[i + 1], w = q[i + 2], t = 3 * at + i;
           position[t] = e[0] * x + e[4] * y + e[8] * z + e[12];
@@ -201,9 +250,9 @@
           normal[t] = a * s;
           normal[t + 1] = c * s;
           normal[t + 2] = d * s;
-          color[t] = r;
-          color[t + 1] = g2;
-          color[t + 2] = b;
+          color[t] = old ? r * old[i] : r;
+          color[t + 1] = old ? g2 * old[i + 1] : g2;
+          color[t + 2] = old ? b * old[i + 2] : b;
         }
         uv.set(from.uv.array, 2 * at);
         for (let i = 0; i < order.count; i++) index[corner2++] = order.array[i] + at;
@@ -211,7 +260,7 @@
       }
       merged.push([key2, { position, normal, uv, color }, index]);
     }
-    root.clear();
+    const out = [];
     for (const [key2, data, index] of merged) {
       let g2 = new T.BufferGeometry();
       g2.setIndex(new T.BufferAttribute(index, 1));
@@ -225,9 +274,9 @@
       let mesh = new T.Mesh(g2, m);
       mesh.castShadow = mesh.receiveShadow = !m.transparent;
       mesh.userData.baked = true;
-      root.add(mesh);
+      out.push(mesh);
     }
-    return root;
+    return out;
   }
   function dispose(root) {
     root.traverse((o) => {
@@ -295,7 +344,7 @@
   }
   function applyQuality() {
     var _a;
-    const mode = ((_a = runtime.progress) == null ? void 0 : _a.graphics) || 0, next = forced ?? (mode ? mode - 1 : automatic);
+    const mode2 = ((_a = runtime.progress) == null ? void 0 : _a.graphics) || 0, next = forced ?? (mode2 ? mode2 - 1 : automatic);
     if (next === level) return;
     level = next;
     renderer.setPixelRatio(Math.min(devicePixelRatio, levels[level].ratio));
@@ -669,6 +718,39 @@
   }
   var maxRank = (key2) => key2 in extras ? 1 : key2 === "table" || key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
 
+  // src/content/buildings.js
+  var kind = (w, floors, wall, base2, roof2, balcony = 0, d = 12) => ({
+    w,
+    d,
+    floors,
+    wall,
+    base: base2,
+    roof: roof2,
+    balcony
+  });
+  var kinds = {
+    chai: kind(9, 2, "home", "shop", "gable"),
+    rowhouse: kind(9, 3, "brick", "home", "gable"),
+    narrow: kind(9, 5, "home", "shop", "tank", 1),
+    corner: kind(12, 4, "arch", "shop", "cupola"),
+    walkup: kind(12, 4, "home", "shop", "garden", 1),
+    flats: kind(12, 6, "home", "shop", "solar", 2),
+    loft: kind(12, 5, "brick", "arcade", "tank"),
+    terrace: kind(12, 5, "home", "home", "steps"),
+    arcade: kind(15, 3, "arch", "arcade", "garden"),
+    mansion: kind(15, 4, "arch", "home", "mansard"),
+    court: kind(15, 7, "home", "shop", "tank", 2),
+    office: kind(15, 8, "band", "arcade", "solar"),
+    block: kind(18, 8, "home", "shop", "garden", 2),
+    bazaar: kind(18, 2, "arch", "arcade", "vault"),
+    hostel: kind(18, 6, "band", "shop", "deck"),
+    civic: kind(18, 3, "arch", "hall", "dome"),
+    tower: kind(22, 18, "glass", "hall", "mast", 0, 20),
+    spire: kind(18, 13, "glass", "hall", "mast", 0, 18),
+    slab: kind(20, 11, "glass", "hall", "garden", 0, 18),
+    crown: kind(20, 15, "glass", "hall", "deck", 0, 20)
+  };
+
   // src/content/town.js
   var centre = { x: 0, z: 120 };
   var circus = { island: 12.5, ring: 24, lane: 18.3 };
@@ -682,70 +764,113 @@
   var across = [-114, -40, 40, 114];
   var down = [82, 158, 228];
   var blockSize = { w: 64, d: 60 };
-  var site = (col, row2) => ({
+  var site = (col, row3) => ({
     x: across[col],
-    z: down[row2],
-    inner: (col === 1 || col === 2) && row2 < 2
+    z: down[row3],
+    inner: (col === 1 || col === 2) && row3 < 2
   });
-  var blocks = across.flatMap((_, col) => down.map((_2, row2) => site(col, row2)));
+  var blocks = across.flatMap((_, col) => down.map((_2, row3) => site(col, row3)));
   var shopFloor = 4.3;
   var upperFloor = 3.2;
   var heightOf = (floors) => shopFloor + (floors - 1) * upperFloor;
+  var edge = { x: blockSize.w / 2 - pavement, z: blockSize.d / 2 - pavement };
+  var painted = 0;
+  function row(side, from, ...list) {
+    const out = [];
+    for (const kind2 of list) {
+      if (typeof kind2 === "number") {
+        from += kind2;
+        continue;
+      }
+      const { w, d } = kinds[kind2], at = from + w / 2;
+      from += w;
+      const [x, z, turn] = {
+        s: [at, edge.z - d / 2, 0],
+        e: [edge.x - d / 2, at, 1],
+        n: [at, d / 2 - edge.z, 2],
+        w: [d / 2 - edge.x, at, 3]
+      }[side];
+      out.push({ kind: kind2, x, z, turn, colour: painted });
+      painted += 4;
+    }
+    return out;
+  }
+  var lot = (kind2, x, z) => ({ kind: kind2, x, z, turn: 0, colour: painted++ });
+  var long = [
+    ["block", "arcade", 3, "hostel"],
+    ["flats", "court", 3, "walkup", "loft"],
+    ["chai", "corner", "civic", 3, "terrace"],
+    ["mansion", "flats", 3, "narrow", "office"],
+    ["hostel", 3, "rowhouse", "loft", "corner"]
+  ];
+  var short = [
+    ["rowhouse", 2, "arcade"],
+    ["walkup", 2, "flats"],
+    ["court", 2, "chai"],
+    ["terrace", 2, "loft"]
+  ];
+  var fullBlock = (n) => [
+    ...row("n", -edge.x, ...long[n % 5]),
+    ...row("s", -edge.x, ...long[(n + 2) % 5]),
+    ...row("w", -13, ...short[n % 4]),
+    ...row("e", -13, ...short[(n + 1) % 4])
+  ];
   var roof = (x, z, w, d, floors) => ({ x, z, w, d, floors, y: heightOf(floors) });
   var grounds = {
     office: {
       ...site(1, 0),
-      buildings: [
-        [-18.5, -16, 16, 17, 6, 0],
-        [2, -15, 22, 19, 14, 1, 1],
-        [20.5, -16.5, 13, 16, 5, 2],
-        [-19.5, 8, 14, 24, 5, 3]
+      lots: [
+        ...row("n", -27, "court", "tower", 2, "mansion"),
+        ...row("w", -13, "loft", 2, "narrow"),
+        ...row("s", -27, "corner"),
+        ...row("e", -8, "flats")
       ],
       office: [-1.5, 12]
     },
     homes: {
       ...site(1, 1),
-      buildings: [
-        [-18.5, 17, 17, 15, 7, 4],
-        [0, 17, 17, 15, 9, 1],
-        [18.5, 17, 17, 15, 6, 0],
-        [-20, -2, 14, 19, 5, 5],
-        [-16, -18.5, 22, 12, 4, 3]
+      lots: [
+        ...row("s", -27, "court", "flats", "rowhouse", "block"),
+        ...row("n", -27, "hostel", 3, "arcade"),
+        ...row("w", -13, "rowhouse", 2, "mansion"),
+        ...row("e", -11, "terrace", "walkup")
       ]
     },
     market: {
       ...site(2, 1),
-      buildings: [
-        [-18.5, 17, 17, 15, 4, 2],
-        [0, 17, 17, 15, 6, 5],
-        [18.5, 17, 17, 15, 5, 0],
-        [20, -4, 14, 22, 4, 4]
+      lots: [
+        ...row("s", -27, "bazaar", "narrow", "office", "corner"),
+        ...row("e", -12, "chai", "court"),
+        ...row("n", 9, "hostel"),
+        ...row("w", 0, "walkup")
       ],
-      stalls: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [-8 + i % 4 * 5.4, i < 4 ? -14 : -4])
+      stalls: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [-9 + i % 4 * 5.4, i < 4 ? -9.6 : 1])
     },
     bank: {
       ...site(1, 2),
-      buildings: [
-        [0, 6, 46, 30, 2, 6],
-        [-11, 2, 22, 20, 18, 1, 1],
-        [12.5, 2, 18, 18, 13, 7, 1]
+      buildings: [[0, 6, 46, 30, 2, 6]],
+      lots: [
+        lot("tower", -11, 2),
+        lot("spire", 12.5, 2),
+        ...row("n", -27, "office", "loft", 3, "arcade", "narrow")
       ]
     },
     rail: {
       ...site(2, 2),
-      buildings: [
-        [0, 6, 46, 30, 2, 6],
-        [-11.5, 2, 20, 18, 11, 7, 1],
-        [11, 2, 20, 20, 15, 1, 1]
+      buildings: [[0, 6, 46, 30, 2, 6]],
+      lots: [
+        lot("slab", -11.5, 2),
+        lot("crown", 11, 2),
+        ...row("n", -27, "flats", "court", 3, "narrow", "arcade")
       ]
     },
     corner: {
       ...site(2, 0),
-      buildings: [
-        [-18.5, -17, 17, 15, 5, 5],
-        [0, -17, 17, 15, 7, 4],
-        [18.5, -17, 17, 15, 6, 1],
-        [20, 7, 14, 26, 5, 3]
+      lots: [
+        ...row("n", -27, "mansion", "flats", "rowhouse", "block"),
+        ...row("e", -13, "loft", 2, "walkup"),
+        ...row("s", 9, "civic"),
+        ...row("w", -13, "chai")
       ],
       round: [-13, 11, 6],
       tables: [
@@ -768,31 +893,23 @@
     },
     rooftop: {
       ...site(3, 0),
-      buildings: [
-        [0, 11, 34, 20, 5, 8],
-        [-18, -17, 17, 14, 3, 5],
-        [0, -17, 17, 14, 4, 2],
-        [18, -17, 17, 14, 3, 0]
+      buildings: [[0, 11, 34, 20, 5, 8]],
+      lots: [
+        ...row("n", -27, "arcade", "terrace", 3, "walkup", "corner"),
+        ...row("w", -13, "loft"),
+        ...row("e", -13, "flats")
       ],
       roof: roof(0, 11, 34, 20, 5)
     },
     maidan: { ...site(0, 1), solids: [[0, -21.6, 30, 5.4]] },
     cinema: {
       ...site(3, 1),
-      buildings: [
-        [-18, -17.5, 17, 13, 5, 3],
-        [0, -17.5, 17, 13, 4, 4],
-        [18, -17.5, 17, 13, 6, 5]
-      ],
+      lots: row("n", -27, "hostel", 3, "chai", "court", "narrow"),
       solids: [[0, 5.6, 41.6, 27.2]]
     },
     trucks: {
       ...site(0, 2),
-      buildings: [
-        [-18, -17.5, 17, 13, 4, 1],
-        [0, -17.5, 17, 13, 6, 0],
-        [18, -17.5, 17, 13, 5, 2]
-      ],
+      lots: row("n", -27, "loft", "rowhouse", "bazaar", 3, "corner"),
       solids: [
         [-18, -6, 6.2, 2.8],
         [-6, -6, 6.2, 2.8],
@@ -804,6 +921,7 @@
     hotel: {
       ...site(3, 2),
       buildings: [[0, 9, 42, 24, 12, 6]],
+      lots: [...row("w", -24, "mansion"), ...row("e", -24, "arcade")],
       solids: [[0, -14, 18, 9]],
       roof: roof(0, 9, 42, 24, 12)
     }
@@ -893,10 +1011,15 @@
     const g2 = grounds[key2], r = g2 == null ? void 0 : g2.roof;
     return r && { x: g2.x + r.x, z: g2.z + r.z, w: r.w, d: r.d, y: r.y };
   };
+  function footprint({ kind: kind2, x, z, turn }) {
+    const { w, d } = kinds[kind2];
+    return turn % 2 ? [x, z, d, w] : [x, z, w, d];
+  }
   function solidsOf(key2) {
     const g2 = grounds[key2];
     return [
       ...(g2.buildings || []).map((b) => b.slice(0, 4)),
+      ...(g2.lots || []).map(footprint),
       ...(g2.stalls || []).map(([x, z]) => [x, z + 3.6, 3.9, 1.4]),
       ...(g2.tables || []).map(([x, z]) => [x, z, 0.75]),
       ...g2.round ? [g2.round] : [],
@@ -922,10 +1045,10 @@
         const a = from + (Math.PI / 2 - 2 * from) * i / 6;
         arc2.push([centre.x - sx * r * Math.cos(a), centre.z - sz * r * Math.sin(a)]);
       }
-      const last2 = points2.at(-1), next = arc2.at(-1);
-      if (last2 && Math.hypot(last2[0] - next[0], last2[1] - next[1]) < Math.hypot(last2[0] - arc2[0][0], last2[1] - arc2[0][1]))
+      const last3 = points2.at(-1), next = arc2.at(-1);
+      if (last3 && Math.hypot(last3[0] - next[0], last3[1] - next[1]) < Math.hypot(last3[0] - arc2[0][0], last3[1] - arc2[0][1]))
         arc2.reverse();
-      if (!last2 && arc2[0][1] < arc2.at(-1)[1]) arc2.reverse();
+      if (!last3 && arc2[0][1] < arc2.at(-1)[1]) arc2.reverse();
       points2.push(...arc2);
     }
     return points2;
@@ -1024,9 +1147,9 @@
     const joined = (a, b) => {
       const up = a.x === b.x, flat = a.z === b.z;
       if (up === flat || (up ? !columns.includes(a.x) : !lines.includes(a.z))) return false;
-      const k = up ? "z" : "x", low2 = Math.min(a[k], b[k]), high2 = Math.max(a[k], b[k]);
-      if ((up ? a.x === centre.x : a.z === centre.z) && low2 < centre[k] && high2 > centre[k]) return false;
-      return !(up ? lines : columns).some((v) => v > low2 && v < high2);
+      const k = up ? "z" : "x", low3 = Math.min(a[k], b[k]), high2 = Math.max(a[k], b[k]);
+      if ((up ? a.x === centre.x : a.z === centre.z) && low3 < centre[k] && high2 > centre[k]) return false;
+      return !(up ? lines : columns).some((v) => v > low3 && v < high2);
     };
     const far = nodes.map((_, i) => i ? Infinity : 0), back = [], open = new Set(nodes.keys());
     while (open.size) {
@@ -1117,6 +1240,71 @@
     }
     return m;
   }
+  var pictures = {
+    brick(c, w, s) {
+      c.fillStyle = "#0000001c";
+      for (let r = 0; r < 64; r++) {
+        c.fillRect(0, r * 8, w, 1.6);
+        for (let i = 0; i < 26; i++) c.fillRect(i * 20 + r % 2 * 10, r * 8, 1.6, 8);
+      }
+      cells(c, s, (x, y, n) => {
+        c.fillStyle = "#f7f1e4";
+        c.fillRect(x + 24, y + 20, s - 48, s - 44);
+        c.fillStyle = n % 3 ? "#33556a" : "#58839a";
+        for (const u of [0, 1])
+          for (const v of [0, 1]) c.fillRect(x + 30 + u * 35, y + 26 + v * 37, 31, 33);
+      });
+    },
+    band(c, w, s) {
+      for (let j = 0; j < 4; j++) {
+        const sky3 = c.createLinearGradient(0, j * s + 30, 0, j * s + 100);
+        sky3.addColorStop(0, "#6fa9c4");
+        sky3.addColorStop(1, "#274c63");
+        c.fillStyle = sky3;
+        c.fillRect(0, j * s + 28, w, 68);
+        c.fillStyle = "#eef3f4";
+        for (let i = 0; i < 8; i++) c.fillRect(i * s / 2 - 2, j * s + 28, 4, 68);
+        c.fillStyle = "#00000022";
+        c.fillRect(0, j * s + 96, w, 6);
+      }
+    },
+    arch(c, w, s) {
+      cells(c, s, (x, y, n) => {
+        const hole = (inset, color) => {
+          c.fillStyle = color;
+          c.beginPath();
+          c.arc(x + s / 2, y + 46, s / 2 - 34 - inset, Math.PI, 0);
+          c.lineTo(x + s - 34 - inset, y + s - 22 - inset);
+          c.lineTo(x + 34 + inset, y + s - 22 - inset);
+          c.fill();
+        };
+        hole(-7, "#fffaf0");
+        hole(0, n % 3 ? "#3d6277" : "#6c98ab");
+        c.fillStyle = "#fffaf0";
+        c.fillRect(x + s / 2 - 2, y + 18, 4, s - 42);
+        c.fillRect(x + 34, y + 64, s - 68, 4);
+        c.fillStyle = "#0000001f";
+        c.fillRect(x, y + s - 8, s, 5);
+      });
+    }
+  };
+  function cells(c, s, draw3) {
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) draw3(i * s, j * s, (i * 5 + j * 3) % 7);
+  }
+  function wallOf(name) {
+    if (!pictures[name]) return skinOf(name === "glass" ? 1 : 0);
+    const m = surface(name + "-wall", 512, 512, (c, w) => {
+      c.fillStyle = "#ffffff";
+      c.fillRect(0, 0, w, w);
+      pictures[name](c, w, w / 4);
+    });
+    if (!m.vertexColors) {
+      m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
+      m.vertexColors = true;
+      m.roughness = 0.85;
+    }
+    return m;
+  }
   function skin(p, c, glass2, x, y, z, w, h, d, floors) {
     const g2 = new T.BoxGeometry(w, h, d), uv = g2.attributes.uv;
     for (let i = 0; i < 24; i++) {
@@ -1124,7 +1312,7 @@
       if (face2 === 2 || face2 === 3) uv.setXY(i, 4e-3, 0.012);
       else uv.setXY(i, uv.getX(i) * Math.round((face2 < 2 ? d : w) / bay) / 4, uv.getY(i) * floors / 4);
     }
-    const m = shape(p, g2, skinOf(glass2), x, y, z, 1, 1, 1);
+    const m = shape(p, g2, typeof glass2 === "string" ? wallOf(glass2) : skinOf(glass2), x, y, z, 1, 1, 1);
     m.userData.tint = new T.Color(c);
   }
   function shops(p, x, z, w, d, n, trim2) {
@@ -1193,6 +1381,307 @@
     if (!open) rooftop(p, x, z, w, d, h, n);
     else box(p, white, x, h - 0.27, z, w + 0.6, 0.42, d + 0.6);
   }
+  var tones = {
+    home: walls,
+    arch: [16180160, 16765094, 16368591, 13229300, 14216395, 16769690],
+    brick: [14252122, 12870474, 14721135, 11891548, 15319962],
+    band: [16052714, 13623530, 15980984, 14018258, 15127780],
+    glass: [10474738, 10150104, 12043506, 16763279, 12182448]
+  };
+  var units = {};
+  function unit(name, make) {
+    if (units[name]) return units[name];
+    let g2 = make();
+    if (g2.index) g2 = g2.toNonIndexed();
+    g2.computeVertexNormals();
+    g2.setIndex([...Array(g2.attributes.position.count).keys()]);
+    return units[name] = g2;
+  }
+  var post = (p, c, x, y, z, r, h, top = 1) => shape(
+    p,
+    unit("post" + top, () => new T.CylinderGeometry(top, 1, 1, 8)),
+    c,
+    x,
+    y,
+    z,
+    r,
+    h,
+    r
+  );
+  var gem = (p, c, x, y, z, a, b, d = a) => shape(
+    p,
+    unit("gem", () => new T.IcosahedronGeometry(1, 0)),
+    c,
+    x,
+    y,
+    z,
+    a,
+    b,
+    d
+  );
+  var prism = () => {
+    const s = new T.Shape([new T.Vector2(-0.5, 0), new T.Vector2(0.5, 0), new T.Vector2(0, 1)]);
+    return new T.ExtrudeGeometry(s, { depth: 1, bevelEnabled: false }).translate(0, 0, -0.5).rotateY(Math.PI / 2);
+  };
+  var slope = () => new T.CylinderGeometry(0.76, 1, 1, 4).rotateY(Math.PI / 4).scale(Math.SQRT1_2, 1, Math.SQRT1_2);
+  var vault = () => new T.CylinderGeometry(0.5, 0.5, 1, 14, 1, false, 0, Math.PI).rotateZ(Math.PI / 2);
+  var half = () => new T.SphereGeometry(1, 12, 5, 0, 2 * Math.PI, 0, Math.PI / 2);
+  var slate = 7307148;
+  var tile = 13063996;
+  var deck = 13208146;
+  function parapet(p, w, d, h, floor2 = 12173250) {
+    for (const s of [-1, 1]) {
+      box(p, white, 0, h + 0.35, s * (d / 2 - 0.15), w, 0.8, 0.3);
+      box(p, white, s * (w / 2 - 0.15), h + 0.35, 0, 0.3, 0.8, d);
+    }
+    box(p, floor2, 0, h + 0.06, 0, w - 0.3, 0.14, d - 0.3);
+  }
+  function tank(p, x, h, z) {
+    post(p, 2830648, x, h + 1.1, z, 0.85, 1.8);
+    post(p, 2830648, x, h + 2.1, z, 0.4, 0.25);
+  }
+  var hut = (p, x, h, z) => {
+    box(p, 15722454, x, h + 1.35, z, 3, 2.6, 2.8);
+    box(p, slate, x, h + 2.72, z, 3.3, 0.16, 3.1);
+  };
+  var roofs = {
+    gable(p, w, d, h) {
+      shape(p, unit("prism", prism), tile, 0, h, 0, w, 3.1, d + 1.2).rotation.y = 0;
+      box(p, 11891548, w * 0.28, h + 2.4, -d * 0.18, 0.9, 2.2, 0.9);
+    },
+    tank(p, w, d, h) {
+      parapet(p, w, d, h);
+      hut(p, -w * 0.22, h, -d * 0.2);
+      tank(p, w * 0.12, h, -d * 0.24);
+      tank(p, w * 0.32, h, -d * 0.24);
+      for (const s of [0, 1]) box(p, 9071178, -w * 0.3 + s * w * 0.6, h + 0.95, d * 0.2, 0.09, 1.7, 0.09);
+      for (let i = 0; i < 4; i++)
+        box(
+          p,
+          [15685697, 16777215, 4165584, 16762173][i],
+          (i - 1.5) * w * 0.13,
+          h + 1.35,
+          d * 0.2,
+          w * 0.1,
+          0.8,
+          0.05
+        );
+    },
+    solar(p, w, d, h) {
+      parapet(p, w, d, h);
+      hut(p, w * 0.24, h, -d * 0.2);
+      for (let i = 0; i < 4; i++)
+        box(p, 2376814, (i - 1.5) * w * 0.21, h + 0.8, d * 0.18, w * 0.18, 0.09, 3.2).rotation.x = 0.4;
+      box(p, 14146524, -w * 0.22, h + 0.7, -d * 0.22, 1.8, 1.1, 1.4);
+    },
+    garden(p, w, d, h) {
+      parapet(p, w, d, h, 8177235);
+      hut(p, -w * 0.24, h, -d * 0.2);
+      box(p, deck, w * 0.16, h + 0.16, d * 0.1, w * 0.5, 0.1, d * 0.45);
+      for (let i = 0; i < 5; i++)
+        gem(p, i % 2 ? leaf : 8831562, (i - 2) * w * 0.2, h + 0.7, d * 0.36, 0.9, 0.75);
+      gem(p, 4169036, w * 0.34, h + 1.6, -d * 0.28, 1.2, 1.5);
+    },
+    cupola(p, w, d, h) {
+      parapet(p, w, d, h);
+      post(p, 16774108, 0, h + 1.9, d * 0.16, 2.9, 3.6);
+      for (let i = 0; i < 8; i++) {
+        const a = i * Math.PI / 4 + 0.39;
+        box(p, pane, Math.sin(a) * 2.72, h + 2, d * 0.16 + Math.cos(a) * 2.72, 1.2, 2.2, 0.12).rotation.y = a;
+      }
+      shape(p, unit("half", half), 2068351, 0, h + 3.7, d * 0.16, 3.1, 2.7, 3.1);
+      post(p, 16037690, 0, h + 7, d * 0.16, 0.12, 1.6);
+    },
+    steps(p, w, d, h) {
+      parapet(p, w, d, h);
+      hut(p, 0, h, -d * 0.2);
+      for (const s of [-1, 1]) gem(p, leaf, s * w * 0.32, h + 0.8, d * 0.3, 1.2, 0.8);
+      post(p, 15685697, -w * 0.18, h + 2.3, d * 0.16, 1.7, 0.6, 0.1);
+      box(p, 9071178, -w * 0.18, h + 1.1, d * 0.16, 0.1, 2.2, 0.1);
+    },
+    mansard(p, w, d, h) {
+      shape(p, unit("slope", slope), slate, 0, h + 1.5, 0, w * 1.02, 3, d * 1.03);
+      box(p, 9214629, 0, h + 3.04, 0, w * 0.72, 0.1, d * 0.72);
+      for (const s of [-1, 1])
+        for (const u of [-0.28, 0, 0.28]) {
+          box(p, white, u * w, h + 1.3, s * d * 0.44, 1.7, 2, 1.5);
+          box(p, pane, u * w, h + 1.35, s * (d * 0.44 + 0.76), 1.1, 1.4, 0.08);
+        }
+      for (const s of [-1, 1]) box(p, 11891548, s * w * 0.3, h + 3.6, 0, 1, 1.9, 1.4);
+    },
+    vault(p, w, d, h) {
+      const g2 = shape(p, unit("vault", vault), 3519388, 0, h, 0, w, 7.4, d + 0.8);
+      g2.scale.set(w + 0.6, 6.2, d + 0.8);
+      for (const u of [-0.3, 0, 0.3]) box(p, 13497322, u * w, h + 2.6, 0, 1.2, 1.1, d * 0.72);
+    },
+    deck(p, w, d, h) {
+      parapet(p, w, d, h, deck);
+      hut(p, -w * 0.32, h, -d * 0.22);
+      for (const u of [-0.05, 0.16, 0.36]) {
+        box(p, 2112338, u * w, h + 1.2, d * 0.14, 0.09, 2.3, 0.09);
+        post(
+          p,
+          [15685697, 16757291, 569243][Math.round(u * 5 + 0.3) % 3],
+          u * w,
+          h + 2.4,
+          d * 0.14,
+          1.5,
+          0.5,
+          0.08
+        );
+        box(p, white, u * w, h + 0.8, d * 0.14, 1, 0.08, 1);
+      }
+      for (const u of [0, 0.3]) gem(p, leaf, u * w, h + 0.8, -d * 0.32, 1.1, 0.8);
+    },
+    dome(p, w, d, h) {
+      parapet(p, w, d, h);
+      post(p, 16774108, 0, h + 1.2, 0, 4.4, 2.2);
+      shape(p, unit("half", half), 3116996, 0, h + 2.3, 0, 4.5, 3.9, 4.5);
+      post(p, 16037690, 0, h + 6.9, 0, 0.16, 1.8);
+      for (const s of [-1, 1]) gem(p, leaf, s * w * 0.38, h + 0.8, d * 0.24, 1, 0.8);
+    },
+    mast(p, w, d, h) {
+      parapet(p, w, d, h);
+      box(p, 14146524, 0, h + 1.4, 0, w * 0.42, 2.6, d * 0.4);
+      post(p, white, 0, h + 7, 0, 0.22, 9, 0.4);
+      for (const s of [-1, 1]) box(p, 10134700, s * w * 0.32, h + 0.9, d * 0.2, 2.4, 1.4, 2.4);
+    }
+  };
+  var plaster = 15129800;
+  function rear(p, w, d, n, trim2) {
+    const count = Math.round(w / 3);
+    for (let i = 0; i < count; i++) {
+      const u = (i - (count - 1) / 2) * (w / count), z = -d / 2;
+      if (i === (n + 1) % count) {
+        box(p, trim2, u, 1.1, z, 1.05, 2.2, 0.14);
+        box(p, white, u, 2.5, z - 0.4, 1.7, 0.12, 0.9);
+        continue;
+      }
+      box(p, white, u, 1.9, z, 1.5, 1.6, 0.12);
+      box(p, pane, u, 1.9, z - 0.04, 1.2, 1.3, 0.1);
+      if (i % 2) gem(p, leaf, u, 1.1, z - 0.2, 0.6, 0.28, 0.25);
+    }
+    box(p, 13616302, 0, 0.25, 0, w - 0.02, 0.5, d + 0.02);
+  }
+  var fronts = {
+    shop(p, w, d, n, trim2) {
+      const count = Math.max(2, Math.round(w / 4)), step = w / count, face2 = d / 2;
+      box(p, plaster, 0, shopFloor / 2, -0.3, w - 0.06, shopFloor, d - 0.6);
+      box(p, navy, 0, shopFloor / 2, face2 - 0.3, w - 0.04, shopFloor, 0.54);
+      for (let i = 0; i < count; i++) {
+        const u = (i + 0.5) * step - w / 2;
+        if (i === n % count) {
+          box(p, wood, u, 1.12, face2, 1.4, 2.24, 0.16);
+          box(p, pane, u, 1.12, face2 + 0.07, 0.95, 1.9, 0.08);
+          continue;
+        }
+        box(p, pane, u, 1.7, face2, step - 0.6, 2.4, 0.12);
+        box(p, 16773321, u, 0.7, face2 + 0.02, step - 0.9, 0.4, 0.12);
+      }
+      box(p, trim2, 0, 3.72, face2 + 0.05, w - 0.3, 0.85, 0.24);
+      for (let i = 0; i < Math.round(w / 1.5); i++) {
+        const m = Math.round(w / 1.5), a = (w - 0.8) / m;
+        box(p, i % 2 ? white : trim2, (i - (m - 1) / 2) * a, 3.02, face2 + 0.75, a, 0.1, 1.6).rotation.x = 0.24;
+      }
+    },
+    arcade(p, w, d, n, trim2) {
+      const count = Math.round(w / 3);
+      box(p, plaster, 0, shopFloor / 2, -1.2, w - 0.06, shopFloor, d - 2.5);
+      box(p, navy, 0, shopFloor / 2, d / 2 - 2.5, w - 0.08, shopFloor, 0.4);
+      for (let i = 0; i < count; i++)
+        box(
+          p,
+          i === n % count ? wood : pane,
+          (i - (count - 1) / 2) * (w / count),
+          1.5,
+          d / 2 - 2.2,
+          1.9,
+          2.7,
+          0.14
+        );
+      for (let i = 0; i <= count; i++)
+        box(p, 16774108, (i / count - 0.5) * (w - 0.6), shopFloor / 2, d / 2 - 0.3, 0.55, shopFloor, 0.55);
+      box(p, 16774108, 0, shopFloor - 0.4, d / 2 - 0.3, w, 0.8, 0.6);
+      box(p, trim2, 0, shopFloor - 0.4, d / 2 + 0.03, w * 0.6, 0.55, 0.1);
+    },
+    home(p, w, d, n, trim2) {
+      const count = Math.round(w / 3);
+      box(p, plaster, 0, shopFloor / 2, 0, w - 0.04, shopFloor, d - 0.04);
+      for (let i = 0; i < count; i++) {
+        const u = (i - (count - 1) / 2) * (w / count);
+        if (i === n % count) {
+          box(p, trim2, u, 1.75, d / 2, 1.1, 2.2, 0.14);
+          box(p, 12169892, u, 0.32, d / 2 + 0.5, 1.8, 0.64, 1.1);
+          box(p, white, u, 3.05, d / 2 + 0.4, 2, 0.14, 1);
+        } else {
+          box(p, white, u, 2.1, d / 2, 1.7, 1.9, 0.12);
+          box(p, pane, u, 2.1, d / 2 + 0.05, 1.35, 1.55, 0.1);
+          box(p, leaf, u, 1.08, d / 2 + 0.22, 1.6, 0.32, 0.36);
+        }
+      }
+    },
+    hall(p, w, d, n, trim2) {
+      const count = Math.round(w / 3.4);
+      box(p, 15985368, 0, shopFloor / 2, 0, w, shopFloor, d);
+      for (const s of [-1, 1])
+        for (let i = 0; i < count; i++)
+          box(p, pane, (i - (count - 1) / 2) * (w / count), 1.9, s * d / 2, 2.4, 3.2, 0.14);
+      box(p, trim2, 0, 3.95, d / 2 + 0.9, w * 0.5, 0.3, 2);
+      for (const s of [-1, 1]) post(p, 16774108, s * w * 0.22, 1.9, d / 2 + 1.6, 0.2, 3.8);
+    }
+  };
+  function drawKind(p, name, level4 = 0) {
+    const { w, d, floors, wall, base: base2, roof: roof2, balcony } = kinds[name], n = Object.keys(kinds).indexOf(name), h = heightOf(floors), trim2 = trims[n % trims.length], rise = h - shopFloor;
+    if (level4 === 2) {
+      skin(p, 16777215, wall, 0, h / 2, 0, w, h, d, floors);
+      box(p, roof2 === "gable" ? tile : roof2 === "garden" ? 8177235 : 13882315, 0, h + 0.3, 0, w, 0.7, d);
+      return;
+    }
+    if (level4) {
+      box(p, plaster, 0, shopFloor / 2, 0, w - 0.05, shopFloor, d - 0.05);
+      if (base2 !== "home") box(p, navy, 0, shopFloor / 2, d / 2 - 0.2, w - 0.04, shopFloor, 0.44);
+      box(p, pane, 0, 1.8, 0, w - 1.6, 1.9, d + 0.1);
+      box(p, base2 === "arcade" ? 16774108 : trim2, 0, 3.7, d / 2, w - 0.3, 0.8, 0.3);
+      if (base2 === "shop") box(p, trim2, 0, 3, d / 2 + 0.75, w - 0.8, 0.1, 1.6).rotation.x = 0.24;
+    } else {
+      fronts[base2](p, w, d, n, trim2);
+      if (base2 !== "hall") rear(p, w, d, n, trim2);
+    }
+    const upper = floors - 1, set = wall === "glass" ? Math.round(upper * 0.3) : roof2 === "steps" ? 2 : 0, low3 = rise * (upper - set) / upper, k = wall === "glass" ? 0.8 : 1, back = roof2 === "steps" ? 3.4 : 0;
+    skin(p, 16777215, wall, 0, shopFloor + low3 / 2, 0, w, low3, d, upper - set);
+    if (set) {
+      skin(p, 16777215, wall, 0, h - (rise - low3) / 2, -back / 2, w * k, rise - low3, d * k - back, set);
+      parapet(p, w, d, shopFloor + low3, back ? 8177235 : 12173250);
+      if (back)
+        for (const s of [-1, 0, 1])
+          gem(p, leaf, s * w * 0.3, shopFloor + low3 + 0.8, d / 2 - 1.3, 1.1, 0.7);
+    }
+    box(p, white, 0, shopFloor + 0.05, 0, w, 0.3, d + 0.3);
+    roofs[roof2](p, w * k, d * k - back, h);
+    if (level4 || !balcony) return;
+    for (let f = 1; f < floors; f++)
+      for (const u of balcony > 1 ? w > 13 ? [-0.32, 0, 0.32] : [-0.25, 0.25] : [f % 2 ? -0.2 : 0.2]) {
+        const at = shopFloor + (f - 1) * 3.2 + 0.1, z = d / 2;
+        box(p, white, u * w, at, z + 0.6, 2.9, 0.16, 1.25);
+        box(p, trim2, u * w, at + 0.55, z + 1.2, 2.9, 0.95, 0.07);
+        if ((f + Math.round(u * 9)) % 3 === 0) gem(p, leaf, u * w + 0.9, at + 0.5, z + 0.75, 0.45, 0.5);
+      }
+  }
+  var greens = [4169036, 7125573, 3050327, 8831562];
+  function farTree(p) {
+    shape(
+      p,
+      unit("gem1", () => new T.IcosahedronGeometry(1, 1)),
+      16777215,
+      0,
+      5.3,
+      0,
+      2.15,
+      2.4,
+      2.15
+    );
+    box(p, 11569756, 0, 1.6, 0, 0.36, 3.2, 0.36);
+  }
   var crown;
   var trunk;
   function realTree(p, x, z, n = 0, size2 = 1) {
@@ -1201,21 +1690,74 @@
       crown.setIndex(Array.from({ length: crown.attributes.position.count }, (_, i) => i));
       trunk = new T.CylinderGeometry(0.6, 1, 1, 6);
     }
-    const k = Math.abs(Math.round(n)), g2 = group(p, x, 0, z), h = (3.4 + k % 4 * 0.55) * size2, r = (1.9 + k * 3 % 5 * 0.16) * size2, c = [4169036, 7125573, 3050327, 8831562][k % 4];
+    const k = Math.abs(Math.round(n)), g2 = group(p, x, 0, z), h = (3.4 + k % 4 * 0.35) * size2, r = (1.95 + k % 3 * 0.2) * size2, c = greens[k % 4];
     g2.rotation.y = k;
     shape(g2, trunk, 8015148, 0, h / 2, 0, 0.2 * size2, h, 0.2 * size2);
     shape(g2, crown, c, 0, h + r * 0.55, 0, r, r * 1.1, r);
     shape(g2, crown, 8177235, r * 0.55, h + r * 0.1, r * 0.3, r * 0.62, r * 0.6, r * 0.62);
   }
 
+  // src/art/pool.js
+  var white2 = new T.Color(16777215);
+  var same = new T.Matrix4();
+  var full = new T.Matrix4();
+  var clones = /* @__PURE__ */ new Map();
+  function shared(m, cache2) {
+    if (!cache2.has(m)) cache2.set(m, m.clone());
+    return cache2.get(m);
+  }
+  function pool(world, root, max, { shadows = false, tinted = false, cache: cache2 = clones } = {}) {
+    root.updateWorldMatrix(true, true);
+    const inverse = root.matrixWorld.clone().invert(), parts = [];
+    root.traverse((o) => {
+      if (!o.isMesh) return;
+      const mesh = new T.InstancedMesh(o.geometry, shared(o.material, cache2), max);
+      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+      mesh.setColorAt(0, white2);
+      mesh.count = 0;
+      mesh.visible = mesh.frustumCulled = false;
+      mesh.castShadow = shadows && o.castShadow;
+      mesh.receiveShadow = o.receiveShadow;
+      mesh.userData.own = o.userData.baked;
+      mesh.matrixAutoUpdate = false;
+      const at = inverse.clone().multiply(o.matrixWorld), m = o.material;
+      parts.push({ mesh, at: at.equals(same) ? null : at, tint: tinted || m.map && !m.transparent });
+      world.add(mesh);
+    });
+    let n = 0;
+    return {
+      add(matrix2, color = white2) {
+        if (n >= max) return;
+        for (const { mesh, at, tint: tint3 } of parts) {
+          mesh.setMatrixAt(n, at ? full.multiplyMatrices(matrix2, at) : matrix2);
+          mesh.setColorAt(n, tint3 ? color : white2);
+        }
+        n++;
+      },
+      // Show what was added since the last flush.
+      flush() {
+        for (const { mesh } of parts) {
+          if (!n && !mesh.count) continue;
+          mesh.count = n;
+          mesh.visible = n > 0;
+          mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = n > 0;
+        }
+        n = 0;
+      },
+      shadows(on) {
+        for (const { mesh } of parts) mesh.castShadow = on && !mesh.material.transparent;
+      }
+    };
+  }
+
   // src/art/vehicles.js
   function shell(parent, paint3, rings2) {
     const positions = [], indices = [];
     const arcs = 4, count = 4 * (arcs + 1);
-    for (const [y, rear, front, width, r] of rings2) {
+    for (const [y, rear2, front, width, r] of rings2) {
       const start = positions.length / 3;
       for (let q = 0; q < 4; q++) {
-        const x = q === 0 || q === 3 ? front - r : rear + r;
+        const x = q === 0 || q === 3 ? front - r : rear2 + r;
         const z = q < 2 ? width - r : r - width;
         for (let j = 0; j <= arcs; j++) {
           const a = (q + j / arcs) * Math.PI / 2;
@@ -1253,7 +1795,7 @@
   function axle(radius, width) {
     const key2 = radius + ":" + width;
     if (wheels.has(key2)) return wheels.get(key2);
-    const unit2 = new T.Group();
+    const unit3 = new T.Group();
     const tire = new T.LatheGeometry(
       [
         [0.1, -0.3],
@@ -1270,14 +1812,14 @@
     const disc = new T.CylinderGeometry(1, 1, 1, 20);
     for (const side of [-1, 1]) {
       const at = width - radius * 0.11;
-      shape(unit2, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
+      shape(unit3, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
       for (const [r, z, c] of [
         [0.64, 0.304, steel],
         [0.51, 0.335, trim],
         [0.21, 0.38, 13950688]
       ]) {
         shape(
-          unit2,
+          unit3,
           disc,
           c,
           0,
@@ -1290,7 +1832,7 @@
       }
       for (let k = 0; k < 3; k++) {
         box(
-          unit2,
+          unit3,
           12438480,
           0,
           0,
@@ -1301,9 +1843,9 @@
         ).rotation.z = k * Math.PI / 3;
       }
     }
-    bake(unit2);
-    wheels.set(key2, unit2);
-    return unit2;
+    bake(unit3);
+    wheels.set(key2, unit3);
+    return unit3;
   }
   function car(body2, paint3, taxi) {
     shell(body2, paint3, [
@@ -1449,7 +1991,7 @@
       oval(body2, shirt, 0.12, 1.16, s * 0.24, 0.26, 0.07, 0.07).rotation.z = -0.24;
     }
   }
-  var kinds = [
+  var kinds2 = [
     { name: "taxi", paint: 0 },
     { name: "rickshaw", paint: 2918987 },
     { name: "car", paint: 1 },
@@ -1472,41 +2014,41 @@
   shapes.car = shapes.taxi;
   var models = /* @__PURE__ */ new Map();
   function model(index) {
-    const style = index % kinds.length, { name, paint: paint3 } = kinds[style], form = shapes[name];
+    const style = index % kinds2.length, { name, paint: paint3 } = kinds2[style], form = shapes[name];
     if (models.has(style)) return models.get(style);
-    const { radius, width, base: base2, half: half3, wide, tall } = form, color = paints[paint3] ?? paint3, near3 = new T.Group(), far = new T.Group();
-    shadow(near3, 0, 0, half3 * 2.7, wide * 2.9);
+    const { radius, width, base: base2, half: half4, wide, tall } = form, color = paints[paint3] ?? paint3, near3 = new T.Group(), far = new T.Group();
+    shadow(near3, 0, 0, half4 * 2.7, wide * 2.9);
     if (name === "bus") {
-      const long = group(near3);
-      long.scale.set(1.43, 1.18, 1.14);
-      bus(long, color);
+      const long2 = group(near3);
+      long2.scale.set(1.43, 1.18, 1.14);
+      bus(long2, color);
     } else if (name === "rickshaw") rickshaw(near3, color);
     else if (name === "scooter") scooter(near3, color, style);
     else car(near3, color, name === "taxi");
-    if (half3 > 2) {
+    if (half4 > 2) {
       const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
       for (const x of base2)
         for (const side of [-1, 1]) shape(near3, arch, rubber, x, radius, side * width, 1, 1, 1);
     }
     const big = name === "bus", sill = big ? tall * 0.42 : tall * 0.6;
-    box(far, color, 0, sill / 2 + 0.16, 0, half3 * 2, sill, wide * 2);
+    box(far, color, 0, sill / 2 + 0.16, 0, half4 * 2, sill, wide * 2);
     box(
       far,
       glass,
-      big ? 0 : -half3 * 0.12,
+      big ? 0 : -half4 * 0.12,
       sill + (tall - sill) / 2,
       0,
-      half3 * (big ? 1.96 : 1.15),
+      half4 * (big ? 1.96 : 1.15),
       tall - sill,
       wide * 1.8
     );
     box(
       far,
       big ? 16773843 : name === "rickshaw" ? 16106776 : color,
-      big ? 0 : -half3 * 0.12,
+      big ? 0 : -half4 * 0.12,
       tall,
       0,
-      half3 * (big ? 1.9 : 0.95),
+      half4 * (big ? 1.9 : 0.95),
       0.12,
       wide * 1.7
     );
@@ -1517,10 +2059,16 @@
     return made2;
   }
   var wheelsOf = ({ radius, width }) => axle(radius, width);
+  var fleet = /* @__PURE__ */ new Map();
+  function distantOf(parent, index) {
+    const style = index % kinds2.length;
+    if (!fleet.has(style)) fleet.set(style, pool(parent, model(index).far, 24, { shadows: true }));
+    return fleet.get(style);
+  }
+  var flushFleet = () => fleet.forEach((p) => p.flush());
   function vehicle(parent, index) {
-    const m = model(index), g2 = group(parent), near3 = group(g2), far = m.far.clone();
-    near3.add(m.near.clone());
-    g2.add(far);
+    const m = model(index), g2 = group(parent), near3 = m.near.clone(), far = distantOf(parent, index);
+    g2.add(near3);
     const axles = (m.name === "rickshaw" ? [...m.base, 0.95] : m.base).map((x, i) => {
       const pair = axle(m.radius, i && m.name === "rickshaw" ? 0.04 : m.width).clone();
       pair.position.set(x, m.radius, 0);
@@ -1532,9 +2080,12 @@
       axles,
       radius: m.radius,
       half: m.half,
+      // Call this after moving the vehicle. A far one is only noted as a copy.
       detail(close2) {
-        near3.visible = close2;
-        far.visible = !close2;
+        g2.visible = close2;
+        if (close2) return;
+        g2.updateMatrix();
+        far.add(g2.matrix);
       }
     };
   }
@@ -1570,16 +2121,16 @@
   }
   var skinTones = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886];
   var colors = [15029563, 4041376, 16759864, 5401805, 13258866, 7774530];
-  function distant(kind, id, x, z, yaw2, v, t, a, load2 = 0) {
-    const guest3 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office3 = !guest3 && !crew2 && !chef2;
+  function distant(kind2, id, x, z, yaw2, v, t, a, load2 = 0) {
+    const guest3 = kind2 === "guest", crew2 = kind2 === "staff", chef2 = kind2 === "chef", office3 = !guest3 && !crew2 && !chef2;
     const sin = Math.sin(yaw2), cos = Math.cos(yaw2);
     const skin2 = skinTones[id % 6], hair = id % 4 === 0 ? 7353878 : 2431254;
-    const shirt = guest3 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
+    const shirt = guest3 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind2 === "manager" ? 1451840 : 9845328;
     const apron = guest3 || office3 ? shirt : v.ink;
     const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
     const phase = (a == null ? void 0 : a.phase) || 0, swing = -Math.cos(phase) * walking2;
     const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
-    const reach2 = (a == null ? void 0 : a.reach) ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
+    const reach3 = (a == null ? void 0 : a.reach) ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
     const eat = sit && a.stage === "eat" ? 0.5 + 0.5 * Math.sin(t * 3.5) : 0;
     const scale2 = crew2 || chef2 ? 1.18 : 1.1;
     function part(mesh, c, u, y, f, w, h, d, ax = 0) {
@@ -1629,7 +2180,7 @@
         0.075,
         0.163
       );
-      const use2 = chef2 || office3 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach2 * 0.43;
+      const use2 = chef2 || office3 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach3 * 0.43;
       part(
         ellipsoid,
         shirt,
@@ -1645,7 +2196,7 @@
         ellipsoid,
         skin2,
         side * 0.303,
-        hip + 0.389 - 0.42 * Math.cos(use2) + reach2 * 0.15,
+        hip + 0.389 - 0.42 * Math.cos(use2) + reach3 * 0.15,
         lean + 0.49 * Math.sin(use2),
         0.087,
         0.195,
@@ -1773,17 +2324,17 @@
       let ease2 = 1 - Math.exp(-dt * 10), phase = g2.phase || 0, walk = g2.gait || 0;
       g2.lower = (g2.lower || 0) + ((g2.seated ? 1 : 0) - (g2.lower || 0)) * ease2;
       g2.hold = (g2.hold || 0) + ((loaded ? 1 : 0) - (g2.hold || 0)) * ease2;
-      let sit = g2.lower, hold = g2.hold * (1 - sit), step = walk * (1 - sit), reach2 = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
+      let sit = g2.lower, hold = g2.hold * (1 - sit), step = walk * (1 - sit), reach3 = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
       let mouth = g2.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g2.mealTime || 0)) * 3.5));
       pelvis.position.y = 0.79 - step * (0.06 + 0.048 * Math.cos(phase * 2)) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
       spine.rotation.set(
-        0.095 * step + 0.17 * reach2 + 0.14 * mouth,
+        0.095 * step + 0.17 * reach3 + 0.14 * mouth,
         0.115 * step * Math.sin(phase) * (1 - hold),
         0.035 * step * Math.cos(phase)
       );
-      if (g2.turn !== void 0 && reach2 > 0.01) {
+      if (g2.turn !== void 0 && reach3 > 0.01) {
         let delta = g2.turn - g2.rotation.y;
-        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach2;
+        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach3;
       }
       head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
       head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
@@ -1798,16 +2349,16 @@
         hip.rotation.x = (-Math.atan2(travel3 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
         knee.rotation.x = bend * (1 - sit) + 1.32 * sit;
         let eat = i < 0 ? mouth : 0;
-        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach2 - 0.22 * eat;
+        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach3 - 0.22 * eat;
         arm.rotation.z = i * (0.055 - 0.126 * hold - 0.12 * eat);
-        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach2;
+        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach3;
         if (i < 0 && eat > 0.13) {
           let pt = elbow.localToWorld(new T.Vector3(0, -0.265, 0.044));
           bite.position.copy(g2.worldToLocal(pt));
         }
       }
       bite.visible = mouth > 0.2 && mouth < 0.96;
-      g2.trayY = pelvis.position.y + 0.362 + 0.14 * reach2;
+      g2.trayY = pelvis.position.y + 0.362 + 0.14 * reach3;
     };
     return g2;
   }
@@ -1816,18 +2367,8 @@
   var cols = 8;
   var rows2 = 5;
   var pitch = { x: blockSize.w + 2 * street, z: blockSize.d + 2 * street };
-  var half = { x: cols * pitch.x / 2, z: rows2 * pitch.z / 2 };
-  var kinds2 = [
-    [17, 15, 4, 6],
-    [17, 15, 6, 6],
-    [15, 17, 7, 6],
-    [20, 16, 9, 6],
-    [16, 15, 3, 6],
-    [22, 19, 15, 6, 1],
-    [24, 20, 22, 6, 1],
-    [28, 18, 12, 6]
-  ];
-  var tones = [16757659, 11984117, 16768927, 13221110, 11134161, 16366795, 16777215, 16761743];
+  var half2 = { x: cols * pitch.x / 2, z: rows2 * pitch.z / 2 };
+  var names2 = Object.keys(kinds);
   var traffic = [0, 1, 2, 3, 4, 5];
   var views = [
     { name: "From above", time: 10 },
@@ -1836,49 +2377,7 @@
   ];
   var warmUp = 2.5;
   var road = pitch.z / 2;
-  var copies = /* @__PURE__ */ new Map();
-  function shared(m) {
-    if (!copies.has(m)) copies.set(m, m.clone());
-    return copies.get(m);
-  }
-  function pool(world, root, max, shadows = false) {
-    root.updateWorldMatrix(true, true);
-    const inverse = root.matrixWorld.clone().invert(), parts = [];
-    root.traverse((o) => {
-      if (!o.isMesh) return;
-      const mesh = new T.InstancedMesh(o.geometry, shared(o.material), max);
-      mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
-      mesh.setColorAt(0, new T.Color(16777215));
-      mesh.frustumCulled = false;
-      mesh.castShadow = shadows && o.castShadow;
-      mesh.receiveShadow = o.receiveShadow;
-      mesh.userData.own = o.userData.baked;
-      const at = inverse.clone().multiply(o.matrixWorld);
-      parts.push({ mesh, at: at.equals(new T.Matrix4()) ? null : at });
-      world.add(mesh);
-    });
-    const full = new T.Matrix4(), white4 = new T.Color(16777215);
-    let n = 0;
-    return {
-      add(matrix2, color = white4) {
-        if (n >= max) return;
-        for (const { mesh, at } of parts) {
-          mesh.setMatrixAt(n, at ? full.multiplyMatrices(matrix2, at) : matrix2);
-          mesh.setColorAt(n, mesh.material.map && !mesh.material.transparent ? color : white4);
-        }
-        n++;
-      },
-      flush() {
-        for (const { mesh } of parts) {
-          mesh.count = n;
-          mesh.visible = n > 0;
-          if (!n) continue;
-          mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
-        }
-        n = 0;
-      }
-    };
-  }
+  var cache = /* @__PURE__ */ new Map();
   var place2 = new T.Object3D();
   function matrixAt(x, y, z, turn = 0, size2 = 1) {
     place2.position.set(x, y, z);
@@ -1887,7 +2386,7 @@
     place2.updateMatrix();
     return place2.matrix.clone();
   }
-  function plot(root, full) {
+  function plot(root, full2) {
     const { w, d } = blockSize;
     box(root, 15392714, 0, -0.02, 0, w, 0.18, d);
     box(root, 9228122, 0, 0, 0, w - 2 * pavement, 0.18, d - 2 * pavement);
@@ -1895,7 +2394,7 @@
       box(root, 16052710, i * 6, -0.07, d / 2 + street, 2.6, 0.03, 0.16);
       box(root, 16052710, w / 2 + street, -0.07, i * 5.6, 0.16, 0.03, 2.6);
     }
-    if (!full) return bake(root);
+    if (!full2) return bake(root);
     for (const s of [-1, 1]) {
       for (let i = 0; i < 7; i++) {
         box(root, 16775656, w / 2 - 8, -0.07, s * (d / 2 + 2.4) + (i - 3) * 0.62 * s, 3, 0.03, 0.34);
@@ -1909,13 +2408,6 @@
     }
     return bake(root);
   }
-  function farTree(root) {
-    const ball2 = new T.IcosahedronGeometry(1, 0);
-    ball2.setIndex([...Array(ball2.attributes.position.count).keys()]);
-    shape(root, ball2, 5023048, 0, 5.6, 0, 2.5, 2.9, 2.5);
-    box(root, 8015148, 0, 1.6, 0, 0.4, 3.2, 0.4);
-    return bake(root);
-  }
   function build() {
     const world = new T.Scene();
     world.background = new T.Color(10476787);
@@ -1927,77 +2419,66 @@
     sun3.shadow.normalBias = 0.12;
     sun3.shadow.bias = -6e-4;
     world.add(sun3, sun3.target, new T.HemisphereLight(16775930, 9019839, 1.78));
-    const ground2 = shape(world, geo.p, 4674143, 0, -0.1, 0, 2 * half.x, 2 * half.z, 1), land = shape(world, geo.p, 9228122, 0, -0.4, 0, 2600, 2600, 1);
+    const ground2 = shape(world, geo.p, 4674143, 0, -0.1, 0, 2 * half2.x, 2 * half2.z, 1), land = shape(world, geo.p, 9228122, 0, -0.4, 0, 2600, 2600, 1);
     ground2.rotation.x = land.rotation.x = -Math.PI / 2;
     ground2.receiveShadow = true;
-    const blocks2 = [], houses = [], trees = [];
+    const blocks2 = [], houses2 = [], trees2 = [];
     for (let c = 0; c < cols; c++)
       for (let r = 0; r < rows2; r++) {
-        const x = (c + 0.5) * pitch.x - half.x, z = (r + 0.5) * pitch.z - half.z, n = c * 5 + r * 3;
+        const x = (c + 0.5) * pitch.x - half2.x, z = (r + 0.5) * pitch.z - half2.z, n = c * 5 + r * 3;
         blocks2.push({ x, z, r: 46, at: matrixAt(x, 0, z) });
-        const tall = Math.hypot(c - 3.5, (r - 2) * 1.4) < 2.4, list = [
-          [-18, -16, tall ? 3 : n % 3],
-          [0, -16, tall && n % 2 ? 5 : (n + 1) % 3],
-          [18, -16, (n + 2) % 5],
-          [-17, 15, tall && n % 3 === 0 ? 6 : n % 5],
-          [2, 16, tall && n % 2 ? 7 : (n + 3) % 3],
-          [20, 16, 4 - n % 3]
-        ];
-        if (list[4][2] === 7) list.pop();
-        list.forEach(([u, v, kind], i) => {
-          const wide = kinds2[kind], color = new T.Color(tones[(n + i * 3) % 8]);
-          houses.push({
-            x: x + u,
-            z: z + v,
-            r: wide[2] * 1.7 + 14,
-            y: wide[2] * 1.6,
-            kind,
-            color,
-            at: matrixAt(x + u, 0, z + v)
+        const lots4 = fullBlock(n);
+        if (Math.hypot(c - 3.5, (r - 2) * 1.4) < 2.4)
+          lots4.push({ kind: ["tower", "spire", "slab", "crown"][n % 4], x: 0, z: 0, turn: 0, colour: n });
+        for (const l of lots4) {
+          const { w, floors, wall } = kinds[l.kind];
+          houses2.push({
+            x: x + l.x,
+            z: z + l.z,
+            r: floors * 1.7 + w * 0.7,
+            y: floors * 1.6,
+            kind: names2.indexOf(l.kind),
+            color: new T.Color(tones[wall][(l.colour + n) % tones[wall].length]),
+            at: matrixAt(x + l.x, 0, z + l.z, l.turn * Math.PI / 2)
           });
-        });
+        }
         for (let i = 0; i < 18; i++) {
           const side = i % 2 ? 1 : -1, k = i >> 1, u = k < 6 ? (k - 2.5) * 10.4 : side * 30, v = k < 6 ? side * 28 : (k - 7) * 13;
-          trees.push({
+          trees2.push({
             x: x + u,
             z: z + v,
             r: 5,
             y: 4,
             kind: i % 3,
+            color: new T.Color(greens[i % 3]),
             at: matrixAt(x + u, 0, z + v, i, 0.85 + (i * 7 + n) % 5 * 0.08)
           });
         }
       }
-    const make = (draw3, max, shadows) => {
+    const make = (draw3, max, shadows, tinted) => {
       const g2 = new T.Group();
-      return pool(world, draw3(g2) || bake(g2), max, shadows);
+      return pool(world, draw3(g2) || bake(g2), max, { shadows, cache, tinted });
     };
-    const count = (kind) => houses.filter((h) => h.kind === kind).length;
-    const homes = kinds2.map(
-      ([w, d, floors, c, glass2], kind) => [0, 1, 2].map(
-        (level4) => make(
-          (g2) => void building(g2, [0, 0, w, d, floors, c, glass2], { n: kind, level: level4 }),
-          count(kind),
-          level4 < 2
-        )
-      )
+    const count = (kind2) => houses2.filter((h) => h.kind === kind2).length;
+    const homes = names2.map(
+      (name, kind2) => [0, 1, 2].map((level4) => make((g2) => void drawKind(g2, name, level4), count(kind2) || 1, level4 < 2))
     );
-    const greens = [
+    const leaves = [
       ...[0, 1, 2].map((n) => make((g2) => void realTree(g2, 0, 0, n), 260, true)),
-      make(farTree, trees.length)
+      make((g2) => void farTree(g2), trees2.length, false, true)
     ];
     const plots3 = [make((g2) => plot(g2, true), 40), make((g2) => plot(g2, false), 40)];
     const cars2 = [];
     for (let line = 0; line <= cols + rows2 + 1; line++) {
-      const down2 = line <= cols, at = down2 ? line * pitch.x - half.x : (line - cols - 1) * pitch.z - half.z, reach2 = down2 ? half.z : half.x;
+      const down2 = line <= cols, at = down2 ? line * pitch.x - half2.x : (line - cols - 1) * pitch.z - half2.z, reach3 = down2 ? half2.z : half2.x;
       for (const way of [-1, 1])
         for (let i = 0; i < (down2 ? 5 : 8); i++)
           cars2.push({
             down: down2,
             way,
-            reach: reach2,
+            reach: reach3,
             at: at + (down2 ? way : -way) * 2.5,
-            from: i * (2 * reach2 / (down2 ? 5 : 8)) + line * 7,
+            from: i * (2 * reach3 / (down2 ? 5 : 8)) + line * 7,
             speed: 6 + line % 4,
             kind: traffic[(i * 5 + line * 3 + (way > 0)) % traffic.length]
           });
@@ -2010,7 +2491,7 @@
         pair.position.set(x, m.radius, 0);
         near3.add(pair);
       }
-      return [pool(world, near3, 60, true), pool(world, m.far, cars2.length)];
+      return [pool(world, near3, 60, { shadows: true, cache }), pool(world, m.far, cars2.length, { cache })];
     });
     const people3 = Array.from({ length: 900 }, (_, i) => ({
       block: blocks2[i * 7 % blocks2.length],
@@ -2027,7 +2508,7 @@
       g2.visible = false;
       return { g: g2, who: null };
     });
-    return { world, sun: sun3, blocks: blocks2, houses, trees, homes, greens, plots: plots3, cars: cars2, wheels: wheels2, people: people3, figures };
+    return { world, sun: sun3, blocks: blocks2, houses: houses2, trees: trees2, homes, leaves, plots: plots3, cars: cars2, wheels: wheels2, people: people3, figures };
   }
   var lap = (() => {
     const w = blockSize.w - 5, d = blockSize.d - 5, all = 2 * (w + d);
@@ -2082,7 +2563,10 @@
         city.homes[h.kind][d < (strong ? 130 : 60) ? 0 : d < 220 ? 1 : 2].add(h.at, h.color);
       }
     for (const o of city.trees)
-      if (seen(o)) city.greens[far(o) < (strong ? 130 : 50) ? o.kind : 3].add(o.at);
+      if (seen(o)) {
+        const close2 = far(o) < (strong ? 90 : 45);
+        city.leaves[close2 ? o.kind : 3].add(o.at, close2 ? void 0 : o.color);
+      }
     for (const c of city.cars) {
       const s = ((c.from + t * c.speed) % (2 * c.reach) + 2 * c.reach) % (2 * c.reach) - c.reach, o = c.down ? { x: c.at, z: c.way * s, r: 6 } : { x: c.way * s, z: c.at, r: 6 };
       if (!seen(o)) continue;
@@ -2091,7 +2575,7 @@
       const turn = c.down ? -c.way * Math.PI / 2 : c.way > 0 ? 0 : Math.PI;
       city.wheels[c.kind][d < (strong ? 80 : 40) ? 0 : 1].add(matrixAt(o.x, -0.09, o.z, turn));
     }
-    for (const list of [...city.homes, ...city.wheels, city.greens, city.plots])
+    for (const list of [...city.homes, ...city.wheels, city.leaves, city.plots])
       for (const p of list) p.flush();
     startCrowd(city.world);
     let drawn = 0;
@@ -2161,10 +2645,10 @@
     city.world.traverse((o) => {
       if (!o.isInstancedMesh || !o.instanceColor || !o.material) return;
       if (o.userData.own) o.geometry.dispose();
-      if ([...copies.values()].includes(o.material)) o.dispose();
+      if ([...cache.values()].includes(o.material)) o.dispose();
     });
-    for (const m of copies.values()) m.dispose();
-    copies.clear();
+    for (const m of cache.values()) m.dispose();
+    cache.clear();
     (_a = city.sun.shadow.map) == null ? void 0 : _a.dispose();
     forceLevel(null);
     done2(finished ? { parts, level: level4, ratio: round2(renderer.getPixelRatio()), pass: passed(parts) } : null);
@@ -2335,15 +2819,15 @@
       pass ? "Passed \xB7 30 or more" : "Below 30 frames"
     );
     const table3 = element(host, "table", "bench", "");
-    const row2 = (cells, tag = "td") => {
+    const row3 = (cells2, tag = "td") => {
       const line2 = element(table3, "tr", "", "");
-      for (const c of cells) element(line2, tag, "", c + "");
+      for (const c of cells2) element(line2, tag, "", c + "");
     };
-    row2(["View", "Frames a second", "Slowest 1%", "Late frames"], "th");
-    for (const p of parts) row2([p.name, p.fps, p.low, p.late + "%"]);
-    const draw3 = element(host, "table", "bench", ""), line = (cells, tag = "td") => {
+    row3(["View", "Frames a second", "Slowest 1%", "Late frames"], "th");
+    for (const p of parts) row3([p.name, p.fps, p.low, p.late + "%"]);
+    const draw3 = element(host, "table", "bench", ""), line = (cells2, tag = "td") => {
       const tr = element(draw3, "tr", "", "");
-      for (const c of cells) element(tr, tag, "", c + "");
+      for (const c of cells2) element(tr, tag, "", c + "");
     };
     line(["View", "Draw calls", "Triangles"], "th");
     for (const p of parts) line([p.name, p.calls, Math.round(p.triangles / 1e3) + "k"]);
@@ -2509,7 +2993,7 @@
   function aisle(v, i, side = -1) {
     const z = seatAt(v, i)[1];
     const next = Math.min(
-      ...plan(v).tables.map(([, row2]) => (row2 - z) * side).filter((d) => d > 0)
+      ...plan(v).tables.map(([, row3]) => (row3 - z) * side).filter((d) => d > 0)
     );
     return z + side * Math.min(side === 1 ? 1.74 : 2.1, next / 2);
   }
@@ -2528,8 +3012,8 @@
         "Copper supper suite",
         "Gilded honeycomb suite"
       ][v.id];
-    const names3 = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
-    return names3 == null ? void 0 : names3[rank2 - 1];
+    const names5 = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
+    return names5 == null ? void 0 : names5[rank2 - 1];
   }
   var tableWidth = (v, rank2) => rank2 === 4 ? 2.32 : rank2 === 3 ? 2.38 : [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank2);
   function pricedPlot(v) {
@@ -3202,12 +3686,12 @@
       s.server = true;
       if (!s.id) s.lesson = "stock";
     } else s[key2]++;
-    const setup3 = !isOpen(s);
-    if (setup3) {
+    const setup4 = !isOpen(s);
+    if (setup4) {
       if (s.soloOpening && key2 === "counter") s.kitchen = s.wash = 1;
       s.step++;
     }
-    return setup3 && isOpen(s);
+    return setup4 && isOpen(s);
   }
   function finishWork(s, work = s.work) {
     var _a, _b;
@@ -3241,7 +3725,7 @@
     }
     return amount;
   }
-  function sample(lv, full = false) {
+  function sample(lv, full2 = false) {
     const p = fresh();
     p.orders = levelOrders[lv - 1];
     p.skill = skillCourses.filter((c) => c[1] <= lv).length;
@@ -3252,7 +3736,7 @@
       s.manager = lv >= managerLevel;
       s.hr = lv >= hrLevel;
       s.hires = Number(s.manager) + Number(lv >= 8);
-      if (full)
+      if (full2)
         Object.assign(s, {
           kitchen: 3,
           cooks: 3,
@@ -3272,7 +3756,7 @@
   }
 
   // src/core/requirements.js
-  var row = (title2, n, need, how, go2, money2 = false) => ({
+  var row2 = (title2, n, need, how, go2, money2 = false) => ({
     title: title2,
     n: Number(n),
     need: Number(need),
@@ -3281,7 +3765,7 @@
     go: go2,
     money: money2
   });
-  var orders = (p, lv) => row(
+  var orders = (p, lv) => row2(
     "Orders served in total",
     p.orders,
     levelOrders[lv - 1] || 0,
@@ -3293,7 +3777,7 @@
     const v = venues[id], prev = venues[id - 1], s = p.shops[id - 1], rows3 = [];
     if (id > p.shops.length)
       rows3.push(
-        row(
+        row2(
           "Restaurants before this one",
           p.shops.length,
           id,
@@ -3307,7 +3791,7 @@
     if (s) {
       if (!isOpen(s) || plotInProgress(p))
         rows3.push(
-          row(
+          row2(
             "Open " + prev.name,
             s.step,
             openingPlan(s).length + Number(!!s.work),
@@ -3317,7 +3801,7 @@
         );
       for (const [title2, n, need, section] of goals(p, id))
         rows3.push(
-          row(
+          row2(
             title2 + " at " + prev.name,
             n,
             need,
@@ -3326,7 +3810,7 @@
           )
         );
       rows3.push(
-        row("CEO for " + prev.name, !!s.ceo, 1, "Appoint a CEO once the goals above are done.", {
+        row2("CEO for " + prev.name, !!s.ceo, 1, "Appoint a CEO once the goals above are done.", {
           to: "ceo",
           id: id - 1
         })
@@ -3336,29 +3820,29 @@
       rows3.push(orders(p, v.level));
       if (v.skill)
         rows3.push(
-          row("Company skill", p.skill, v.skill, "Take the next course in HR & skills.", {
+          row2("Company skill", p.skill, v.skill, "Take the next course in HR & skills.", {
             to: "item",
             item: { key: "skill" }
           })
         );
       if (v.sales)
         rows3.push(
-          row("Lifetime sales", p.sales, v.sales, "Every meal you sell counts.", { to: "visit" }, true)
+          row2("Lifetime sales", p.sales, v.sales, "Every meal you sell counts.", { to: "visit" }, true)
         );
     }
     return rows3;
   }
   var leaders = (p, need) => {
     const id = p.shops.findIndex((s) => !s.ceo);
-    return row("Caf\xE9s with a CEO", cafeCount(p), need, "Appoint CEOs for your caf\xE9s in City operations.", {
+    return row2("Caf\xE9s with a CEO", cafeCount(p), need, "Appoint CEOs for your caf\xE9s in City operations.", {
       to: id >= 0 ? "ceo" : "land",
       id: id >= 0 ? id : p.shops.length
     });
   };
-  var neighbour = (c, k) => typeof k === "number" ? row("Build " + districts[k].title, c.built > k, 1, "It stands next to this plot.", {
+  var neighbour = (c, k) => typeof k === "number" ? row2("Build " + districts[k].title, c.built > k, 1, "It stands next to this plot.", {
     to: "city",
     page: "site-" + Math.max(k, c.built)
-  }) : row("Build " + places[k].title, placeBuilt(c, k), 1, "It stands next to this plot.", {
+  }) : row2("Build " + places[k].title, placeBuilt(c, k), 1, "It stands next to this plot.", {
     to: "city",
     page: "place-" + k
   });
@@ -3366,7 +3850,7 @@
     const c = p.city, d = places[key2], rows3 = d.after.map((k) => neighbour(c, k));
     if (c.site && c.site.key !== key2)
       rows3.push(
-        row("Finish " + places[c.site.key].title, 0, 1, "The crew builds one place at a time.", {
+        row2("Finish " + places[c.site.key].title, 0, 1, "The crew builds one place at a time.", {
           to: "city",
           page: "place-" + c.site.key
         })
@@ -3378,13 +3862,13 @@
     if (i > 0) {
       const prev = districts[i - 1].title;
       rows3.push(
-        row("Build " + prev, c.built, i, "Districts open in order.", {
+        row2("Build " + prev, c.built, i, "Districts open in order.", {
           to: "city",
           page: "site-" + Math.min(i - 1, c.built)
         })
       );
       rows3.push(
-        row("CEO for " + prev, c.leads.length, i, "Appoint a CEO after building it.", {
+        row2("CEO for " + prev, c.leads.length, i, "Appoint a CEO after building it.", {
           to: "city",
           page: c.built === i ? 5 + i : void 0
         })
@@ -3394,7 +3878,7 @@
     rows3.push(leaders(p, d.cafes));
     if (d.trades)
       rows3.push(
-        row("Exports shipped", c.exports, d.trades, "Send exports from West Port.", {
+        row2("Exports shipped", c.exports, d.trades, "Send exports from West Port.", {
           to: "city",
           page: "trade"
         })
@@ -3405,7 +3889,7 @@
     const id = s.id, here = (tab2) => ({ to: "build", id, tab: tab2 }), hr2 = { to: "hr", id }, visit2 = { to: "visit", id };
     if (!isOpen(s))
       return [
-        row("Opening steps", s.step, openingPlan(s).length, "Finish opening this caf\xE9 first.", visit2)
+        row2("Opening steps", s.step, openingPlan(s).length, "Finish opening this caf\xE9 first.", visit2)
       ];
     if (key2 === "skill") {
       const next = skillCourses[p.skill];
@@ -3414,7 +3898,7 @@
     if (!fixtureInfo[key2]) return null;
     const r = rank(s, key2, index), refit = r >= maxRank(key2) && refinable(key2), local2 = cafeLevel(s);
     if (!Number.isInteger(r) || r >= maxRank(key2) && !refit) return null;
-    const rows3 = [], add2 = (...a) => rows3.push(row(...a));
+    const rows3 = [], add2 = (...a) => rows3.push(row2(...a));
     const level4 = (need) => add2("Caf\xE9 level", local2, need, "Serve 18 orders here for each level.", visit2), count = (title2, n, need, tab2) => add2(title2, n, need, "Build it in the " + tab2 + " tab.", here(tab2)), manager = () => add2("Manager", !!s.manager, 1, "Recruit in HR & skills.", hr2), officer = () => add2("HR officer", !!s.hr, 1, "Recruit in HR & skills.", hr2);
     if (busy(s, key2, index))
       add2("Current work on this item", 0, 1, "The crew finishes this on its own.", visit2);
@@ -3459,7 +3943,7 @@
           item: { key: before }
         });
     }
-    if (key2 in extras) return merge(rows3);
+    if (key2 in extras) return merge2(rows3);
     rows3.push(
       orders(
         p,
@@ -3492,9 +3976,9 @@
       add2("Cooks for your stoves", s.cooks, s.kitchen, "Hire a cook in HR & skills.", hr2);
     if (["hire", "hr", "training"].includes(key2)) manager();
     if (key2 === "training" || key2 === "hire" && s.hires > 0) officer();
-    return merge(rows3);
+    return merge2(rows3);
   }
-  function merge(rows3) {
+  function merge2(rows3) {
     return rows3.filter(
       (a, i) => !rows3.some((b, j) => b.title === a.title && (b.need > a.need || b.need === a.need && j < i))
     );
@@ -3606,9 +4090,9 @@
       button(host, "Collect sales", m.collect, "wide hot");
       return;
     }
-    const r = rank(s, key2, index), table3 = key2 === "table", lot = key2 === "style";
+    const r = rank(s, key2, index), table3 = key2 === "table", lot2 = key2 === "style";
     const course = key2 === "skill", person2 = ["cook", "server", "manager", "hr", "hire", "training", "skill", "marketing"].includes(key2);
-    const name = table3 ? "Table " + (index + 1) : lot ? v.name : course ? ((_a = skillCourses[p.skill]) == null ? void 0 : _a[0]) || "Company skill" : fixtureInfo[key2][0];
+    const name = table3 ? "Table " + (index + 1) : lot2 ? v.name : course ? ((_a = skillCourses[p.skill]) == null ? void 0 : _a[0]) || "Company skill" : fixtureInfo[key2][0];
     const top = course ? skillCourses.length : maxRank(key2), at = course ? p.skill : r;
     element(
       host,
@@ -3617,7 +4101,7 @@
       at ? "Level " + Math.min(at, top) + " of " + top : person2 || key2 in extras ? "Not started" : "Empty position"
     );
     element(host, "h2", "", name);
-    if (lot) {
+    if (lot2) {
       copy(
         host,
         "Restaurant reputation " + reputation(s) + " / 5 \xB7 " + s.orders + " orders served. Regular meal " + money(orderValue(p, s)) + "."
@@ -3631,7 +4115,7 @@
         host,
         r + " seat" + (r === 1 ? "" : "s") + " \xB7 " + (r < 4 ? "Next upgrade adds one seat." : "Premium four-seat booth. Further refits improve earnings.")
       );
-    if (lot)
+    if (lot2)
       copy(host, "Caf\xE9 level " + cafeLevel(s) + " \xB7 Earn levels with orders, staff and facilities.");
     const needs = upgradeNeeds(p, s, key2, index);
     if (!needs) {
@@ -3664,7 +4148,7 @@
       checklist(m, needs, q.cost);
     }
     if (can || !q.lock && (isOpen(s) || r)) {
-      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table3 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : (person2 ? "Hire " : "Build ") + name.toLowerCase();
+      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table3 ? r ? "Upgrade table" : "Build table" : lot2 ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : (person2 ? "Hire " : "Build ") + name.toLowerCase();
       card(
         host,
         next,
@@ -3763,12 +4247,12 @@
   }
   var streetOpen = (p) => cityRank(p) >= streetRank;
   var strollOpen = (p) => runtime.sandbox || streetOpen(p);
-  var unit = (p) => Math.max(20, ...p.shops.map((s) => orderValue(p, s)));
+  var unit2 = (p) => Math.max(20, ...p.shops.map((s) => orderValue(p, s)));
   var tidy = (n) => n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 50) * 50;
   function choices(p) {
     const lv = level2(p), open = p.shops.filter((s) => s.server !== false && s.cooks);
     const list = [
-      ["sales", tidy(unit(p) * (8 + lv * 0.8))],
+      ["sales", tidy(unit2(p) * (8 + lv * 0.8))],
       ["vip", 2 + Math.floor(lv / 8)]
     ];
     if (open.some((s) => s.tables.some((r) => r < 4))) list.push(["build", 2]);
@@ -3786,12 +4270,12 @@
     c.seen = [];
     const list = choices(p), start = [...day].reduce((n, ch) => n * 7 + ch.charCodeAt(0), 0) % list.length;
     const picks = [["orders", 8 + 2 * level2(p)], list[start], list[(start + 1) % list.length]];
-    c.tasks = picks.map(([key2, need]) => ({ key: key2, need, from: stats[key2](p), reward: tidy(unit(p) * 3) }));
+    c.tasks = picks.map(([key2, need]) => ({ key: key2, need, from: stats[key2](p), reward: tidy(unit2(p) * 3) }));
     return true;
   }
   var taskCount = (p, t) => Math.max(0, Math.min(t.need, stats[t.key](p) - t.from));
   var taskReady = (p, t) => !t.claimed && taskCount(p, t) >= t.need;
-  var cardReward = (p) => tidy(unit(p) * 20);
+  var cardReward = (p) => tidy(unit2(p) * 20);
   function claimTask(p, i) {
     const c = club(p), t = c.tasks[i];
     if (!t || !taskReady(p, t)) return null;
@@ -3813,11 +4297,11 @@
     const tier = club(p).medals[key2] || 0, n = stats[key2](p), need = tiers[tier];
     return { tier, n, need, max: tiers.length, ready: need !== void 0 && n >= need };
   }
-  var medalReward = (p, tier) => tidy(unit(p) * 5 * (tier + 1));
+  var medalReward = (p, tier) => tidy(unit2(p) * 5 * (tier + 1));
   function claimMedal(p, key2) {
-    const row2 = medals.find((m) => m[0] === key2);
-    if (!row2) return 0;
-    const { tier, ready } = medalState(p, row2);
+    const row3 = medals.find((m) => m[0] === key2);
+    if (!row3) return 0;
+    const { tier, ready } = medalState(p, row3);
     if (!ready) return 0;
     const paid = medalReward(p, tier);
     club(p).medals[key2] = tier + 1;
@@ -3839,7 +4323,7 @@
     if (!streetOpen(p) || !toVisit(p).includes(id)) return 0;
     c.seen.push(id);
     c.rounds++;
-    const paid = tidy(unit(p) * 1.5);
+    const paid = tidy(unit2(p) * 1.5);
     p.cash += paid;
     return paid;
   }
@@ -3921,20 +4405,20 @@
     [-1, -1]
   ];
   function makeGrid(test, left, top, w, h) {
-    const cells = new Uint8Array(w * h);
+    const cells2 = new Uint8Array(w * h);
     const coord = (i) => ({ x: left + i % w * 0.5, z: top + Math.floor(i / w) * 0.5 });
     const index = (a) => Math.round((a.x - left) * 2) + w * Math.round((a.z - top) * 2);
-    for (let i = 0; i < cells.length; i++) {
+    for (let i = 0; i < cells2.length; i++) {
       const p = coord(i);
-      if (i % w > 0 && i % w < w - 1 && i >= w && i < cells.length - w && test(p.x, p.z)) cells[i] = 1;
+      if (i % w > 0 && i % w < w - 1 && i >= w && i < cells2.length - w && test(p.x, p.z)) cells2[i] = 1;
     }
     const queue = new Int32Array(w * h), parent = new Int32Array(w * h);
     function closest(a) {
       let id = index(a);
-      if (cells[id] && distance(a, coord(id)) <= 0.36) return id;
+      if (cells2[id] && distance(a, coord(id)) <= 0.36) return id;
       let best = Infinity;
-      for (let i = 0; i < cells.length; i++)
-        if (cells[i]) {
+      for (let i = 0; i < cells2.length; i++)
+        if (cells2[i]) {
           const r = distance(a, coord(i));
           if (r < best) {
             best = r;
@@ -3953,13 +4437,13 @@
           for (let i = -2; i <= 2; i++)
             for (let j = -2; j <= 2; j++) {
               let k = mid + i * w + j;
-              if (cells[k] && distance(o, coord(k)) < gap + 0.085) parent[k] = -2;
+              if (cells2[k] && distance(o, coord(k)) < gap + 0.085) parent[k] = -2;
             }
         }
       parent[start] = start;
       queue[0] = start;
-      let last2 = 1, nearest = start, d = Infinity;
-      for (let t = 0; t < last2; t++) {
+      let last3 = 1, nearest = start, d = Infinity;
+      for (let t = 0; t < last3; t++) {
         let i = queue[t];
         const delta = (i % w - end % w) ** 2 + (Math.floor(i / w) - Math.floor(end / w)) ** 2;
         if (delta < d) {
@@ -3969,11 +4453,11 @@
         if (i === end) break;
         for (const [dx, dz] of dirs) {
           const j = i + dx + dz * w;
-          if (!cells[j] || parent[j] !== -1) continue;
-          if (dx && dz && (!cells[i + dx] || !cells[i + dz * w] || parent[i + dx] === -2 || parent[i + dz * w] === -2))
+          if (!cells2[j] || parent[j] !== -1) continue;
+          if (dx && dz && (!cells2[i + dx] || !cells2[i + dz * w] || parent[i + dx] === -2 || parent[i + dz * w] === -2))
             continue;
           parent[j] = i;
-          queue[last2++] = j;
+          queue[last3++] = j;
         }
       }
       const out = [];
@@ -3997,8 +4481,8 @@
   }
 
   // src/sim/navigation.js
-  function actor(point, kind, id) {
-    return { ...point, kind, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: "Ready" };
+  function actor(point, kind2, id) {
+    return { ...point, kind: kind2, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: "Ready" };
   }
   function face(o, a, dt) {
     let d = a - o.angle;
@@ -4132,10 +4616,10 @@
       if (other === g2 || other.stage !== "leave") continue;
       const n = other.path.length;
       if (n !== 3 && n !== 4) continue;
-      const merge2 = other.path[0];
-      if (distance(other, merge2) >= (n === 4 ? 0.727 : 1.28)) continue;
-      const crossing2 = n === 3 ? Math.abs(g2.x - merge2.x) < 0.01 : Math.abs(g2.z - merge2.z) < 0.01;
-      if (crossing2 && distance({ x, z }, merge2) < 0.8 && distance(g2, merge2) > distance({ x, z }, merge2)) {
+      const merge3 = other.path[0];
+      if (distance(other, merge3) >= (n === 4 ? 0.727 : 1.28)) continue;
+      const crossing2 = n === 3 ? Math.abs(g2.x - merge3.x) < 0.01 : Math.abs(g2.z - merge3.z) < 0.01;
+      if (crossing2 && distance({ x, z }, merge3) < 0.8 && distance(g2, merge3) > distance({ x, z }, merge3)) {
         g2.blocked += dt;
         return false;
       }
@@ -4570,7 +5054,7 @@
   }
   var onSite = (sim, job) => distance(sim.player, siteFor(job).pad) <= 1.05;
   function finishDue(sim) {
-    let changed = false;
+    let changed2 = false;
     const due = sim.p.shops.flatMap(
       (s) => works(s).filter((w) => sim.unlimited || remaining(w, sim.now) <= 0).map((work) => [s, work])
     );
@@ -4584,9 +5068,9 @@
       }
       const opened2 = finishWork(s, work);
       sim.effect("built", job, opened2);
-      changed = true;
+      changed2 = true;
     }
-    return changed;
+    return changed2;
   }
   function workAtSite(sim, dt) {
     var _a, _b;
@@ -4641,13 +5125,13 @@
     };
   }
   function arrivals(sim, sh, people3, dt) {
-    const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge = 11.55 * side;
+    const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge2 = 11.55 * side;
     if (restoring(s, "style")) return;
     sh.spawn -= dt;
     const line = guests.filter((g2) => g2.stage === "queue");
     const settings = demand(sim.p, s);
     if (sh.spawn <= 0 && line.length < settings.line) {
-      const start = spot(v, 12.5, edge);
+      const start = spot(v, 12.5, edge2);
       if (!obstacle(people3, null, start.x, start.z, 1.27)) {
         sh.arrivals = (sh.arrivals || 0) + 1;
         const g2 = actor(start, "guest", sim.seq++);
@@ -4658,7 +5142,7 @@
           vip,
           rate: vip ? vipRate(sim.p, s) : 1,
           angle: -Math.PI / 2,
-          path: [spot(v, vip && s.vipFirst ? 10.8 : 9.95, edge)],
+          path: [spot(v, vip && s.vipFirst ? 10.8 : 9.95, edge2)],
           joined: sim.time
         });
         line.push(g2);
@@ -4673,8 +5157,8 @@
       const fast = g2 === priority;
       const x = fast ? 10.8 : 9.95;
       const goal = spot(v, x, side * (fast ? 6.92 : 8.08 + regular++ * 1.09));
-      if (g2.path.length && g2.path[0].z === v.z + edge) g2.path[0].x = v.x + x;
-      else if (!g2.path.length || g2.path[0].z !== v.z + edge) {
+      if (g2.path.length && g2.path[0].z === v.z + edge2) g2.path[0].x = v.x + x;
+      else if (!g2.path.length || g2.path[0].z !== v.z + edge2) {
         if (Math.hypot(g2.x - goal.x, g2.z - goal.z) > 0.01) g2.path = [goal];
         else g2.path = [];
       }
@@ -4696,10 +5180,10 @@
         g2.seat = i;
         g2.chair = chair;
         g2.side = chairSide(slots, chair);
-        const row2 = aisle(v, i, g2.side);
-        g2.path = [spot(v, x, row2), spot(v, cx, row2), spot(v, cx, z + g2.side * 0.9)];
-        if (side > 0 && row2 >= 6.8)
-          g2.path.unshift(spot(v, 8.55, g2.z - v.z)), g2.path[1] = spot(v, 8.55, row2);
+        const row3 = aisle(v, i, g2.side);
+        g2.path = [spot(v, x, row3), spot(v, cx, row3), spot(v, cx, z + g2.side * 0.9)];
+        if (side > 0 && row3 >= 6.8)
+          g2.path.unshift(spot(v, 8.55, g2.z - v.z)), g2.path[1] = spot(v, 8.55, row3);
         sh.cursor = (i + 1) % 6;
         sh.admitAt = sim.time + Math.max(1.36, (3.8 - 0.37 * s.counter) * demandFactor(sim.p, s));
         break;
@@ -4719,12 +5203,12 @@
     g2.left = sim.time;
     g2.sitting = false;
     g2.blocked = 0;
-    const edge = wcSide(s) * (s.id < 3 ? g2.wc ? 10.83 : 11.4 : g2.wc ? 12.75 : 11.58);
+    const edge2 = wcSide(s) * (s.id < 3 ? g2.wc ? 10.83 : 11.4 : g2.wc ? 12.75 : 11.58);
     g2.path = [
       spot(v, x, aisle(v, i, g2.side)),
       spot(v, -9.9, aisle(v, i, g2.side)),
-      spot(v, -9.9, edge),
-      spot(v, -12.55, edge)
+      spot(v, -9.9, edge2),
+      spot(v, -12.55, edge2)
     ];
   }
   function serve(sim, sh, g2, o) {
@@ -4840,13 +5324,13 @@
   function assign(sim, sh, w) {
     const { s, v, workers } = sh;
     const auto = hasLead(sim.p, s);
-    const count = (kind) => workers.filter((a) => {
+    const count = (kind2) => workers.filter((a) => {
       var _a;
-      return ((_a = a.job) == null ? void 0 : _a.kind) === kind;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind2;
     }).length;
-    const reserved = (kind, i) => workers.some((a) => {
+    const reserved = (kind2, i) => workers.some((a) => {
       var _a;
-      return ((_a = a.job) == null ? void 0 : _a.kind) === kind && a.job.i === i;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind2 && a.job.i === i;
     });
     const can = (role) => auto || s.role === role || s.role === "Service";
     const waiting2 = waitingGuests(sh);
@@ -4854,9 +5338,9 @@
     const needStock = s.stock < Math.max(2, waiting2.length + 1);
     const canStock = auto || s.role === "Stock";
     const deliverable = !restoring(s, "delivery") && !refitting(s, "kitchen") && dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
-    function job(kind, to, i, extra) {
-      w.job = { kind, to, i, ...extra };
-      w.task = jobNames[kind] + (kind === "serve" || kind === "clean" ? i + 1 : "");
+    function job(kind2, to, i, extra) {
+      w.job = { kind: kind2, to, i, ...extra };
+      w.task = jobNames[kind2] + (kind2 === "serve" || kind2 === "clean" ? i + 1 : "");
       w.idle = false;
       w.path = null;
       w.stall = 0;
@@ -4902,12 +5386,12 @@
   }
   function finish2(sim, sh, w) {
     const j = w.job, s = sh.s, v = sh.v;
-    function onward(kind, to) {
-      w.job = { ...j, kind, to, carrying: true };
+    function onward(kind2, to) {
+      w.job = { ...j, kind: kind2, to, carrying: true };
       w.path = null;
       w.since = sim.time;
       w.available = sim.time + 0.18;
-      w.task = jobNames[kind] + (kind === "serve" ? j.i + 1 : "");
+      w.task = jobNames[kind2] + (kind2 === "serve" ? j.i + 1 : "");
     }
     w.reach = sim.time;
     if (j.kind === "mop") {
@@ -5706,8 +6190,8 @@
       }
     return yield* level3(out, 0.05);
   }
-  function* bird(kind) {
-    const random = dice(90 + kind * 13), out = new Float32Array(rate2), notes = 2 + kind % 3;
+  function* bird(kind2) {
+    const random = dice(90 + kind2 * 13), out = new Float32Array(rate2), notes = 2 + kind2 % 3;
     for (let k = 0; k < notes; k++) {
       const at = Math.floor((0.03 + k * 0.17) * rate2), length = Math.floor((0.08 + random() * 0.05) * rate2), from = 2500 + random() * 900, to = from * (0.86 + random() * 0.4);
       let phase = 0;
@@ -5723,7 +6207,7 @@
     const random = dice(big ? 77 : 53), seconds = big ? 3 : 1.9, out = new Float32Array(Math.floor(rate2 * seconds));
     const people3 = big ? 18 : 9;
     for (let i = 0; i < people3; i++) {
-      const at = random() * 0.22, length = (big ? 1.5 : 0.9) + random() * (big ? 0.9 : 0.45), low2 = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
+      const at = random() * 0.22, length = (big ? 1.5 : 0.9) + random() * (big ? 0.9 : 0.45), low3 = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
       const mouth = [
         resonator(560 + wide * 260, 110),
         resonator(1250 + wide * 550, 150),
@@ -5736,7 +6220,7 @@
         if (!(j & 2047)) yield;
         const u = j / n, t = j / rate2;
         const lift2 = 1 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.25) ** 0.7);
-        phase += low2 * lift2 * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate2;
+        phase += low3 * lift2 * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate2;
         const env = Math.min(1, t / 0.09) * (1 - u) ** 0.8;
         const x = soften(2 * (phase % 1) - 1 + (random() - 0.5) * 0.9) * env * gain;
         out[from + j] += mouth[0](x) + 0.75 * mouth[1](x) + 0.3 * mouth[2](x);
@@ -5772,7 +6256,7 @@
     return ((_a = p.mix) == null ? void 0 : _a[key2]) ?? 0.6;
   };
   var beds = { chatter: "people", waves: "sea", traffic: "traffic", crickets: "nature" };
-  var near = (d, reach2) => Math.max(0, 1 - Math.max(0, d) / reach2) ** 2;
+  var near = (d, reach3) => Math.max(0, 1 - Math.max(0, d) / reach3) ** 2;
   function hear(p, shifts, x, z, height) {
     var _a, _b;
     const lift2 = 1 / (1 + Math.max(0, height - 18) / 45);
@@ -5899,7 +6383,7 @@
   }
 
   // src/ui/goals.js
-  var names2 = {
+  var names3 = {
     orders: (n) => "Serve " + n + " meals",
     sales: (n) => "Earn " + money(n) + " in sales",
     vip: (n) => "Serve " + n + " VIP guests",
@@ -5928,10 +6412,10 @@
       element(host, "small", "", "Today\u2019s goals");
       c.tasks.forEach((t, i) => {
         const ready = taskReady(p, t), n = taskCount(p, t);
-        const row2 = element(host, "div", "goal-row" + (t.claimed ? " done" : ready ? " ready" : ""), "");
-        bar(row2, names2[t.key](t.need), n, t.need, t.key === "sales");
+        const row3 = element(host, "div", "goal-row" + (t.claimed ? " done" : ready ? " ready" : ""), "");
+        bar(row3, names3[t.key](t.need), n, t.need, t.key === "sales");
         const b = button(
-          row2,
+          row3,
           t.claimed ? "Claimed" : ready ? "Claim " + money(t.reward) : "Reward " + money(t.reward),
           () => {
             const won = claimTask(p, i);
@@ -5959,15 +6443,15 @@
       );
     } else copy(host, "Daily goals open after 9 orders.");
     element(host, "small", "", "Medals");
-    const rows3 = medals.map((row2) => [row2, medalState(p, row2)]);
+    const rows3 = medals.map((row3) => [row3, medalState(p, row3)]);
     rows3.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
     for (const [[key2, ic, title2], s] of rows3) {
-      const full = s.need === void 0;
+      const full2 = s.need === void 0;
       const el = card(
         host,
         title2 + ' <span class="tiers">' + "\u2605".repeat(s.tier) + "\u2606".repeat(s.max - s.tier) + "</span>",
-        full ? s.n.toLocaleString("en-US") + " \xB7 Complete" : Math.min(s.n, s.need) + " / " + s.need,
-        full ? "Gold" : s.ready ? "Claim " + money(medalReward(p, s.tier)) : money(medalReward(p, s.tier)),
+        full2 ? s.n.toLocaleString("en-US") + " \xB7 Complete" : Math.min(s.n, s.need) + " / " + s.need,
+        full2 ? "Gold" : s.ready ? "Claim " + money(medalReward(p, s.tier)) : money(medalReward(p, s.tier)),
         s.ready ? () => {
           const paid = claimMedal(p, key2);
           if (!paid) return;
@@ -6235,7 +6719,7 @@
   }
 
   // src/ui/street.js
-  var reach = 52;
+  var reach2 = 52;
   var fingers = /* @__PURE__ */ new Map();
   var base = null;
   function pad() {
@@ -6244,7 +6728,7 @@
     el.style.top = base ? base.y + "px" : "";
     el.style.bottom = base ? "auto" : "";
     el.classList.toggle("held", !!base);
-    $("#padKnob").style.transform = "translate(" + interfaceState.stick[0] * reach + "px," + interfaceState.stick[1] * reach + "px)";
+    $("#padKnob").style.transform = "translate(" + interfaceState.stick[0] * reach2 + "px," + interfaceState.stick[1] * reach2 + "px)";
   }
   function streetRelease() {
     fingers.clear();
@@ -6263,7 +6747,7 @@
     const f = fingers.get(e.pointerId);
     if (!f) return;
     if (f.move) {
-      const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach, Math.hypot(dx, dy));
+      const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach2, Math.hypot(dx, dy));
       interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
       pad();
     } else {
@@ -6298,16 +6782,16 @@
       interfaceState.zoom = 0.6;
     };
     $("#enter").onclick = () => {
-      const { nearby: i, place: place3, roof: roof2, ride: ride3 } = interfaceState.walker;
+      const { nearby: i, place: place4, roof: roof2, ride: ride3 } = interfaceState.walker;
       if (ride3) {
         endRide(interfaceState.walker);
         drawStreet(runtime.sim);
-      } else if (roof2 || place3 && roofOf(place3) && placeBuilt(runtime.sim.p.city, place3)) {
+      } else if (roof2 || place4 && roofOf(place4) && placeBuilt(runtime.sim.p.city, place4)) {
         rideLift(interfaceState.walker);
         visuals.angle = interfaceState.walker.angle + Math.PI;
         visuals.reach = void 0;
         drawStreet(runtime.sim);
-      } else if (place3) menu("city", void 0, void 0, "place-" + place3);
+      } else if (place4) menu("city", void 0, void 0, "place-" + place4);
       else if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
     };
   }
@@ -6339,14 +6823,14 @@
     text("streetTask", left ? "Places to visit \xB7 " + left : "All places visited today");
     $("#run").classList.toggle("hot", !!w.run);
     $("#run").setAttribute("aria-pressed", !!w.run);
-    const { place: place3, nearby: near3 } = w, open = place3 && placeBuilt(sim.p.city, place3);
-    $("#enter").hidden = !w.ride && !place3 && near3 < 0;
+    const { place: place4, nearby: near3 } = w, open = place4 && placeBuilt(sim.p.city, place4);
+    $("#enter").hidden = !w.ride && !place4 && near3 < 0;
     $("#run").hidden = $("#pad").hidden = !!w.ride;
     if (w.ride) html("enter", icon("next") + "Arrive now");
     else if (w.roof) html("enter", icon("next") + "Lift down");
-    else if (open && roofOf(place3)) html("enter", icon("open") + "Lift up to " + places[place3].title);
-    else if (place3)
-      html("enter", icon(open ? "open" : "plot") + (open ? "" : "Plot \xB7 ") + places[place3].title);
+    else if (open && roofOf(place4)) html("enter", icon("open") + "Lift up to " + places[place4].title);
+    else if (place4)
+      html("enter", icon(open ? "open" : "plot") + (open ? "" : "Plot \xB7 ") + places[place4].title);
     else if (near3 >= 0) html("enter", icon("open") + "Enter " + sightName(near3));
   }
   function rideList(p) {
@@ -6544,10 +7028,10 @@
     }
     for (let i = 0; i < openingPlan(s).length; i++) {
       const item = openingStep(s, i), done2 = i < s.step, active = i === s.step;
-      const row2 = element(host, "div", "milestone" + (active ? " now" : ""), "");
-      element(row2, "b", "", done2 ? "\u2713" : i + 1);
-      element(row2, "span", "", item.title);
-      element(row2, "strong", "", done2 ? "Done" : active ? "Next" : "");
+      const row3 = element(host, "div", "milestone" + (active ? " now" : ""), "");
+      element(row3, "b", "", done2 ? "\u2713" : i + 1);
+      element(row3, "span", "", item.title);
+      element(row3, "strong", "", done2 ? "Done" : active ? "Next" : "");
     }
     copy(
       host,
@@ -7137,8 +7621,8 @@
     interfaceState.pan = { x: 0, z: 16 };
     interfaceState.wideZoom = 1;
   }
-  function target(pt, mode = "inspect") {
-    interfaceState.mode = mode;
+  function target(pt, mode2 = "inspect") {
+    interfaceState.mode = mode2;
     interfaceState.tracked = pt;
     interfaceState.zoom = 1;
   }
@@ -7559,16 +8043,16 @@
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.25 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.26 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "sound") {
       copy(host, "Sounds also fade as you move away from the sea, the caf\xE9s and the roads.");
       for (const [key2, [name, about]] of Object.entries(sounds)) {
-        const row2 = element(host, "label", "mix");
-        element(row2, "b", "", name);
-        element(row2, "small", "", about);
-        const range = element(row2, "input", "");
+        const row3 = element(host, "label", "mix");
+        element(row3, "b", "", name);
+        element(row3, "small", "", about);
+        const range = element(row3, "input", "");
         Object.assign(range, { type: "range", min: 0, max: 100, step: 5, value: soundMix(p, key2) * 100 });
         range.id = "mix-" + key2;
         range.setAttribute("aria-label", name);
@@ -7937,7 +8421,7 @@
   }
 
   // src/art/urban.js
-  var white2 = 16447983;
+  var white3 = 16447983;
   var blue = 1407915;
   var navy2 = 1588826;
   var red = 15685697;
@@ -7947,7 +8431,7 @@
     const p = group(root, x, 0, z);
     p.scale.setScalar(size2);
     for (let j = -3; j <= 3; j++)
-      box(p, j % 2 ? white2 : [red, mint, sun2][i % 3], j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x = 0.2;
+      box(p, j % 2 ? white3 : [red, mint, sun2][i % 3], j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x = 0.2;
     for (const side of [-1, 1]) cyl(p, wood, side * 1.62, 1.07, 3.82, 0.075, 2.14);
     box(p, wood, 0, 0.4, 3.38, 3.43, 0.83, 1.16);
     for (let k = -3; k <= 3; k++)
@@ -7965,11 +8449,11 @@
     for (let i = -6; i <= 6; i++) box(p, 12814418, i, 0.115, 0, 0.021, 0.01, 10.6);
     box(p, navy2, 0, 1.58, -5.18, 14, 3.17, 0.28);
     for (const x of [-6.9, 6.9]) {
-      box(p, white2, x, 0.85, 0, 0.22, 1.71, 10.52);
+      box(p, white3, x, 0.85, 0, 0.22, 1.71, 10.52);
       for (let j = -2; j <= 2; j++) box(p, blue, x, 1.77, j * 2.07, 0.23, 0.56, 1.89);
     }
     for (const x of [-5.1, -3.2, 3.2, 5.1]) {
-      box(p, white2, x, 1.85, -5, 1.61, 1.74, 0.19);
+      box(p, white3, x, 1.85, -5, 1.61, 1.74, 0.19);
       box(p, blue, x, 1.85, -4.88, 1.47, 1.56, 0.12);
     }
     sign(p, "TAWA  \u2022  HQ", 0, 2.05, -4.83, 4.25, 1.23);
@@ -7978,7 +8462,7 @@
       for (const z of [-2, 2.31]) {
         if (x > 0 && z > 0) continue;
         const u = group(p, x, 0.13, z);
-        box(u, white2, 0, 0.78, 0, 2.57, 0.13, 1.14);
+        box(u, white3, 0, 0.78, 0, 2.57, 0.13, 1.14);
         for (const side of [-1, 1]) box(u, navy2, side * 1.05, 0.38, 0, 0.1, 0.76, 0.85);
         box(u, navy2, 0, 1.36, 0.26, 1.03, 0.64, 0.1);
         box(u, 5823981, 0, 1.36, 0.2, 0.95, 0.54, 0.02);
@@ -7993,10 +8477,10 @@
     for (const x of [2, 3.3, 4.6]) {
       for (const k of [-1, 1]) seat2(p, x, 2.85 + 1.16 * k, -k);
       cyl(p, navy2, x, 0.51, 2.85, 0.085, 0.94);
-      box(p, white2, x, 1.12, 2.85, 0.44, 0.04, 0.56).rotation.y = 0.21;
+      box(p, white3, x, 1.12, 2.85, 0.44, 0.04, 0.56).rotation.y = 0.21;
     }
     for (const x of [-6.1, 6.1]) {
-      cyl(p, white2, x, 0.46, 4.55, 0.37, 0.71, 1.21);
+      cyl(p, white3, x, 0.46, 4.55, 0.37, 0.71, 1.21);
       oval(p, 3775840, x, 1.34, 4.55, 0.43, 0.95);
     }
     bake(p);
@@ -8009,7 +8493,7 @@
   }
 
   // src/art/port.js
-  var white3 = 16775659;
+  var white4 = 16775659;
   var ocean = 1132407;
   var yellow = 16755736;
   var orange = 15683629;
@@ -8021,16 +8505,16 @@
     for (const side of [-1, 1]) {
       box(p, dark, x + side * 1.29, y, z, 0.057, 1.13, 1.16);
       box(p, m, x + side * 1.32, y, z, 0.05, 1.08, 1.11);
-      for (const dz of [-0.36, 0, 0.36]) box(p, white3, x + side * 1.36, y, z + dz, 0.03, 1.03, 0.027);
+      for (const dz of [-0.36, 0, 0.36]) box(p, white4, x + side * 1.36, y, z + dz, 0.03, 1.03, 0.027);
     }
-    box(p, white3, x - 0.88, y + 0.24, z + 0.667, 0.48, 0.22, 0.023);
+    box(p, white4, x - 0.88, y + 0.24, z + 0.667, 0.48, 0.22, 0.023);
   }
   function freighter(p) {
     const ship = group(p);
     for (const [y, h, color] of [
       [0.04, 0.55, orange],
       [0.71, 1, ocean],
-      [1.25, 0.12, white3],
+      [1.25, 0.12, white4],
       [1.36, 0.13, 6913929]
     ]) {
       box(ship, color, 0, y, 0, 13, h, 4.7);
@@ -8039,15 +8523,15 @@
     }
     for (const side of [-1, 1]) {
       for (let x = -6; x < 7; x += 1.2) {
-        cyl(ship, white3, x, 1.63, side * 2.28, 0.036, 0.47);
-        cyl(ship, white3, x, 0.86, side * 2.355, 0.115, 0.06).rotation.x = Math.PI / 2;
+        cyl(ship, white4, x, 1.63, side * 2.28, 0.036, 0.47);
+        cyl(ship, white4, x, 0.86, side * 2.355, 0.115, 0.06).rotation.x = Math.PI / 2;
       }
-      box(ship, white3, 0, 1.87, side * 2.28, 13, 0.047, 0.05);
+      box(ship, white4, 0, 1.87, side * 2.28, 13, 0.047, 0.05);
     }
-    box(ship, white3, 4.65, 2.63, 0, 2.9, 2.48, 3.74);
+    box(ship, white4, 4.65, 2.63, 0, 2.9, 2.48, 3.74);
     box(ship, ocean, 4.63, 3.97, 0, 3.12, 0.69, 4.1);
-    for (const x of [3.1, 4.15, 5.2, 6.18]) box(ship, white3, x, 3.98, 0, 0.08, 0.78, 4.15);
-    box(ship, white3, 4.62, 4.43, 0, 3.52, 0.24, 4.45);
+    for (const x of [3.1, 4.15, 5.2, 6.18]) box(ship, white4, x, 3.98, 0, 0.08, 0.78, 4.15);
+    box(ship, white4, 4.62, 4.43, 0, 3.52, 0.24, 4.45);
     cyl(ship, orange, 5.3, 5.01, 0, 0.57, 1.09);
     cyl(ship, dark, 5.3, 5.56, 0, 0.59, 0.22);
     cyl(ship, steel, 3.73, 5.56, 0, 0.062, 2.53);
@@ -8068,7 +8552,7 @@
       if (i % 3 === 0) cyl(p, dark, i, 0.04, -2.62, 0.42, 0.28).rotation.x = Math.PI / 2;
     }
     for (let k = -3; k <= 3; k++) {
-      box(p, white3, k * 4, 0.333, 6, 0.11, 0.02, 5.7);
+      box(p, white4, k * 4, 0.333, 6, 0.11, 0.02, 5.7);
       box(p, yellow, k * 4, 0.333, 2.2, 3, 0.02, 0.1);
     }
     for (let i = 0; i < 3; i++)
@@ -8086,25 +8570,25 @@
       }
       box(p, yellow, x, 7.67, -1.41, 0.5, 0.56, 14.64);
       box(p, yellow, x, 4.42, 1.85, 0.31, 0.31, 8.15).rotation.x = 0.75 * side;
-      box(p, white3, x, 8.06, -1.38, 0.41, 0.15, 14.57);
+      box(p, white4, x, 8.06, -1.38, 0.41, 0.15, 14.57);
       box(p, yellow, 0, 7.67, side * 6 - 1, 5.4, 0.54, 0.56);
     }
-    box(p, white3, 2.69, 6.33, -1.86, 1.34, 1.84, 1.87);
+    box(p, white4, 2.69, 6.33, -1.86, 1.34, 1.84, 1.87);
     box(p, ocean, 2.69, 6.56, -1.86, 1.38, 0.88, 1.9);
     for (const x of [8, 12]) {
-      cyl(p, white3, x, 2.43, 7, 1.82, 4.24);
+      cyl(p, white4, x, 2.43, 7, 1.82, 4.24);
       for (const y of [0.58, 3.8, 4.31]) cyl(p, orange, x, y, 7, 1.84, 0.16);
       cyl(p, steel, x, 4.83, 7, 1.85, 0.64, 0.3);
       cyl(p, steel, x, 2.84, 5, 0.12, 5);
     }
     cyl(p, steel, 10, 5.3, 5, 0.12, 4.2).rotation.z = Math.PI / 2;
     box(p, ocean, -5, 2, 11, 16, 3.45, 5.3);
-    box(p, white3, -5, 3.82, 11, 16.43, 0.27, 5.58);
+    box(p, white4, -5, 3.82, 11, 16.43, 0.27, 5.58);
     for (let j = -2; j <= 2; j++) {
       const x = j * 3 - 5;
       box(p, steel, x, 4, 11, 2.67, 0.16, 3.82);
       for (let n = -1; n <= 1; n++) box(p, 2129069, x, 4.11, 11 + n * 1.17, 2.48, 0.08, 1.07);
-      box(p, white3, x, 1.66, 13.69, 2.56, 2.68, 0.11);
+      box(p, white4, x, 1.66, 13.69, 2.56, 2.68, 0.11);
       box(p, 4293810, x, 1.6, 13.76, 2.27, 2.48, 0.12);
       for (let y = 1; y < 2.68; y += 0.51) box(p, ocean, x, y, 13.84, 2.26, 0.055, 0.05);
     }
@@ -8122,7 +8606,7 @@
       const g2 = person(root, 2 * k, false, true, k === 1 ? 16020770 : yellow);
       const load2 = group(g2, 0, 1.03, 0.44);
       box(load2, 12943422, 0, 0, 0, 0.57, 0.49, 0.42);
-      box(load2, white3, 0, 0, 0, 0.096, 0.51, 0.44);
+      box(load2, white4, 0, 0, 0, 0.096, 0.51, 0.44);
       bake(load2);
       return { g: g2, load: load2 };
     });
@@ -8162,19 +8646,120 @@
     };
   }
 
+  // src/art/cityset.js
+  var names4 = Object.keys(kinds);
+  var sources = /* @__PURE__ */ new Map();
+  var place3 = new T.Object3D();
+  var last = new T.Vector3(1e6, 0, 0);
+  var houses;
+  var trees;
+  var pools;
+  var changed;
+  var mode;
+  function matrixAt2(x, z, turn, size2) {
+    place3.position.set(x, 0, z);
+    place3.rotation.y = turn;
+    place3.scale.setScalar(size2);
+    place3.updateMatrix();
+    return place3.matrix.clone();
+  }
+  function setBlock(key2, lots4 = [], plants = []) {
+    sources.set(key2, {
+      houses: lots4.map(({ kind: kind2, x, z, turn, colour }) => ({
+        x,
+        z,
+        y: kinds[kind2].floors * 1.6,
+        kind: names4.indexOf(kind2),
+        colour: new T.Color(tones[kinds[kind2].wall][colour % tones[kinds[kind2].wall].length]),
+        at: matrixAt2(x, z, turn * Math.PI / 2, 1),
+        level: -1
+      })),
+      trees: plants.map(([x, z, n = 0, size2 = 1]) => {
+        const k = Math.abs(Math.round(n));
+        return {
+          x,
+          z,
+          y: 4,
+          kind: k % 4,
+          colour: new T.Color(greens[k % 4]),
+          at: matrixAt2(x, z, k * 1.7, size2 * (0.92 + k * 3 % 5 * 0.06)),
+          level: -1
+        };
+      })
+    });
+    changed = true;
+  }
+  function setup(world) {
+    const make = (draw3, max, options) => {
+      const g2 = new T.Group();
+      draw3(g2);
+      return pool(world, bake(g2), max, options);
+    };
+    houses = names4.map(
+      (name) => [0, 1, 2].map((level4) => make((g2) => drawKind(g2, name, level4), 60, { shadows: level4 < 2 }))
+    );
+    trees = [0, 1, 2, 3].map((k) => [
+      make((g2) => realTree(g2, 0, 0, k), 260, { shadows: true }),
+      make((g2) => farTree(g2), 500, { shadows: true, tinted: true })
+    ]);
+    pools = { houses, trees };
+  }
+  function drawSet(world) {
+    if (!pools) setup(world);
+    const street2 = interfaceState.mode === "walk", eye = camera.position;
+    if (mode !== street2) {
+      mode = street2;
+      changed = true;
+      for (const list of houses) list[1].shadows(!street2);
+      for (const list of trees) list[1].shadows(!street2);
+    }
+    if (!changed && eye.distanceTo(last) < 3) return;
+    last.copy(eye);
+    const strong = quality().shadows, near3 = street2 ? strong ? 62 : 40 : 120, leafy = street2 ? strong ? 46 : 28 : 100, dirty = /* @__PURE__ */ new Set();
+    const pick = (o, ends) => {
+      const d = Math.hypot(o.x - eye.x, o.y - eye.y, o.z - eye.z);
+      let level4 = 0;
+      while (level4 < ends.length && d > ends[level4] + (o.level > level4 ? -3 : 3)) level4++;
+      return level4;
+    };
+    for (const [type, ends] of [
+      ["houses", [near3, visuals.radius > 150 ? 420 : 250]],
+      ["trees", [leafy]]
+    ]) {
+      if (changed) for (const list of pools[type]) for (const p of list) dirty.add(p);
+      for (const source of sources.values())
+        for (const o of source[type]) {
+          const level4 = pick(o, ends);
+          if (level4 === o.level) continue;
+          if (o.level >= 0) dirty.add(pools[type][o.kind][o.level]);
+          dirty.add(pools[type][o.kind][level4]);
+          o.level = level4;
+        }
+    }
+    if (!dirty.size) return;
+    for (const type of ["houses", "trees"])
+      for (const source of sources.values())
+        for (const o of source[type]) {
+          const p = pools[type][o.kind][o.level];
+          if (dirty.has(p)) p.add(o.at, o.colour);
+        }
+    for (const p of dirty) p.flush();
+    changed = false;
+  }
+
   // src/art/street.js
   function highStreet(root) {
     const p = group(root, 0, 0, 32.3);
     p.rotation.y = Math.PI;
-    const asphalt = grain("asphalt", "#384452", "#0c1623", 0), mid = 32.3 - highRoad.z, long = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
-    box(p, asphalt, 0, -0.21, mid, long, 0.13, highRoad.half * 2);
-    box(p, 12371389, 0, -0.133, z + 1.35, long, 0.22, 2.7);
+    const asphalt = grain("asphalt", "#384452", "#0c1623", 0), mid = 32.3 - highRoad.z, long2 = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
+    box(p, asphalt, 0, -0.21, mid, long2, 0.13, highRoad.half * 2);
+    box(p, 12371389, 0, -0.133, z + 1.35, long2, 0.22, 2.7);
     for (let j = -124; j <= 124; j++) {
       box(p, j % 2 ? 15905342 : 2569280, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
       if (Math.abs(j) < 48) box(p, 10334121, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);
     }
     for (const side of [-1, 1])
-      box(p, 16379091, 0, -0.133, mid + side * (highRoad.half - 0.4), long, 0.014, 0.09);
+      box(p, 16379091, 0, -0.133, mid + side * (highRoad.half - 0.4), long2, 0.014, 0.09);
     for (let j = -51; j <= 51; j++) box(p, cream, j * 3, -0.129, mid, 1.6, 0.018, 0.13);
     for (const x of [-77, 0, 77])
       for (let k = -3; k <= 3; k++) box(p, 16250078, x, -0.122, mid + k * 1.36, 3, 0.016, 0.66);
@@ -8252,26 +8837,26 @@
     const z = 91;
     for (const at of metroLine.pillars) {
       const x = (at - metroLine.x) / 2;
-      box(p, white2, x, 2, z, 0.62, 4, 0.67);
+      box(p, white3, x, 2, z, 0.62, 4, 0.67);
       box(p, steel, x, 3.74, z, 1, 0.39, 2.14);
     }
     const mid = -metroLine.x / 2;
-    box(p, white2, mid, 4, z, 158, 0.37, 2.58);
+    box(p, white3, mid, 4, z, 158, 0.37, 2.58);
     for (const side of [-1, 1]) box(p, navy2, mid, 4.26, z + 0.55 * side, 158, 0.14, 0.12);
     for (let i = -5; i <= 5; i++) {
       const x = i * 1.47;
-      cyl(p, white2, x, 5.52, 89, 0.1, 3.26);
+      cyl(p, white3, x, 5.52, 89, 0.1, 3.26);
       oval(p, mint, x, 7.04, 90.66, 0.82, 0.39, 2.97);
-      oval(p, white2, x - 0.71, 7.09, 90.66, 0.09, 0.42, 3.02);
+      oval(p, white3, x - 0.71, 7.09, 90.66, 0.09, 0.42, 3.02);
     }
     sign(p, "CENTRAL", 0, 6.79, 93.65, 5.52, 1.05);
     const train = group(moving2);
     for (let i = -1; i <= 1; i++) {
       const x = i * 6.83;
-      box(train, white2, x, 1, 0, 6.68, 1.87, 1.89);
+      box(train, white3, x, 1, 0, 6.68, 1.87, 1.89);
       box(train, blue, x, 0.58, 0, 6.69, 0.22, 1.96);
       for (let j = -3; j <= 3; j++) box(train, navy2, x + j * 0.92, 1.27, 0, 0.84, 0.71, 1.96);
-      if (i) oval(train, white2, x + i * 3.18, 0.98, 0, 1.61, 0.93, 0.95);
+      if (i) oval(train, white3, x + i * 3.18, 0.98, 0, 1.61, 0.93, 0.95);
     }
     bake(train);
     return (t) => {
@@ -8281,13 +8866,13 @@
   function terminal(p, moving2) {
     box(p, 10663613, 0, -0.14, 106, 77, 0.31, 25.6);
     box(p, 3950684, 0, 0.04, 110, 76, 0.051, 6);
-    for (let i = -11; i <= 11; i++) box(p, white2, i * 2.96, 0.08, 110, 1.73, 0.021, 0.137);
+    for (let i = -11; i <= 11; i++) box(p, white3, i * 2.96, 0.08, 110, 1.73, 0.021, 0.137);
     for (const side of [-1, 1]) {
-      box(p, white2, 0, 0.082, 110 + side * 2.77, 76, 0.013, 0.11);
-      for (let i = -4; i <= 4; i++) box(p, white2, 34 * side, 0.096, 110 + i * 0.55, 2, 0.022, 0.22);
+      box(p, white3, 0, 0.082, 110 + side * 2.77, 76, 0.013, 0.11);
+      for (let i = -4; i <= 4; i++) box(p, white3, 34 * side, 0.096, 110 + i * 0.55, 2, 0.022, 0.22);
       for (const x of [13, 20, 27]) {
         const u = group(p, x * side, 0, 98);
-        box(u, white2, 0, 1.6, 0, 6, 3.2, 6.3);
+        box(u, white3, 0, 1.6, 0, 6, 3.2, 6.3);
         box(u, navy2, 0, 1.4, 3.16, 5.12, 2.75, 0.05);
         oval(u, blue, 0, 3.21, 0, 3.17, 0.97, 3.38);
         box(p, sun2, x * side, 0.08, 105.4, 0.13, 0.03, 8.6);
@@ -8295,39 +8880,39 @@
     }
     for (let i = -2; i <= 2; i++) {
       box(p, blue, i * 3, 2, 99, 2.89, 4, 7 - Math.abs(i));
-      oval(p, white2, i * 3, 4, 99, 2.71, 0.58, 5 - Math.abs(i));
+      oval(p, white3, i * 3, 4, 99, 2.71, 0.58, 5 - Math.abs(i));
     }
-    cyl(p, white2, 8, 4, 101, 1.14, 8, 0.7);
+    cyl(p, white3, 8, 4, 101, 1.14, 8, 0.7);
     cyl(p, navy2, 8, 8.32, 101, 1.63, 1.59, 1.25);
-    cyl(p, white2, 8, 9.2, 101, 2.17, 0.28);
+    cyl(p, white3, 8, 9.2, 101, 2.17, 0.28);
     cyl(p, steel, 8, 10, 101, 0.09, 2);
     oval(p, red, 8, 11, 101, 0.19, 0.21);
     for (let i = -2; i <= 2; i++) {
       const z = 102.52 - Math.abs(i) * 0.5;
-      for (const dx of [-0.94, 0, 0.94]) box(p, white2, i * 3 + dx, 1.96, z, 0.079, 3.92, 0.09);
+      for (const dx of [-0.94, 0, 0.94]) box(p, white3, i * 3 + dx, 1.96, z, 0.079, 3.92, 0.09);
       for (const y of [1.22, 2.41, 3.67]) box(p, 7785962, i * 3, y, z, 2.94, 0.09, 0.09);
       oval(p, 3192795, i * 3, 4.43, 99, 1.27, 0.28, 3.44 - Math.abs(i) * 0.53);
     }
     sign(p, "BAY AIRPORT", 0, 3.78, 104.16, 7, 1.36);
     for (const side of [-1, 1]) {
-      for (let i = 0; i < 10; i++) box(p, white2, side * 30, 0.093, 107.85 + i * 0.47, 2, 0.04, 0.27);
+      for (let i = 0; i < 10; i++) box(p, white3, side * 30, 0.093, 107.85 + i * 0.47, 2, 0.04, 0.27);
       for (let i = 0; i < 7; i++) {
         const x = side * (10 + i * 4);
-        cyl(p, white2, x, 0.48, 115.1, 0.071, 0.96);
+        cyl(p, white3, x, 0.48, 115.1, 0.071, 0.96);
         oval(p, sun2, x, 0.98, 115.1, 0.15, 0.1);
       }
       for (const x of [13, 20, 27]) {
         for (let j = -2; j <= 2; j++) box(p, steel, x * side + j, 1.42, 101.22, 0.05, 2.81, 0.08);
-        box(p, white2, x * side, 2.79, 101.28, 5.41, 0.16, 0.16);
+        box(p, white3, x * side, 2.79, 101.28, 5.41, 0.16, 0.16);
       }
     }
     const plane = group(moving2);
-    oval(plane, white2, 0, 0, 0, 6, 0.94, 0.97);
+    oval(plane, white3, 0, 0, 0, 6, 0.94, 0.97);
     oval(plane, navy2, 4.72, 0.32, 0, 0.65, 0.39, 0.61);
     for (let j = -4; j <= 4; j++)
       box(plane, blue, j * 0.76, 0.21, 0, 0.33, 0.4, 1.91 - 0.058 * Math.abs(j));
     for (const side of [-1, 1]) {
-      box(plane, white2, -0.79, 0, side * 3.23, 1.73, 0.24, 5.83).rotation.y = -side * 0.37;
+      box(plane, white3, -0.79, 0, side * 3.23, 1.73, 0.24, 5.83).rotation.y = -side * 0.37;
       box(plane, red, -4.28, 0.43, side * 1.4, 1.05, 0.18, 2.51).rotation.y = -side * 0.41;
       cyl(plane, red, -0.42, -0.53, side * 2.64, 0.49, 1.85).rotation.z = Math.PI / 2;
       cyl(plane, navy2, 0.53, -0.53, side * 2.64, 0.37, 0.09).rotation.z = Math.PI / 2;
@@ -8356,14 +8941,14 @@
     p.add(m);
     return g2;
   }
-  var half2 = (x) => x === centre.x ? boulevard : street;
+  var half3 = (x) => x === centre.x ? boulevard : street;
   function zebra(p, x, z, along, width) {
     const n = Math.floor(width / 1.3);
     for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * 1.3;
       box(
         p,
-        white2,
+        white3,
         x + (along ? u : 0),
         -0.066,
         z + (along ? 0 : u),
@@ -8374,8 +8959,8 @@
     }
   }
   function lamp(p, x, z, dx = 0, dz = 0) {
-    cyl(p, navy2, x, 2.7, z, 0.1, 5.4);
-    cyl(p, navy2, x, 0.2, z, 0.2, 0.4);
+    box(p, navy2, x, 2.7, z, 0.15, 5.4, 0.15);
+    box(p, navy2, x, 0.2, z, 0.34, 0.4, 0.34);
     box(
       p,
       navy2,
@@ -8397,10 +8982,10 @@
   }
   function palm(p, x, z, n = 0) {
     const h = 4.6 + n % 3 * 0.7;
-    cyl(p, 10120003, x, h / 2, z, 0.2, h, 0.6);
+    box(p, 10120003, x, h / 2, z, 0.26, h, 0.26);
     for (let i = 0; i < 7; i++) {
       const a = i * 2 * Math.PI / 7 + n;
-      oval(
+      gem(
         p,
         i % 2 ? 3122010 : 5750092,
         x + Math.cos(a) * 0.95,
@@ -8421,7 +9006,7 @@
         const k = (i + 0.5) / n;
         box(
           p,
-          white2,
+          white3,
           x0 + (x1 - x0) * k,
           -0.068,
           z0 + (z1 - z0) * k,
@@ -8441,21 +9026,21 @@
         const k = ((i + 0.5) / n - 0.5) * (l - 2);
         palm(p, u + (flat ? k : 0), t + (flat ? 0 : k), i);
         for (const s of [-1.6, 1.6])
-          oval(
+          gem(
             p,
             [red, sun2, 14904272][i % 3],
             u + (flat ? k + s : 0),
             0.2,
             t + (flat ? 0 : k + s),
-            0.5,
-            0.2,
-            0.4
+            0.3,
+            0.24,
+            0.3
           );
       }
     };
     const gap2 = (cx, cz, away2) => {
       if (cx === centre.x && cz === centre.z) return 32;
-      return (away2 ? half2(cx) : cz === centre.z ? boulevard : street) + 4.4;
+      return (away2 ? half3(cx) : cz === centre.z ? boulevard : street) + 4.4;
     };
     for (const cx of columns)
       for (const [i, cz] of rows.entries()) {
@@ -8469,17 +9054,17 @@
       }
     for (const cx of columns)
       for (const cz of rows) {
-        const ring2 = cx === centre.x && cz === centre.z, w = cz === centre.z ? boulevard : street, dx = ring2 ? 27 : half2(cx) + 1.9, dz = ring2 ? 27 : w + 1.9;
+        const ring2 = cx === centre.x && cz === centre.z, w = cz === centre.z ? boulevard : street, dx = ring2 ? 27 : half3(cx) + 1.9, dz = ring2 ? 27 : w + 1.9;
         if (cx + dx < x) zebra(p, cx + dx, cz, false, w * 2);
         if (cx - dx > -x) zebra(p, cx - dx, cz, false, w * 2);
-        zebra(p, cx, cz - dz, true, half2(cx) * 2);
-        if (cz + dz < bottom) zebra(p, cx, cz + dz, true, half2(cx) * 2);
+        zebra(p, cx, cz - dz, true, half3(cx) * 2);
+        if (cz + dz < bottom) zebra(p, cx, cz + dz, true, half3(cx) * 2);
       }
     for (let i = 0; i < 28; i++) {
       const a = i * Math.PI / 14;
       box(
         p,
-        white2,
+        white3,
         circus.lane * Math.cos(a),
         -0.068,
         centre.z + circus.lane * Math.sin(a),
@@ -8489,9 +9074,12 @@
       ).rotation.y = -a;
     }
   }
+  function plant(g2, x, z, n = 0, size2 = 1) {
+    (g2.userData.trees ??= []).push([x, z, n, size2]);
+  }
   function streetTree(p, x, z, n) {
     box(p, 9071178, x, 0.02, z, 1.2, 0.03, 1.2);
-    realTree(p, x, z, n);
+    plant(p, x, z, n);
   }
   function pad2(p, b, ground2) {
     const made2 = [
@@ -8518,16 +9106,16 @@
     return () => made2.forEach((g2) => g2.dispose());
   }
   function buildings(g2, key2) {
-    const { buildings: list, roof: top } = grounds[key2];
+    const { buildings: list = [], roof: top } = grounds[key2];
     for (const [n, spec] of list.entries())
       building(g2, spec, { n: n + key2.length, open: !!top && spec[0] === top.x && spec[1] === top.z });
   }
   function table(p, x, y, z, c = red, n = 0) {
     const g2 = group(p, x, y, z);
-    cyl(g2, white2, 0, 0.74, 0, 0.55, 0.07);
+    cyl(g2, white3, 0, 0.74, 0, 0.55, 0.07);
     cyl(g2, navy2, 0, 1.3, 0, 0.05, 2.6);
     cyl(g2, c, 0, 2.55, 0, 1.5, 0.62, 0.06);
-    cyl(g2, white2, 0, 2.23, 0, 1.53, 0.07);
+    cyl(g2, white3, 0, 2.23, 0, 1.53, 0.07);
     for (let i = 0; i < 3; i++) {
       const a = i * 2 * Math.PI / 3 + n;
       box(g2, wood, Math.cos(a) * 1.02, 0.42, Math.sin(a) * 1.02, 0.44, 0.09, 0.44);
@@ -8538,7 +9126,7 @@
   function lights(p, x0, y0, z0, x1, z1, n = 12) {
     for (let i = 0; i <= n; i++) {
       const k = i / n;
-      oval(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
+      gem(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
     }
   }
   function roofCafe(p, r, c, name) {
@@ -8548,28 +9136,28 @@
       box(p, 11893060, x + i * (w - 1) / 11, y + 0.018, z, 0.04, 0.02, d - 0.5);
     for (const s of [-1, 1]) {
       box(p, 10149104, x, y + 0.55, z + s * d / 2, w, 0.9, 0.06);
-      box(p, white2, x, y + 1.04, z + s * d / 2, w, 0.09, 0.14);
+      box(p, white3, x, y + 1.04, z + s * d / 2, w, 0.09, 0.14);
       box(p, 10149104, x + s * w / 2, y + 0.55, z, 0.06, 0.9, d);
-      box(p, white2, x + s * w / 2, y + 1.04, z, 0.14, 0.09, d);
+      box(p, white3, x + s * w / 2, y + 1.04, z, 0.14, 0.09, d);
       for (const t of [-1, 1]) cyl(p, navy2, x + s * w / 2, y + 2.4, z + t * d / 2, 0.09, 4.8);
       lights(p, x - w / 2, y + 4.7, z + s * d / 2, x + w / 2, z + s * d / 2, 18);
       lights(p, x + s * w / 2, y + 4.7, z - d / 2, x - s * w / 2, z + d / 2, 18);
       for (let i = -1; i <= 1; i++) {
-        box(p, white2, x + i * 5.4 + s, y + 0.3, z + d / 2 - 0.7, 1.7, 0.6, 0.6);
+        box(p, white3, x + i * 5.4 + s, y + 0.3, z + d / 2 - 0.7, 1.7, 0.6, 0.6);
         oval(p, 3516500, x + i * 5.4 + s, y + 0.75, z + d / 2 - 0.7, 0.85, 0.35, 0.34);
       }
     }
     const back = z - d / 2 + 1.6;
     box(p, wood, x, y + 0.55, back + 0.7, 6, 1.1, 0.8);
-    box(p, white2, x, y + 1.13, back + 0.7, 6.2, 0.09, 1);
+    box(p, white3, x, y + 1.13, back + 0.7, 6.2, 0.09, 1);
     box(p, navy2, x, y + 1.5, back - 0.9, 6.2, 3, 0.2);
     for (let i = -3; i <= 3; i++)
-      box(p, i % 2 ? white2 : c, x + i * 0.9, y + 3, back + 0.2, 0.9, 0.14, 2.5).rotation.x = 0.2;
+      box(p, i % 2 ? white3 : c, x + i * 0.9, y + 3, back + 0.2, 0.9, 0.14, 2.5).rotation.x = 0.2;
     for (const u of [-2, 0, 2]) cyl(p, steel, x + u, y + 1.4, back + 0.6, 0.18, 0.45);
     sign(p, name, x, y + 4.1, back, 7.5, 1.3);
     roofTables(r).forEach(([u, t], i) => table(p, x + u, y, z + t, i % 2 ? c : sun2, i));
   }
-  var garden = (g2, points2) => points2.forEach(([x, z, size2], i) => realTree(g2, x, z, i, size2));
+  var garden = (g2, points2) => points2.forEach(([x, z, size2], i) => plant(g2, x, z, i + Math.round(x), size2));
   function lift(g2, z) {
     box(g2, 14725196, 0, 1.6, z, 3, 3.2, 0.3);
     for (const u of [-0.62, 0.62]) box(g2, 12447482, u, 1.45, z + 0.1, 1.12, 2.6, 0.2);
@@ -8586,42 +9174,44 @@
     office(g2) {
       buildings(g2, "office");
       garden(g2, [
-        [-9.5, 23],
-        [9.5, 22.6],
-        [9.6, 0],
-        [-9.6, 1]
+        [-10.5, 21],
+        [7.4, 4],
+        [7.8, 0],
+        [-11.4, 9]
       ]);
-      bench(g2, 9.2, 5, -Math.PI / 2);
-      bench(g2, 9.2, 9, -Math.PI / 2);
+      bench(g2, 8.4, 9, -Math.PI / 2);
+      bench(g2, -11, 14, Math.PI / 2);
     },
     homes(g2) {
       buildings(g2, "homes");
       garden(g2, [
-        [-7, -6],
-        [1, -9],
-        [9, -4],
-        [20, -3],
-        [22, 4],
-        [2, 3],
-        [12, 4]
+        [-11, -9],
+        [-11, 8],
+        [2, -10],
+        [11, 9],
+        [0, 8],
+        [11, -10],
+        [19, -21]
       ]);
-      box(g2, 15778426, 13, 0.03, -3, 9, 0.03, 7);
-      for (const x of [10.6, 13.4]) cyl(g2, red, x, 1.2, -3, 0.06, 2.4);
-      box(g2, red, 12, 2.4, -3, 3, 0.1, 0.1);
-      box(g2, sun2, 12, 0.6, -3, 0.6, 0.06, 0.3);
-      box(g2, mint, 16, 1, -3, 0.7, 0.08, 3).rotation.x = 0.6;
-      bench(g2, 4, -4, Math.PI / 2);
+      box(g2, 15778426, 4, 0.03, -1, 11, 0.03, 9);
+      for (const x of [0.6, 3.4]) box(g2, red, x, 1.2, -1, 0.12, 2.4, 0.12);
+      box(g2, red, 2, 2.4, -1, 3, 0.1, 0.1);
+      box(g2, sun2, 2, 0.6, -1, 0.6, 0.06, 0.3);
+      box(g2, mint, 7, 1, -1, 0.7, 0.08, 3).rotation.x = 0.6;
+      bench(g2, -4, -1, Math.PI / 2);
+      bench(g2, 4, 5, Math.PI);
     },
     market(g2) {
       buildings(g2, "market");
       grounds.market.stalls.forEach(([x, z], i) => stall(g2, x, z, i, 1.12));
-      sign(g2, "MARKET ROW", 0, 7.4, 25.2, 9, 1.7);
+      sign(g2, "MARKET ROW", -18, 6.4, 25.9, 9, 1.7);
       garden(g2, [
-        [-21, 3],
-        [-13, 4],
-        [-3, 5.4],
-        [6, 5.4],
-        [22, -20]
+        [-13, -21],
+        [2, -21],
+        [-22, -8],
+        [-14, -3],
+        [12, -9],
+        [12, 9]
       ]);
     },
     corner(g2) {
@@ -8631,8 +9221,8 @@
       cyl(g2, 8378606, x, 1.9, z, r - 0.12, 2.4);
       for (let i = 0; i < 16; i++) {
         const a = i * Math.PI / 8, u = Math.cos(a), t = Math.sin(a);
-        box(g2, white2, x + u * r, 1.9, z + t * r, 0.2, 2.6, 0.2).rotation.y = -a;
-        box(g2, i % 2 ? white2 : red, x + u * (r + 0.7), 3.2, z + t * (r + 0.7), 2, 0.14, 2.3).rotation.set(
+        box(g2, white3, x + u * r, 1.9, z + t * r, 0.2, 2.6, 0.2).rotation.y = -a;
+        box(g2, i % 2 ? white3 : red, x + u * (r + 0.7), 3.2, z + t * (r + 0.7), 2, 0.14, 2.3).rotation.set(
           0,
           -a,
           -0.22,
@@ -8643,14 +9233,14 @@
       cyl(g2, 8378606, x, 5, z, r + 0.05, 1.7);
       for (let i = 0; i < 12; i++) {
         const a = i * Math.PI / 6;
-        box(g2, white2, x + Math.cos(a) * r, 5, z + Math.sin(a) * r, 0.3, 1.9, 0.3).rotation.y = -a;
+        box(g2, white3, x + Math.cos(a) * r, 5, z + Math.sin(a) * r, 0.3, 1.9, 0.3).rotation.y = -a;
       }
-      cyl(g2, white2, x, 6.75, z, r + 0.3, 0.35);
+      cyl(g2, white3, x, 6.75, z, r + 0.3, 0.35);
       cyl(g2, 1409146, x, 7.7, z, r - 0.2, 1.7, 0.3);
-      cyl(g2, white2, x, 9.4, z, 0.95, 1.7, 1.3);
+      cyl(g2, white3, x, 9.4, z, 0.95, 1.7, 1.3);
       cyl(g2, 8013094, x, 10.2, z, 1.16, 0.12);
-      for (const y of [9, 9.8]) box(g2, white2, x + 1.5, y, z, 0.8, 0.22, 0.24);
-      box(g2, white2, x + 1.9, 9.4, z, 0.22, 1, 0.24);
+      for (const y of [9, 9.8]) box(g2, white3, x + 1.5, y, z, 0.8, 0.22, 0.24);
+      box(g2, white3, x + 1.9, 9.4, z, 0.22, 1, 0.24);
       sign(g2, "CORNER CAF\xC9", x, 4, z + r + 1.8, 6, 1.1);
       grounds.corner.tables.forEach(([u, t], i) => table(g2, u, 0, t, i % 2 ? sun2 : red, i));
     },
@@ -8661,7 +9251,7 @@
       for (let i = 0; i < 16; i++) {
         const a = i * 2.4, r = 1.6 + i % 6 * 1.1, x = 11 + Math.cos(a) * r, z = -7 + Math.sin(a) * r;
         cyl(g2, 3120469, x, 0.23, z, 0.5, 0.05);
-        if (i % 2) oval(g2, 16748480, x, 0.36, z, 0.22, 0.2);
+        if (i % 2) gem(g2, 16748480, x, 0.36, z, 0.22, 0.2);
       }
       cyl(g2, 9067835, -12, 3.2, -5, 1.6, 6.4, 0.7);
       for (let i = 0; i < 11; i++) {
@@ -8672,9 +9262,9 @@
       oval(g2, 8178512, -12, 10, -5, 5.4, 2.9);
       const [u, t] = [-13, 17];
       box(g2, 1603692, u, 0.6, t, 3.4, 1.2, 2.2);
-      box(g2, white2, u, 1.24, t, 3.6, 0.1, 2.5);
+      box(g2, white3, u, 1.24, t, 3.6, 0.1, 2.5);
       for (const a of [-1.5, 1.5]) for (const b of [-0.9, 0.9]) cyl(g2, wood, u + a, 1.6, t + b, 0.07, 2.4);
-      for (let i = -3; i <= 3; i++) box(g2, i % 2 ? white2 : sun2, u + i * 0.56, 2.85, t, 0.56, 0.16, 3);
+      for (let i = -3; i <= 3; i++) box(g2, i % 2 ? white3 : sun2, u + i * 0.56, 2.85, t, 0.56, 0.16, 3);
       sign(g2, "CHAI", u, 3.4, t + 1.3, 2.6, 0.8);
       bench(g2, 11, 4.6, Math.PI);
       bench(g2, 5, 4, 2.6);
@@ -8706,8 +9296,9 @@
         [22.6, 20],
         [-22.6, 8],
         [22.6, 8],
-        [-10, -6],
-        [10, -6]
+        [-9, -6],
+        [0, -6],
+        [9, -6]
       ]);
     },
     maidan(g2) {
@@ -8717,9 +9308,9 @@
       for (const s of [-1, 1])
         for (const u of [-0.11, 0, 0.11]) cyl(g2, wood, u, 0.36, 3.4 + s * 10, 0.03, 0.72);
       for (let i = 0; i < 4; i++)
-        box(g2, i % 2 ? white2 : 3111369, 0, 0.3 + i * 0.3, -19.4 - i * 1.1, 29, 0.6 * (i + 1), 1.1);
+        box(g2, i % 2 ? white3 : 3111369, 0, 0.3 + i * 0.3, -19.4 - i * 1.1, 29, 0.6 * (i + 1), 1.1);
       for (let i = -7; i <= 7; i++)
-        box(g2, i % 2 ? white2 : red, i * 2, 5, -21.4, 2, 0.14, 6).rotation.x = 0.14;
+        box(g2, i % 2 ? white3 : red, i * 2, 5, -21.4, 2, 0.14, 6).rotation.x = 0.14;
       for (const u of [-14.4, 0, 14.4]) cyl(g2, navy2, u, 2.5, -23.6, 0.12, 5);
       for (const s of [-1, 1])
         for (const z of [-21, 22]) {
@@ -8740,7 +9331,7 @@
       for (let i = -7; i <= 7; i++) box(c, 8378606, i * 1.15, 0.8, 7.1, 0.95, 1.5, 0.2);
       box(c, 16732013, 0, 2.9, 8, 20, 0.7, 3);
       for (let i = -14; i <= 14; i++) box(c, bulb, i * 0.7, 2.7, 9.52, 0.16, 0.16, 0.1);
-      box(c, white2, 0, 6.2, 7.2, 15, 3.4, 0.3);
+      box(c, white3, 0, 6.2, 7.2, 15, 3.4, 0.3);
       sign(c, "STARLIGHT CINEMA", 0, 6.2, 7.9, 14, 2.6);
       for (const s of [-1, 1]) {
         box(c, 16765502, s * 11, 5.5, 7.2, 2, 8, 0.6);
@@ -8758,12 +9349,12 @@
         const o = group(g2, x, 0, z);
         if (w < 4) o.rotation.y = Math.PI / 2;
         box(o, colors2[i], 0, 1.75, 0, 6, 2.5, 2.5);
-        box(o, white2, 0, 2.95, 0, 6.1, 0.3, 2.6);
-        box(o, white2, -0.5, 1.95, 1.2, 3.4, 1.15, 0.16);
+        box(o, white3, 0, 2.95, 0, 6.1, 0.3, 2.6);
+        box(o, white3, -0.5, 1.95, 1.2, 3.4, 1.15, 0.16);
         box(o, 3352863, -0.5, 1.95, 1.27, 3.1, 0.95, 0.1);
         box(o, 10149104, 2.7, 2, 0, 0.8, 1, 2.2);
         for (let j = -2; j <= 2; j++)
-          box(o, j % 2 ? white2 : colors2[i], -0.5 + j * 0.7, 2.75, 1.95, 0.7, 0.1, 1.5).rotation.x = 0.25;
+          box(o, j % 2 ? white3 : colors2[i], -0.5 + j * 0.7, 2.75, 1.95, 0.7, 0.1, 1.5).rotation.x = 0.25;
         for (const u of [-1.9, 1.9]) cyl(o, 1843494, u, 0.45, 0, 0.45, 2.55).rotation.x = Math.PI / 2;
         shadow(o, 0, 0, 8, 4.4);
       });
@@ -8789,25 +9380,23 @@
       roofCafe(g2, r, 2785232, "SKY LOUNGE");
       lift(g2, front + 0.2);
       box(g2, 16050902, 0, 0.04, -14, 24, 0.06, 14);
-      box(g2, white2, 0, 0.16, -14, 18, 0.3, 9);
+      box(g2, white3, 0, 0.16, -14, 18, 0.3, 9);
       box(g2, 2934762, 0, 0.3, -14, 17, 0.06, 8);
       for (let i = -4; i <= 4; i++) {
-        box(g2, i % 2 ? white2 : 16765502, i * 2.4, 0.35, -20, 0.7, 0.12, 1.8);
-        box(g2, i % 2 ? white2 : 16765502, i * 2.4, 0.6, -20.8, 0.7, 0.1, 0.7).rotation.x = 0.7;
+        box(g2, i % 2 ? white3 : 16765502, i * 2.4, 0.35, -20, 0.7, 0.12, 1.8);
+        box(g2, i % 2 ? white3 : 16765502, i * 2.4, 0.6, -20.8, 0.7, 0.1, 0.7).rotation.x = 0.7;
       }
       garden(g2, [
-        [-20, -20],
-        [-16, -9],
-        [20, -20],
-        [16, -9],
-        [-24.4, 0],
-        [24.4, 0],
+        [-24.4, -6],
+        [24.4, -6],
+        [-24.4, 1],
+        [24.4, 1],
         [-24.4, 14],
         [24.4, 14]
       ]);
     }
   };
-  var { rooftop: low, hotel: high } = { rooftop: grounds.rooftop.roof, hotel: grounds.hotel.roof };
+  var { rooftop: low2, hotel: high } = { rooftop: grounds.rooftop.roof, hotel: grounds.hotel.roof };
   var people = {
     corner: [
       [-20.2, 0, 5.8, 2.4],
@@ -8815,9 +9404,9 @@
       [-2.2, 0, 13.4, -1]
     ],
     rooftop: [
-      [-3, low.y, low.z + 5, 0.6],
-      [3, low.y, low.z - 5.6, Math.PI],
-      [5, low.y, low.z + 4, -0.8]
+      [-3, low2.y, low2.z + 5, 0.6],
+      [3, low2.y, low2.z - 5.6, Math.PI],
+      [5, low2.y, low2.z + 4, -0.8]
     ],
     trucks: [
       [-18, 0, -3.4, Math.PI],
@@ -8898,7 +9487,7 @@
       if (state === "works") return works2(g2, 9, 9);
       for (let i = 0; i < 6; i++) {
         const a = i * Math.PI / 3 + 0.5;
-        realTree(g2, Math.cos(a) * 8, Math.sin(a) * 8, i, 0.8);
+        plant(g2, Math.cos(a) * 8, Math.sin(a) * 8, i, 0.8);
       }
       return board(g2, "Fountain Square", 5);
     }
@@ -8916,14 +9505,14 @@
         0.7
       ).rotation.y = -a;
     }
-    cyl(g2, white2, 0, 0.45, 0, 6, 0.9);
+    cyl(g2, white3, 0, 0.45, 0, 6, 0.9);
     cyl(g2, 14933195, 0, 0.92, 0, 6.15, 0.08);
     cyl(g2, 2934762, 0, 0.96, 0, 5.6, 0.06);
-    cyl(g2, white2, 0, 1.8, 0, 0.9, 2.4, 0.75);
-    cyl(g2, white2, 0, 2.95, 0, 2.2, 0.55, 1.45);
+    cyl(g2, white3, 0, 1.8, 0, 0.9, 2.4, 0.75);
+    cyl(g2, white3, 0, 2.95, 0, 2.2, 0.55, 1.45);
     cyl(g2, 2934762, 0, 3.24, 0, 2.95, 0.06);
-    cyl(g2, white2, 0, 4, 0, 0.5, 1.8, 0.75);
-    cyl(g2, white2, 0, 4.9, 0, 1.05, 0.4, 1.5);
+    cyl(g2, white3, 0, 4, 0, 0.5, 1.8, 0.75);
+    cyl(g2, white3, 0, 4.9, 0, 1.05, 0.4, 1.5);
     cyl(g2, 2934762, 0, 5.12, 0, 1.4, 0.05);
     cyl(g2, 16037690, 0, 5.8, 0, 0.16, 1.3);
     cyl(g2, 16037690, 0, 6.5, 0, 0.7, 0.16, 1.2);
@@ -8932,7 +9521,7 @@
       bench(g2, Math.cos(a) * 8, Math.sin(a) * 8, Math.PI / 2 - a);
       if (i % 2) palm(g2, x, z, i);
       else {
-        cyl(g2, white2, x, 0.3, z, 0.8, 0.6, 1.2);
+        cyl(g2, white3, x, 0.3, z, 0.8, 0.6, 1.2);
         oval(g2, [red, sun2, 14904272, 16747069][i / 2], x, 0.75, z, 0.95, 0.4);
       }
     }
@@ -8967,14 +9556,14 @@
   var road3 = 3753305;
   function harbourRoad(p) {
     box(p, road3, -52, -0.16, 17.8, 7, 0.26, 49.6);
-    for (let j = -2; j <= 16; j++) box(p, white2, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
+    for (let j = -2; j <= 16; j++) box(p, white3, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
     for (const side of [-1, 1]) box(p, 12371389, -52 + side * 4.9, -0.1, 21.5, 2.8, 0.24, 36);
   }
   function hall(g2, key2, title2) {
     for (const [n, spec] of grounds[key2].buildings.entries()) building(g2, spec, { n });
     const [x, z, w, d] = grounds[key2].buildings[0], front = z + d / 2;
-    for (let j = -5; j <= 5; j++) cyl(g2, white2, x + j * (w / 11.5), 3.4, front + 1.8, 0.45, 6.8);
-    box(g2, white2, x, 7.1, front + 1.4, w + 1, 0.8, 3.6);
+    for (let j = -5; j <= 5; j++) cyl(g2, white3, x + j * (w / 11.5), 3.4, front + 1.8, 0.45, 6.8);
+    box(g2, white3, x, 7.1, front + 1.4, w + 1, 0.8, 3.6);
     sign(g2, title2, x, 8.6, front + 2, 14, 2.6);
   }
   var landmarks = {
@@ -9001,6 +9590,12 @@
         g2,
         state === "sale" && (((_a = places[key2]) == null ? void 0 : _a.title) || ((_b = districts.find((d) => d.ground === key2)) == null ? void 0 : _b.title))
       );
+    const local2 = (g2.userData.trees || []).map(([x, z, n, size2]) => [b.x + x, b.z + z, n, size2]);
+    setBlock(
+      key2,
+      open ? (grounds[key2].lots || []).map((l) => ({ ...l, x: b.x + l.x, z: b.z + l.z })) : [],
+      [...local2, ...flat.userData.trees || []]
+    );
     bake(g2);
     free();
     const extra = group(g2);
@@ -9009,7 +9604,29 @@
       headquarters(group(extra, x, 0.02, z), cafeCount(p));
     }
     if (open) (_c = people[key2]) == null ? void 0 : _c.forEach((at, i) => guest(extra, at, i));
+    still(extra);
+    freeze(g2);
     return { g: g2, extra, b };
+  }
+  function still(extra) {
+    const hidden = [];
+    extra.traverse((o) => o.visible || hidden.push(o));
+    for (const o of hidden) o.removeFromParent();
+    bake(extra);
+  }
+  function freeze(g2) {
+    g2.updateMatrixWorld(true);
+    g2.traverse((o) => o.matrixAutoUpdate = false);
+  }
+  function belt() {
+    const list = [];
+    const add2 = (x, z, i) => list.push([x + i * 37 % 7 - 3, z + i * 23 % 7 - 3, i, 1 + i % 4 * 0.12]);
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 72; i++) add2(s * (166 + i % 3 * 11), 54 + i * 3.1, i);
+      for (let i = 0; i < 30; i++) add2(s * (88 + i % 10 * 8), 279 + Math.floor(i / 10) * 11, i);
+      for (let i = 0; i < 27; i++) add2(s * (74 + i % 9 * 9.6), 6 + Math.floor(i / 9) * 13, i);
+    }
+    return list;
   }
   var keyed = blocks.map((b) => [
     b,
@@ -9022,7 +9639,7 @@
   var port;
   var rings;
   var lots = /* @__PURE__ */ new Map();
-  function setup(world) {
+  function setup2(world) {
     town = group(world);
     const plain = group(town);
     streets(plain);
@@ -9041,6 +9658,8 @@
     }
     harbourRoad(plain);
     bake(plain);
+    freeze(plain);
+    setBlock("belt", [], belt());
     const splash = water(town);
     movers = [
       ride2(town),
@@ -9089,8 +9708,8 @@
   function cars(root) {
     const list = [];
     const steps = Array.from({ length: 27 }, (_, j) => {
-      const { g: g2, axles, radius, half: half3, detail: detail2 } = vehicle(root, j), route2 = j % 3, lap2 = routes[route2].length, speed = 7.4, start = Math.floor(j / 3) * lap2 / 9 + route2 * 9;
-      const car2 = { route: route2, lap: lap2, speed, delay: 0, half: half3, s: 0, x: 0, z: 0 };
+      const { g: g2, axles, radius, half: half4, detail: detail2 } = vehicle(root, j), route2 = j % 3, lap2 = routes[route2].length, speed = 7.4, start = Math.floor(j / 3) * lap2 / 9 + route2 * 9;
+      const car2 = { route: route2, lap: lap2, speed, delay: 0, half: half4, s: 0, x: 0, z: 0 };
       list.push(car2);
       return (t) => {
         const run2 = t * speed - car2.delay;
@@ -9120,7 +9739,11 @@
     const line = metroLine.z - 182, south = airport.z - 210;
     if (n > 0) steps.push(metro(at(fixed, metroLine.x, line), at(live2, metroLine.x, line)));
     if (n > 1) steps.push(terminal(at(fixed, 0, south), at(live2, 0, south)));
-    else for (let i = 0; i < 34; i++) realTree(fixed, -150 + i * 9, 276 + i * 7 % 5 * 6, i);
+    setBlock(
+      "south",
+      [],
+      n > 1 ? [] : Array.from({ length: 18 }, (_, i) => [-77 + i * 9, 276 + i * 7 % 5 * 6, i])
+    );
     bake(fixed);
     transit = { n, root, steps };
   }
@@ -9138,7 +9761,14 @@
     update("fountain", square, () => {
       const g2 = group(town, centre.x, 0, centre.z);
       fountain(g2, square);
-      return { g: bake(g2), b: centre };
+      setBlock(
+        "fountain",
+        [],
+        (g2.userData.trees || []).map(([x, z, n, size2]) => [centre.x + x, centre.z + z, n, size2])
+      );
+      bake(g2);
+      freeze(g2);
+      return { g: g2, b: centre };
     });
     for (const [b, key2] of keyed) {
       const state = occupant(p, key2), stamp = state + (key2 === "office" ? Math.min(6, cafeCount(p)) : "");
@@ -9168,7 +9798,7 @@
   }
   function drawCity(world, sim, dt) {
     const p = sim.p, c = p.city;
-    if (!town) setup(world);
+    if (!town) setup2(world);
     const { x, y: z } = visuals.cameraTarget;
     const range = interfaceState.mode === "walk" ? 400 : visuals.radius * 1.35;
     visits(world, p, sim.time);
@@ -9176,6 +9806,7 @@
     if (town.visible) {
       drawBlocks(p);
       drawTransit(p);
+      drawSet(town);
       for (const step of movers) step(sim.time, dt, c);
       for (const step of transit.steps) step(sim.time, dt);
     }
@@ -9417,7 +10048,7 @@
     oval(p, grass2, x - r * 0.45, y + r * 0.72, z + r * 0.35, r * 0.62, r * 0.55, r * 0.6);
     oval(p, 9688156, x + r * 0.4, y + r * 0.86, z + r * 0.15, r * 0.52, r * 0.46, r * 0.5);
   }
-  function post(p, x, z, h = 0.72) {
+  function post2(p, x, z, h = 0.72) {
     cyl(p, wood, x, h / 2 - 0.12, z, 0.11, h + 0.24);
     oval(p, 16775920, x, h, z, 0.14, 0.1);
   }
@@ -9471,7 +10102,7 @@
       for (const a of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
           const z = -19.4 - i * 2.8;
-          post(p, 11.8 + a * 1.15, z, 0.8);
+          post2(p, 11.8 + a * 1.15, z, 0.8);
           if (i < 5 && i !== (a < 0 ? 3 : 4)) rope(p, 11.8 + a * 1.15, z - 1.4, 2.8, true);
         }
         lamp3(p, 11.8 + a * 2.2, 2.6, -33.5);
@@ -9485,7 +10116,7 @@
     boats(p, { lamp: lamp3, root }) {
       boards(p, -14.5, -22.6, 1.9, 7.6);
       boards(p, -14.5, -26.9, 5.4, 1.4);
-      for (const a of [-1, 1]) for (const z of [-19.4, -22.3, -25.6]) post(p, -14.5 + a * 0.95, z);
+      for (const a of [-1, 1]) for (const z of [-19.4, -22.3, -25.6]) post2(p, -14.5 + a * 0.95, z);
       lamp3(p, -12.1, 2.4, -27.2);
       lamp3(p, -16.9, 2.4, -27.2);
       box(p, 16775920, -16.6, 0.9, -18.1, 1.6, 1.7, 1.4);
@@ -9513,7 +10144,7 @@
     },
     floating(p, { lamp: lamp3, guest: guest3, root, dish }) {
       boards(p, 7.6, -28, 6.4, 1.7, false);
-      for (const x of [5.2, 8, 10.4]) for (const a of [-1, 1]) post(p, x, -28 + a * 0.9);
+      for (const x of [5.2, 8, 10.4]) for (const a of [-1, 1]) post2(p, x, -28 + a * 0.9);
       for (let x = -7; x <= 4; x += 1.85)
         for (const z of [-33.1, -24.9]) cyl(p, 3117016, x, -0.05, z, 0.42, 1.4).rotation.z = Math.PI / 2;
       boards(p, -1.4, -29, 12, 8, false);
@@ -9549,11 +10180,11 @@
       }
       for (const x of [-7.2, 4.4]) for (const z of [-32.8, -25.2]) lamp3(p, x, 2.3, z);
       for (const x of [-5.2, -1.4, 2.4]) rope(p, x, -25.2, 3.6);
-      for (const x of [-3.3, 0.5]) post(p, x, -25.2);
+      for (const x of [-3.3, 0.5]) post2(p, x, -25.2);
     },
     lighthouse(p, { lamp: lamp3, palm: palm3, root }) {
       boards(p, 16.5, -31.5, 7.4, 1.6, false);
-      for (const x2 of [13.6, 16.4, 19.2]) for (const a of [-1, 1]) post(p, x2, -31.5 + a * 0.85);
+      for (const x2 of [13.6, 16.4, 19.2]) for (const a of [-1, 1]) post2(p, x2, -31.5 + a * 0.85);
       const x = 24.4, z = -32.6;
       oval(p, 16176794, x, -0.3, z, 6.4, 0.55, 4.9);
       oval(p, grass2, x + 0.4, -0.05, z - 0.4, 4.9, 0.55, 3.7);
@@ -9794,24 +10425,24 @@
     }
     for (let j = -1; j <= 1; j++) oval(crown2, 7946789, j * 0.21, -0.17, 0.22, 0.165, 0.2);
   }
-  function guest2(p, id, x, z, mode, turn = 0) {
+  function guest2(p, id, x, z, mode2, turn = 0) {
     const g2 = person(p, id);
     g2.position.set(x, 0, z);
     g2.rotation.y = turn;
     g2.lower = 1;
     g2.sit(true);
-    g2.waiting = mode !== "eat";
-    if (mode === "rest") {
+    g2.waiting = mode2 !== "eat";
+    if (mode2 === "rest") {
       g2.rotation.x = -0.99;
       g2.position.y = 0.39;
     }
-    people2.push({ g: g2, x, z, mode, id });
+    people2.push({ g: g2, x, z, mode: mode2, id });
   }
-  var deck = boards;
+  var deck2 = boards;
   function terrace(parent) {
     const p = group(parent);
     for (const x of [-9, -3, 3, 9]) {
-      deck(p, x, -14.42, 4.1, 3.1);
+      deck2(p, x, -14.42, 4.1, 3.1);
       cyl(p, wood, x, 0.54, -14.55, 0.135, 0.94);
       cyl(p, cream, x, 1, -14.55, 0.86, 0.14);
       cyl(p, wood, x, 1.53, -15.18, 0.073, 3.03);
@@ -9848,7 +10479,7 @@
   }
   function hotel(p) {
     for (let x = 16; x <= 30; x += 7) {
-      deck(p, x, -15.76, 6, 6);
+      deck2(p, x, -15.76, 6, 6);
       box(p, 16773334, x, 1.47, -16.2, 5.32, 2.86, 4.7);
       for (let n = -3; n <= 3; n++) box(p, wood, x + n * 0.84, 1.51, -13.83, 0.096, 2.91, 0.14);
       for (const a of [-1, 1]) {
@@ -9882,7 +10513,7 @@
   }
   function pool2(parent) {
     const p = group(parent);
-    deck(p, -24.7, -15.42, 13, 8);
+    deck2(p, -24.7, -15.42, 13, 8);
     const water2 = new T.Mesh(
       new T.PlaneGeometry(9, 5.78),
       new T.ShaderMaterial({
@@ -10004,7 +10635,7 @@
     bake(p);
     for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots2[key2] = group(world);
     const entry = group(lots2.beach);
-    deck(entry, 0, -10.76, 4, 3.42);
+    deck2(entry, 0, -10.76, 4, 3.42);
     for (let a of [-1, 1]) lamp2(entry, a * 2, 2.17, -11);
     bake(entry);
     for (let a of [-1, 1])
@@ -10043,7 +10674,7 @@
     for (const { g: g2, start, dir } of walkers2) {
       const x = ((start + 40 + dir * t * 1.43) % 80 + 80) % 80 - 40;
       const z = dir > 0 ? -10.12 : -11.21;
-      g2.visible = Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
+      g2.visible = visuals.radius < 130 && Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
       if (!g2.visible) continue;
       g2.position.set(x, 0, z);
       g2.rotation.y = dir * Math.PI / 2;
@@ -11310,7 +11941,7 @@
       sign(part, hasHR(p, s) ? "HR  /  OFFICE" : "OFFICE", -7.924, 2.06, -8.01, 2.16, 0.5);
     if (dispatchOpen(p, s)) sign(part, "DELIVERY", 8, 2.05, -7.3, 2.13, 0.491);
     const lamps = fittings(part, v, s);
-    bake(part);
+    bake(part, true);
     part.lights = lightShop(part, lamps);
     return part;
   }
@@ -11354,8 +11985,7 @@
           box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
       }
     highStreet(root);
-    bake(root);
-    return root;
+    return bake(root, true);
   }
 
   // src/art/nightlife.js
@@ -11451,16 +12081,16 @@
       z
     );
   }
-  function character(kind, id, x, z, v, rank2, angle) {
-    const c = kind === "guest" ? [12274489, 2721921, 14324262, 5522037, 5534364, 11163748][id % 6] : kind === "chef" ? v.ink : kind === "manager" ? 2178643 : kind === "owner" ? 11945e3 : v.ink;
-    const key2 = kind + "-" + (kind === "guest" ? id % 12 : c + "-" + id % 6) + "-" + rank2;
+  function character(kind2, id, x, z, v, rank2, angle) {
+    const c = kind2 === "guest" ? [12274489, 2721921, 14324262, 5522037, 5534364, 11163748][id % 6] : kind2 === "chef" ? v.ink : kind2 === "manager" ? 2178643 : kind2 === "owner" ? 11945e3 : v.ink;
+    const key2 = kind2 + "-" + (kind2 === "guest" ? id % 12 : c + "-" + id % 6) + "-" + rank2;
     const o = use(
       key2,
       (p) => person(
         p,
         id,
-        kind === "chef" || kind === "owner",
-        kind === "guest" || kind === "owner" || kind === "chef" ? false : kind,
+        kind2 === "chef" || kind2 === "owner",
+        kind2 === "guest" || kind2 === "owner" || kind2 === "chef" ? false : kind2,
         c,
         rank2
       ),
@@ -11469,7 +12099,7 @@
       z
     );
     o.rotation.y = angle;
-    o.scale.setScalar(kind === "owner" ? 1.04 : kind === "guest" ? stature(id) : 1);
+    o.scale.setScalar(kind2 === "owner" ? 1.04 : kind2 === "guest" ? stature(id) : 1);
     return o;
   }
   function walking(a, v, s, dt, load2) {
@@ -11728,9 +12358,9 @@
       if (o.visible) o.position.set(a.x + dx * i * 0.79 / d, 0.095, a.z + dz * i * 0.79 / d);
     }
   }
-  function setup2() {
+  function setup3() {
     visuals.world = group(scene);
-    grounds2(visuals.world);
+    visuals.estate = grounds2(visuals.world);
     setupBeach(visuals.world);
     setupTraffic();
     deliveryVan();
@@ -11750,6 +12380,8 @@
     var _a;
     const p = sim.p;
     rested += dt;
+    const high2 = interfaceState.mode !== "walk" && visuals.radius > 150;
+    showFar(visuals.estate, high2);
     for (const v of venues) {
       const s = p.shops[v.id];
       const stamp = s ? [
@@ -11778,6 +12410,7 @@
         plots2[v.id] = building2(visuals.world, p, v);
         panes[v.id] = stamp;
       }
+      showFar(plots2[v.id], high2);
       if (plots2[v.id].lights) plots2[v.id].lights.visible = !!visuals.lit;
     }
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
@@ -11786,7 +12419,7 @@
     for (const list of models2.values()) list.n = 0;
     for (const sh of sim.shifts) {
       const { v, s } = sh;
-      if (!nearby(v)) continue;
+      if (high2 || !nearby(v)) continue;
       stock(sh, dt);
       officeTeam(sh, dt);
       for (const a of sh.guests) if (a.stage !== "washroom" || !a.outAt) walking(a, v, s, dt, []);
@@ -11818,6 +12451,7 @@
     drawBeach(sim, dt);
     drawNightlife(visuals.world, p, dt);
     drawCity(visuals.world, sim, dt);
+    flushFleet();
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y, floor2 = street2 && interfaceState.walker.y || 0;
     sun.position.set(x - 10, floor2 + 26, z + 13);
     sun.target.position.set(x, floor2, z);
@@ -12441,14 +13075,14 @@
     action = fn;
     const early = p.orders < 9 && !s.id;
     $("#hud").classList.toggle("learning", early);
-    const setup3 = !s.id && s.soloOpening && !isOpen(s);
-    const learning = setup3 || learningService(s);
+    const setup4 = !s.id && s.soloOpening && !isOpen(s);
+    const learning = setup4 || learningService(s);
     $("#hud").classList.toggle("starter", !!learning && interfaceState.mode !== "land");
-    $("#hud").classList.toggle("setup", !!setup3 && interfaceState.mode !== "land");
+    $("#hud").classList.toggle("setup", !!setup4 && interfaceState.mode !== "land");
     const verb = cta ?? ({ hr: "HR & skills", collect: "Collect", team: "Team", build: "Build" }[tab2] || ((fn == null ? void 0 : fn.point) ? "Go" : "Open"));
     text("nextAction", fn ? early || nudge ? verb : "\u203A" : "");
     $("#goal").disabled = !fn;
-    const count = setup3 ? s.step : s.selfServed;
+    const count = setup4 ? s.step : s.selfServed;
     const track2 = $("#steps");
     track2.hidden = !learning || ((_b = s.work) == null ? void 0 : _b.job.key) === "land";
     if (!track2.hidden)
@@ -12510,8 +13144,8 @@
     visuals.indoors = (visuals.indoors ?? Number(!!room)) + (Number(!!room) - (visuals.indoors ?? 0)) * (1 - Math.exp(-dt * 5));
     const look2 = visuals.angle, want = (camera.aspect < 0.8 ? 9.4 : 7.4) * (1 - 0.3 * visuals.indoors);
     visuals.pitch = Math.max(visuals.tilt, 0.62 * visuals.indoors);
-    const floor2 = w.y || 0, reach2 = clearDistance(floor2 ? [] : w.walls, ct.x, ct.y, look2, want * Math.cos(visuals.pitch));
-    const flat = Math.min(reach2, (visuals.reach ?? reach2) + dt * 9);
+    const floor2 = w.y || 0, reach3 = clearDistance(floor2 ? [] : w.walls, ct.x, ct.y, look2, want * Math.cos(visuals.pitch));
+    const flat = Math.min(reach3, (visuals.reach ?? reach3) + dt * 9);
     visuals.reach = flat;
     visuals.radius = want;
     camera.position.set(
@@ -12967,7 +13601,7 @@
     notify("Previous earnings and refit credit transferred to Tawa House");
     delete runtime.progress.imported;
   }
-  setup2();
+  setup3();
   wireHUD();
   wireCamera();
   wireMinimap();
@@ -12993,13 +13627,13 @@
       notify((sim.time < 5 && away > 36e5 ? "Welcome back \xB7 " : "") + "Three new goals today");
   }
   var suspended = document.hidden;
-  var last = 0;
+  var last2 = 0;
   var hudAt = 0;
   var saveAt = 0;
   function frame3(now) {
-    const elapsed = last ? Math.max(0, (now - last) / 1e3) : 0;
+    const elapsed = last2 ? Math.max(0, (now - last2) / 1e3) : 0;
     const dt = Math.min(0.15, elapsed);
-    last = now;
+    last2 = now;
     if (suspended || document.hidden) return requestAnimationFrame(frame3);
     if (testing()) {
       drawTest(elapsed);
@@ -13025,7 +13659,7 @@
       if (walking2) {
         interfaceState.walker.fast = interfaceState.walker.run || !!interfaceState.keys.shift;
         strollStep(sim, interfaceState.walker, stick, dt);
-        const { nearby: nearby2, place: place3 } = interfaceState.walker, sight = place3 ?? nearby2, tip = greet(sim.p, sight);
+        const { nearby: nearby2, place: place4 } = interfaceState.walker, sight = place4 ?? nearby2, tip = greet(sim.p, sight);
         if (tip) {
           notify(sightName(sight) + " \xB7 Visit bonus " + money(tip));
           burst(12);
@@ -13064,7 +13698,7 @@
   }
   function resume() {
     if (!document.hidden) {
-      last = 0;
+      last2 = 0;
       suspended = false;
       canvasState.stale = true;
       if (interfaceState.audioContext) audioOn();

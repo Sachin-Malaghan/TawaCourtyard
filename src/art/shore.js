@@ -386,7 +386,7 @@ export function drawBeach(sim, dt) {
   for (const { g, start, dir } of walkers) {
     const x = ((((start + 40 + dir * t * 1.43) % 80) + 80) % 80) - 40;
     const z = dir > 0 ? -10.12 : -11.21;
-    g.visible = Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
+    g.visible = visuals.radius < 130 && Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
     if (!g.visible) continue;
     g.position.set(x, 0, z);
     g.rotation.y = (dir * Math.PI) / 2;

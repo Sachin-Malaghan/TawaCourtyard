@@ -103,7 +103,7 @@ In version 0.24 the full town drew about 1.2 million triangles in 390 draw calls
 - Load and remove blocks as you move.
 - Targets for a mid-range phone: 30 frames per second, at most 500,000 triangles and 200 draw calls in any view.
 
-**Engine.** On a computer slowed six times, the 40-block test city runs at 47 to 60 frames per second with at most 200 draw calls and 160,000 triangles. The town in the game, still drawn the old way, runs at about 16 there. So the first job of stage 2 is to move the real town to the new method.
+**Engine.** Since version 0.26 the town in the game uses the new method. On a computer slowed six times, the full view of the town went from 11.5 to 33 frames per second, and from 1.2 million to about half a million triangles. The 40-block test city now has all twenty building types and runs at 33 to 59 frames per second on medium graphics. Its street view uses about 270 draw calls, which is still over the target of 200.
 
 Stay with the present engine through stage 1. It is tiny to download and already runs offline on small phones. The 40-block test then decides:
 
