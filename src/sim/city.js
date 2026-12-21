@@ -7,6 +7,7 @@ import {
   tradePayout,
   portOpen,
 } from '../content/districts.js';
+import { places, placeLock } from '../content/town.js';
 import { goals } from '../core/economy.js';
 import { isOpen } from '../content/opening.js';
 export function handoffLock(p, s) {
@@ -34,6 +35,24 @@ export function develop(p, index, free = false) {
   if (!free) p.cash -= site.cost;
   c.built++;
   return true;
+}
+// Work on a town place runs on the game clock, one site at a time.
+export function buildPlace(p, key, now, free = false) {
+  const d = places[key];
+  if (!d || placeLock(p, key) || (!free && p.cash < d.cost)) return false;
+  if (!free) p.cash -= d.cost;
+  if (free) (p.city.places ??= {})[key] = 1;
+  else p.city.site = { key, seconds: d.seconds, until: now + d.seconds };
+  return true;
+}
+// Returns the key of a place that has just been finished.
+export function finishPlace(p, now) {
+  const c = p.city;
+  if (!c.site || now < c.site.until) return '';
+  const { key } = c.site;
+  (c.places ??= {})[key] = 1;
+  delete c.site;
+  return key;
 }
 export function tradeLock(p, type, free = false) {
   const c = p.city,
@@ -70,7 +89,7 @@ function receive(p, n) {
 }
 export function cityTick(p, dt) {
   const c = p.city;
-  if (!c.leads.length) return;
+  if (!cityIncome(c)) return;
   c.clock += dt;
   while (c.clock >= cityPeriod) {
     c.clock -= cityPeriod;

@@ -1,10 +1,21 @@
 import { $ } from '../art/engine.js';
 import { runtime as state, interfaceState as ui, visuals as view } from '../core/session.js';
 import { venues } from '../content/venues.js';
-import { districts, cafeCount, cityScale, cityCentre, cityX, cityZ } from '../content/districts.js';
+import { districts, cafeCount } from '../content/districts.js';
+import {
+  blockSize,
+  centre,
+  circus,
+  grounds,
+  highRoad,
+  limits,
+  placeBuilt,
+  placeKeys,
+  places,
+} from '../content/town.js';
 import { isOpen } from '../content/opening.js';
 import { cycling, phaseLeft, phaseLength } from '../core/clock.js';
-import { club } from '../core/engagement.js';
+import { toVisit } from '../core/engagement.js';
 import { doorstep } from '../sim/stroll.js';
 import { visit, target, overview, menu } from './menus.js';
 
@@ -15,7 +26,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 function frame(p) {
   const grown = cafeCount(p) > 0 || p.city.built > 0;
   if (ui.mode === 'walk') return { x: ui.walker.x, z: ui.walker.z, span: 84, turn: view.angle || 0 };
-  if (ui.mode === 'city' || (grown && ui.mode === 'land')) return { x: 0, z: 62, span: 226, turn: 0 };
+  if (ui.mode === 'city' || (grown && ui.mode === 'land')) return { x: 0, z: 88, span: 252, turn: 0 };
   if (['shore', 'resort'].includes(ui.mode)) return { x: 0, z: 0, span: 92, turn: 0 };
   return { x: 0, z: 17, span: 84, turn: 0 };
 }
@@ -38,18 +49,26 @@ function dot(color, x, z, r, ring = '#fff8df') {
   ctx.strokeStyle = ring;
   ctx.stroke();
 }
-const sites = districts.map((d, i) =>
-  i === 5
-    ? { title: d.title, ...cityCentre(5), w: 120, h: 28 }
-    : {
-        title: d.title,
-        x: d.x,
-        z: d.z,
-        w: i === 2 ? 28 : 15 * cityScale,
-        h: i === 2 ? 16 : 12 * cityScale,
-      },
-);
-const tints = ['#ff8a5c', '#ffb92e', '#1f9fe0', '#3f6fe0', '#16b8a6', '#8f6bea'];
+const tints = {
+  office: '#0f8f83',
+  homes: '#ff8a5c',
+  market: '#ffb92e',
+  bank: '#3f6fe0',
+  rail: '#16b8a6',
+  corner: '#ff5d73',
+  rooftop: '#ff9a3c',
+  trucks: '#d95fc4',
+  hotel: '#c98a3a',
+  cinema: '#8a4ff0',
+  park: '#2fa552',
+  maidan: '#6cc23c',
+};
+// Built blocks take their own colour. The rest stay pale until they open.
+const isBuilt = (p, key) => {
+  if (key === 'office') return cafeCount(p) > 0;
+  const i = districts.findIndex((d) => d.ground === key);
+  return i >= 0 ? p.city.built > i : placeBuilt(p.city, key);
+};
 function paint(sim, labels) {
   const p = sim.p,
     c = p.city;
@@ -63,10 +82,9 @@ function paint(sim, labels) {
   rect('#2cc3e6', 0, -70, 400, 99, 0);
   rect('#ffdc93', 0, -15, 164, 13, 0);
   rect('#f3dfb4', 0, 16, 80, 50, 0);
-  rect('#4b5872', 0, 45.5, 150, 7, 0);
-  rect('#4b5872', -52, 24, 7, 62, 0);
-  for (const z of [55, 73, 91]) rect('#4b5872', 0, cityZ(z), 214, 8, 0);
-  for (const x of [-52, -31.5, -10.5, 10.5, 31.5]) rect('#4b5872', cityX(x), cityZ(73), 8, 80, 0);
+  rect('#4b5872', -52, 20, 7, 50, 0);
+  rect('#4b5872', 0, highRoad.z, highRoad.reach * 2, 10, 0);
+  rect('#4b5872', 0, (limits.top + limits.bottom) / 2, limits.x * 2, limits.bottom - limits.top, 0);
   const bay = p.shops[0] || {};
   if (bay.pier) rect('#d9a066', 11.8, -26, 2.6, 15, 0);
   if (bay.boats) rect('#d9a066', -14.5, -23, 2.4, 8, 0);
@@ -80,8 +98,19 @@ function paint(sim, labels) {
     rect(s ? hex(v.accent) : '#a8c493', v.x, v.z, 22, 19, 3);
     if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
   }
-  sites.forEach((d, i) => rect(i < c.built ? tints[i] : '#bcd9a4', d.x, d.z, d.w, d.h, 3));
-  if (cafeCount(p)) rect('#0f8f83', 0, cityZ(82), 30, 24, 3);
+  rect(c.built > 2 ? '#1f9fe0' : '#bcd9a4', -55, -21, 28, 16, 3);
+  rect(c.built > 5 ? '#8f6bea' : '#a3d67c', 0, 220, 150, 40, 3);
+  for (const [key, g] of Object.entries(grounds))
+    rect(isBuilt(p, key) ? tints[key] : '#cfe8b4', g.x, g.z, blockSize.w, blockSize.d, 3);
+  const disc = (color, r) => {
+    ctx.beginPath();
+    ctx.arc(px(centre.x), pz(centre.z), len(r), 0, 7);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  disc('#4b5872', circus.ring);
+  disc(placeBuilt(c, 'fountain') ? '#f3dfb4' : '#cfe8b4', circus.island);
+  if (placeBuilt(c, 'fountain')) disc('#22b9e8', 6.5);
   for (const s of p.shops) {
     const v = venues[s.id];
     if (s.work) dot('#ff7a2f', v.x + 7, v.z + 5, 3.4);
@@ -90,8 +119,10 @@ function paint(sim, labels) {
   }
   const walk = ui.mode === 'walk';
   if (walk)
-    for (let i = 0; i < c.leads.length; i++)
-      if (!club(p).seen.includes(i)) dot('#ffd23e', doorstep(i).x, doorstep(i).z, 4.6, '#7b3d00');
+    for (const id of toVisit(p)) {
+      const at = doorstep(id);
+      dot('#ffd23e', at.x, at.z, 4.6, '#7b3d00');
+    }
   if (labels) {
     ctx.font = '800 10px system-ui';
     ctx.textAlign = 'center';
@@ -100,7 +131,12 @@ function paint(sim, labels) {
     ctx.fillStyle = '#fff6e1';
     const named = [
       ...venues.filter((v) => p.shops[v.id]).map((v) => [v.name, v.x, v.z + 2]),
-      ...sites.map((d) => [d.title, d.x, d.z + 1]),
+      ...districts.map((d) => [d.title, d.x, d.z + 1]),
+      ...placeKeys.map((key) => [
+        places[key].title,
+        (grounds[key] || centre).x,
+        (grounds[key] || centre).z + 1,
+      ]),
     ];
     for (const [name, x, z] of named) {
       ctx.strokeText(name, px(x), pz(z));
@@ -175,7 +211,7 @@ function skyDial(p) {
 export function cityMap(canvas) {
   ctx = sheet(canvas, 400);
   size = 400;
-  cam = { x: 0, z: 62, span: 226, turn: 0 };
+  cam = { x: 0, z: 88, span: 252, turn: 0 };
   paint(state.sim, true);
 }
 const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
@@ -205,9 +241,8 @@ function compass(p) {
       dial.fillText(points[i / 3], x, 15);
     } else dial.fillRect(x - 0.75, 7, 1.5, 7);
   }
-  for (let i = 0; i < p.city.leads.length; i++) {
-    if (club(p).seen.includes(i)) continue;
-    const d = doorstep(i),
+  for (const id of toVisit(p)) {
+    const d = doorstep(id),
       dx = d.x - ui.walker.x,
       dz = d.z - ui.walker.z;
     const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale;
@@ -235,13 +270,10 @@ export function wireMinimap() {
     cam = frame(p);
     const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x,
       z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
-    if (z > 48 || (x < -40 && z < -8)) {
+    if (z > 52 || (x < -40 && z < -8)) {
       if (!cafeCount(p) && !p.city.built) return overview();
-      const site = z > 48 ? -1 : 2;
-      return target(
-        site === 2 ? { x: -55, z: -21, site } : { x, z: Math.max(cityZ(60), z), site },
-        'city',
-      );
+      const site = z > 52 ? -1 : 2;
+      return target(site === 2 ? { x: -55, z: -21, site } : { x, z: Math.max(66, z), site }, 'city');
     }
     if (z < -9) return menu('shore', 0);
     const v = venues.reduce((a, o) =>

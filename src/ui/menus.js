@@ -1,5 +1,6 @@
 import { firstAt } from '../content/layouts.js';
-import { cityZ } from '../content/districts.js';
+import { placeKeys } from '../content/town.js';
+import { cityCentre } from '../content/districts.js';
 import { coastKeys } from '../content/expansion.js';
 import { modes, quality, rate, applyQuality } from '../art/quality.js';
 import { operations } from './city.js';
@@ -170,6 +171,7 @@ function developer(host) {
       }
       Object.assign(p.city, {
         built: 6,
+        places: Object.fromEntries(placeKeys.map((k) => [k, 1])),
         leads: [1, 2, 1, 2, 1, 2],
         crates: 16,
         spices: 8,
@@ -178,7 +180,7 @@ function developer(host) {
       });
       replace(p);
       close();
-      target({ x: 0, z: cityZ(80), site: -1 }, 'city');
+      target({ ...cityCentre(-1), site: -1 }, 'city');
     },
     'wide hot',
   ).id = 'unlockCity';
@@ -414,7 +416,10 @@ export function menu(id, focus, section, item) {
     sheet.setAttribute('role', 'img');
     sheet.setAttribute('aria-label', 'Plan of your cafés and districts');
     cityMap(sheet);
-    copy(host, 'The red arrow is you. Gold dots are districts you have not visited today.');
+    copy(
+      host,
+      'The red arrow is you. Gold dots are places you have not visited today. Pale blocks are still for sale.',
+    );
     button(host, 'Back to the street', close, 'wide hot');
   } else if (id === 'shore') shorePanel(tools);
   else if (id === 'item') itemPanel(tools, item);
@@ -484,7 +489,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.23 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.24 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'sound') {

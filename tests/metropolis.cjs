@@ -24,6 +24,7 @@ const { key, sample } = require('./state.cjs');
     seed.cash = 6500;
     seed.playTime = 100;
     seed.shops[0].untilVip = 0;
+    seed.city.places = { fountain: 1 };
     await p.addInitScript(({ key, seed }) => localStorage.setItem(key, JSON.stringify(seed)), {
       key,
       seed,

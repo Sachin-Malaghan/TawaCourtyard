@@ -10,8 +10,9 @@ import {
   tradePayout,
   portOpen,
 } from '../content/districts.js';
-import { appoint, dispatch, develop, tradeLock, handoffLock } from '../sim/city.js';
-import { districtNeeds } from '../core/requirements.js';
+import { places, placeKeys, placeBuilt, placeLock, placeMissing, roofOf } from '../content/town.js';
+import { appoint, dispatch, develop, tradeLock, handoffLock, buildPlace } from '../sim/city.js';
+import { districtNeeds, placeNeeds, missing } from '../core/requirements.js';
 import { checklist } from './needs.js';
 import { goals } from '../core/economy.js';
 import { venues } from '../content/venues.js';
@@ -153,6 +154,48 @@ function site(m, i) {
   checklist(m, needs, d.cost);
   button(host, 'View the site', () => visitSite(m, i));
 }
+// One place of the town plan: what it is, what it needs and what it pays.
+function placePage(m, key) {
+  const { host, p, free, sim } = m,
+    c = p.city,
+    d = places[key];
+  text('heading', d.title);
+  button(host, '‹ Operations', () => m.go('city'));
+  copy(host, d.detail + ' Earns ' + money(d.yield) + ' every 30s.');
+  if (placeBuilt(c, key)) {
+    copy(host, roofOf(key) ? 'Open now. Walk to its gold lift doors to go up.' : 'Open now.');
+    button(host, 'View it', () => visitSite(m, key), 'wide hot');
+    return;
+  }
+  if (c.site?.key === key) {
+    const left = element(host, 'div', 'line', '');
+    m.live(() => {
+      if (c.site?.key !== key) return;
+      left.textContent = 'Opens in ' + durationText(c.site.until - sim.now);
+    });
+    button(host, 'Watch the crew', () => visitSite(m, key), 'wide hot');
+    return;
+  }
+  const lock = placeLock(p, key);
+  const b = button(
+    host,
+    lock
+      ? 'Plot locked'
+      : 'Build · ' + (free ? 'Free' : money(d.cost) + ' · ' + durationText(d.seconds)),
+    () => {
+      if (!buildPlace(p, key, sim.now, free))
+        return notify(p.till ? 'Collect your till first' : 'Need ' + money(d.cost - p.cash) + ' more');
+      store(runtime);
+      visitSite(m, key);
+    },
+    'wide hot',
+  );
+  b.id = 'buildPlace';
+  b.disabled = !!lock;
+  if (lock) b.className = 'wide locked';
+  checklist(m, placeNeeds(p, key), d.cost);
+  button(host, 'View the plot', () => visitSite(m, key));
+}
 export function operations(m, page) {
   const { p, host, free } = m,
     c = p.city,
@@ -161,6 +204,7 @@ export function operations(m, page) {
   text('subtitle', 'Founder · ' + (free ? 'Test' : money(p.cash)) + '  /  Till ' + money(p.till));
   if (Number.isInteger(page)) return contract(m, page);
   if (page === 'trade' && portOpen(c)) return shipping(m);
+  if (page?.startsWith?.('place-')) return placePage(m, page.slice(6));
   const plot = /^site-(\d)$/.exec(page || '');
   if (plot && +plot[1] >= c.built) return site(m, +plot[1]);
   const managed = cafeCount(p);
@@ -204,6 +248,37 @@ export function operations(m, page) {
     if (lock) checklist(m, districtNeeds(p, k), next.cost);
   } else
     copy(host, 'All six districts are operating. Continue shipping goods and improving your cafés.');
+  element(
+    host,
+    'small',
+    '',
+    'Town places · ' + Object.keys(c.places || {}).length + ' / ' + placeKeys.length + ' open',
+  ).style.marginTop = '14px';
+  for (const key of placeKeys) {
+    const d = places[key],
+      built = placeBuilt(c, key),
+      busy = c.site?.key === key,
+      left = missing(placeNeeds(p, key));
+    // Plots further out appear once their neighbour is open.
+    if (!built && !busy && placeMissing(c, key).length) continue;
+    card(
+      host,
+      d.title,
+      built ? 'Earns ' + money(d.yield) + ' every 30s' : d.detail,
+      built
+        ? 'Open'
+        : busy
+          ? 'Building'
+          : left
+            ? 'Locked · ' + left + ' left'
+            : free
+              ? 'Free'
+              : money(d.cost),
+      () => m.go('city', undefined, undefined, 'place-' + key),
+      built ? 'check' : left ? 'lock' : d.cafe ? 'open' : 'plot',
+      !built && !left,
+    ).id = 'place-' + key;
+  }
   if (portOpen(c))
     button(
       host,

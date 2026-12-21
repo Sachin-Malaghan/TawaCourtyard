@@ -1,8 +1,8 @@
 import { $ } from '../art/engine.js';
 import { interfaceState as ui, visuals as view, runtime as state } from '../core/session.js';
-import { club, strollOpen } from '../core/engagement.js';
-import { streetRank } from '../content/engagement.js';
-import { districts } from '../content/districts.js';
+import { toVisit, sightName, strollOpen } from '../core/engagement.js';
+import { places, placeBuilt, roofOf } from '../content/town.js';
+import { rideLift } from '../sim/stroll.js';
 import { menu, follow, stroll, target } from './menus.js';
 import { icon, text, html, notify } from './components.js';
 
@@ -68,14 +68,21 @@ export function wireStreet() {
   };
   $('#leave').onclick = () => {
     const w = ui.walker;
+    if (w.roof) rideLift(w);
     if (w.z <= 40.3) return follow();
     // Out in the city, Exit rises to the city view over the same spot.
     target({ x: w.x, z: w.z, site: -1 }, 'city');
     ui.zoom = 0.6;
   };
   $('#enter').onclick = () => {
-    const i = ui.walker.nearby;
-    if (i >= 0) menu('city', undefined, undefined, i === 2 ? 'trade' : 6 + i);
+    const { nearby: i, place, roof } = ui.walker;
+    if (roof || (place && roofOf(place) && placeBuilt(state.sim.p.city, place))) {
+      rideLift(ui.walker);
+      view.angle = ui.walker.angle + Math.PI;
+      view.reach = undefined;
+      drawStreet(state.sim);
+    } else if (place) menu('city', undefined, undefined, 'place-' + place);
+    else if (i >= 0) menu('city', undefined, undefined, i === 2 ? 'trade' : 6 + i);
   };
 }
 // The property ends at the high street. Walking off its edge continues in
@@ -93,7 +100,7 @@ function crossing(sim) {
   if (strollOpen(sim.p)) return stroll({ x: player.x, z: 40.8 });
   if (sim.time - told < 8) return;
   told = sim.time;
-  notify('The city streets open at city rank ' + streetRank);
+  notify('Appoint your first café CEO to open the town');
 }
 export function drawStreet(sim) {
   crossing(sim);
@@ -105,10 +112,16 @@ export function drawStreet(sim) {
   }
   if (!on) return;
   const w = ui.walker,
-    left = sim.p.city.leads.length - club(sim.p).seen.length;
-  text('streetTask', left > 0 ? 'Districts to visit · ' + left : 'All districts visited today');
+    left = toVisit(sim.p).length;
+  text('streetTask', left ? 'Places to visit · ' + left : 'All places visited today');
   $('#run').classList.toggle('hot', !!w.run);
   $('#run').setAttribute('aria-pressed', !!w.run);
-  $('#enter').hidden = !(w.nearby >= 0);
-  if (w.nearby >= 0) html('enter', icon('open') + 'Enter ' + districts[w.nearby].title);
+  const { place, nearby: near } = w,
+    open = place && placeBuilt(sim.p.city, place);
+  $('#enter').hidden = !place && near < 0;
+  if (w.roof) html('enter', icon('next') + 'Lift down');
+  else if (open && roofOf(place)) html('enter', icon('open') + 'Lift up to ' + places[place].title);
+  else if (place)
+    html('enter', icon(open ? 'open' : 'plot') + (open ? '' : 'Plot · ') + places[place].title);
+  else if (near >= 0) html('enter', icon('open') + 'Enter ' + sightName(near));
 }

@@ -111,12 +111,12 @@
   function cyl(p, c, x, y, z, r, h, t = 1) {
     return shape(p, geo["c" + t] ??= new T.CylinderGeometry(t, 1, 1, detail.round), c, x, y, z, r, h, r);
   }
-  function surface(name, w, h, draw2) {
+  function surface(name, w, h, draw3) {
     if (mats[name]) return mats[name];
     let a = document.createElement("canvas");
     a.width = w;
     a.height = h;
-    draw2(a.getContext("2d"), w, h);
+    draw3(a.getContext("2d"), w, h);
     let map = new T.CanvasTexture(a);
     map.colorSpace = T.SRGBColorSpace;
     map.anisotropy = 4;
@@ -319,14 +319,14 @@
 
   // src/content/expansion.js
   var coast = {
-    beach: ["Beach lease", "Secure the shoreline for your six caf\xE9s.", 5200, 0, -9.8, 0, -7.8],
-    terrace: ["Beach dining", "Build shaded open-air tables and sun loungers.", 2900, 0, -15, 0, -11.9],
-    poolPlot: ["Poolside lot", "Purchase the west lot on the beach.", 3700, -24, -13, -17.8, -12],
-    pool: ["Pool garden", "Build a reflecting pool with a paid sun deck.", 4900, -25, -15, -19.5, -14],
+    beach: ["Beach lease", "Open the sand in front of Tawa House.", 450, 0, -9.8, 0, -7.8],
+    terrace: ["Beach caf\xE9", "Serve at shaded open-air tables and sun loungers.", 800, 0, -15, 0, -11.9],
+    poolPlot: ["Poolside lot", "Purchase the west lot on the beach.", 1300, -24, -13, -17.8, -12],
+    pool: ["Pool garden", "Build a reflecting pool with a paid sun deck.", 2800, -25, -15, -19.5, -14],
     lodge: [
       "Beach cottages",
       "Build three cottages and take overnight bookings.",
-      6800,
+      5600,
       23,
       -15,
       23,
@@ -335,19 +335,19 @@
     kiosk: [
       "Juice kiosk",
       "Sell fresh juice at the east end of the sand.",
-      3200,
+      1500,
       35.5,
       -16.4,
       35.5,
       -12.6
     ],
-    pier: ["Timber pier", "Build a walkway out over the water.", 5600, 11.8, -23, 11.8, -14.6],
-    boats: ["Boat rides", "Add a jetty and rowing boats around the bay.", 6400, -14.5, -23, -14.5, -14],
-    floating: ["Floating restaurant", "Serve dinner on a deck in the bay.", 9800, -1.4, -28, 11.8, -28],
+    pier: ["Timber pier", "Build a walkway out over the water.", 3600, 11.8, -23, 11.8, -14.6],
+    boats: ["Boat rides", "Add a jetty and rowing boats around the bay.", 7400, -14.5, -23, -14.5, -14],
+    floating: ["Floating restaurant", "Serve dinner on a deck in the bay.", 14500, -1.4, -28, 11.8, -28],
     lighthouse: [
       "Lighthouse",
       "Raise a lighthouse on its own island. Its beam turns at night.",
-      8200,
+      10500,
       24.4,
       -31,
       11.8,
@@ -365,6 +365,19 @@
     floating: "boats",
     lighthouse: "pier"
   };
+  var coastCafes = {
+    beach: 1,
+    terrace: 1,
+    kiosk: 2,
+    poolPlot: 2,
+    pool: 3,
+    pier: 3,
+    lodge: 4,
+    boats: 4,
+    lighthouse: 5,
+    floating: 6
+  };
+  var readyCafes = (p) => p.shops.filter((x) => x.cooks && x.server && cafeLevel(x) >= 3).length;
   var coastKeys = Object.keys(coast);
   var extras = {
     restroom: [
@@ -411,8 +424,9 @@
       return "Manager and two tables";
     if (key2 in coast) {
       if (s.id !== 0) return "Visit Tawa House";
-      if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
-        return "6 caf\xE9s at level 3 with servers";
+      const need = coastCafes[key2];
+      if (readyCafes(p) < need)
+        return need + (need > 1 ? " caf\xE9s" : " caf\xE9") + " at level 3 with a server";
       const requires = coastAfter[key2];
       if (requires && !s[requires]) return coast[requires][0] + " first";
     }
@@ -875,11 +889,11 @@
     "delivery"
   ];
   function openingStep(s, n = s.step) {
-    const steps2 = openingPlan(s);
-    const [key2, slot, amount, name, help2] = steps2[n];
+    const steps = openingPlan(s);
+    const [key2, slot, amount, name, help2] = steps[n];
     const index = key2 === "table" && n === s.step ? s.tableChoice ?? (s.tables[slot] ? s.tables.indexOf(0) : slot) : slot;
     const total = pricedPlot(venues[s.id]).open;
-    const spent = steps2.slice(0, n).reduce((sum2, m) => sum2 + m[2], 0);
+    const spent = steps.slice(0, n).reduce((sum2, m) => sum2 + m[2], 0);
     const proportional = (budget, base2) => Math.round(budget * (spent + amount) / base2) - Math.round(budget * spent / base2);
     const cost = s.soloOpening ? proportional(s.fitOut ?? 150, 150) : s.fitOut === void 0 ? proportional(total, 150) : recruiting(key2) ? amount : proportional(s.fitOut - 45, 105);
     const title2 = key2 === "server" ? "Hire " + crew[5 * s.id] + " \xB7 Server" : key2 === "cook" ? "Hire a cook" : "Build " + name.toLowerCase();
@@ -1033,18 +1047,309 @@
     return (task == null ? void 0 : task.job.id) === s.id && task.job.starter ? Math.min(1, r + (1 - r) * task.elapsed / 1.6) : r;
   }
 
+  // src/content/town.js
+  var centre = { x: 0, z: 96 };
+  var circus = { island: 12.5, ring: 24, lane: 18.3 };
+  var highRoad = { z: 47, half: 5, reach: 105 };
+  var limits = { x: 105.4, top: 52, bottom: 196.6 };
+  var boulevard = 8;
+  var street = 5;
+  var pavement = 5;
+  var columns = [-101, -52, 0, 52, 101];
+  var rows = [centre.z, 145, 191];
+  var across = [-76.5, -27.5, 27.5, 76.5];
+  var down = [70, 122, 168];
+  var blockSize = { w: 39, d: 36 };
+  var site = (col, row2) => ({
+    x: across[col],
+    z: down[row2],
+    inner: (col === 1 || col === 2) && row2 < 2
+  });
+  var blocks = across.flatMap((_, col) => down.map((_2, row2) => site(col, row2)));
+  var house = { w: 8.9, d: 9.7 };
+  var high = { w: 11.4, d: 10.6 };
+  var grounds = {
+    office: {
+      ...site(1, 0),
+      houses: [
+        [-9.6, -8.1, 1, 3],
+        [9.6, -8.1, 3, 3]
+      ],
+      towers: [[0, -7.9, 0, 9]],
+      office: [-5.6, 5.4]
+    },
+    homes: {
+      ...site(1, 1),
+      houses: [
+        [-9.6, 8.1, 2, 3],
+        [0, 8.1, 3, 4],
+        [9.6, 8.1, 4, 3],
+        [-9.6, -3.5, 0, 3]
+      ]
+    },
+    market: {
+      ...site(2, 1),
+      houses: [
+        [-9.6, 8.1, 1, 2],
+        [0, 8.1, 4, 3],
+        [9.6, 8.1, 5, 2]
+      ],
+      stalls: [0, 1, 2, 3, 4, 5].map((i) => [2.4 + i % 3 * 4.6, i < 3 ? -8.4 : -2])
+    },
+    bank: { ...site(1, 2), solids: [[0, 1.2, 25.6, 19.6]] },
+    rail: { ...site(2, 2), solids: [[0, 1, 26, 18]] },
+    corner: {
+      ...site(2, 0),
+      houses: [
+        [-9.6, -8.1, 5, 3],
+        [0, -8.1, 2, 4],
+        [9.6, -8.1, 0, 3],
+        [9.6, 3, 3, 4]
+      ],
+      round: [-4, 3, 5],
+      tables: [
+        [-10.4, 1.2],
+        [-10.8, -2.2],
+        [-2.4, 10.4],
+        [1.6, 11.4]
+      ]
+    },
+    park: {
+      ...site(0, 0),
+      solids: [
+        [6, -3, 5.2],
+        [-6.5, -2, 1.1],
+        [-7, 8.4, 3.4, 2.6]
+      ]
+    },
+    rooftop: {
+      ...site(3, 0),
+      solids: [[0, -2, 24, 16]],
+      roof: { x: 0, z: -2, w: 24, d: 16, y: 14.2, floors: 4 }
+    },
+    maidan: { ...site(0, 1), solids: [[0, -10.4, 14, 3.4]] },
+    cinema: { ...site(3, 1), solids: [[0, -1.5, 26, 17]] },
+    trucks: {
+      ...site(0, 2),
+      solids: [
+        [-8.6, -7.6, 6.2, 2.8],
+        [0, -7.6, 6.2, 2.8],
+        [8.6, -7.6, 6.2, 2.8],
+        [-10.8, 2.4, 2.8, 6.2]
+      ],
+      tables: [
+        [-3.4, 0],
+        [1.6, 0],
+        [6.6, 0],
+        [-3.4, 5.4],
+        [1.6, 5.4],
+        [6.6, 5.4]
+      ]
+    },
+    hotel: {
+      ...site(3, 2),
+      solids: [[0, -1, 26, 16]],
+      roof: { x: 0, z: -1, w: 26, d: 16, y: 26.6, floors: 8 }
+    }
+  };
+  var places = {
+    fountain: {
+      title: "Fountain Square",
+      cost: 300,
+      seconds: 60,
+      yield: 10,
+      cafes: 1,
+      after: [],
+      detail: "Build the great fountain where the two boulevards meet. The town grows from here."
+    },
+    corner: {
+      title: "Corner Caf\xE9",
+      cost: 700,
+      seconds: 120,
+      yield: 30,
+      cafes: 1,
+      after: ["fountain"],
+      cafe: true,
+      detail: "A round caf\xE9 on the best corner plot, with tables facing the fountain."
+    },
+    park: {
+      title: "Banyan Park",
+      cost: 1200,
+      seconds: 180,
+      yield: 25,
+      cafes: 2,
+      after: ["fountain", 0],
+      detail: "Shade, a lotus pond and a tea stall for the first residents."
+    },
+    rooftop: {
+      title: "Rooftop Caf\xE9",
+      cost: 2100,
+      seconds: 240,
+      yield: 55,
+      cafes: 2,
+      after: ["corner"],
+      cafe: true,
+      detail: "Coffee under string lights on top of a four-storey building. Take the lift up."
+    },
+    maidan: {
+      title: "Cricket Maidan",
+      cost: 3200,
+      seconds: 300,
+      yield: 45,
+      cafes: 3,
+      after: ["park"],
+      detail: "Open ground for evening matches, with a small pavilion."
+    },
+    cinema: {
+      title: "Starlight Cinema",
+      cost: 5400,
+      seconds: 480,
+      yield: 90,
+      cafes: 3,
+      after: ["rooftop", 1],
+      detail: "Two screens and a popcorn counter next to Market Row."
+    },
+    trucks: {
+      title: "Food Truck Yard",
+      cost: 7800,
+      seconds: 600,
+      yield: 110,
+      cafes: 4,
+      after: ["maidan"],
+      cafe: true,
+      detail: "Four trucks, long tables and lights. Busy after every match."
+    },
+    hotel: {
+      title: "Grand Hotel",
+      cost: 14500,
+      seconds: 900,
+      yield: 220,
+      cafes: 5,
+      after: ["cinema"],
+      cafe: true,
+      detail: "Eight floors of rooms with a sky lounge caf\xE9 on the roof."
+    }
+  };
+  var placeKeys = Object.keys(places);
+  var placeAt = (key2) => key2 === "fountain" ? centre : grounds[key2];
+  var placeDoor = (key2) => key2 === "fountain" ? { x: 0, z: centre.z + 9.6 } : { x: grounds[key2].x, z: grounds[key2].z + 14.4 };
+  var roofOf = (key2) => {
+    const g2 = grounds[key2], r = g2 == null ? void 0 : g2.roof;
+    return r && { x: g2.x + r.x, z: g2.z + r.z, w: r.w, d: r.d, y: r.y };
+  };
+  function solidsOf(key2) {
+    const g2 = grounds[key2], at = (list, w, d) => (list || []).map(([x, z]) => [x, z, w, d]);
+    return [
+      ...at(g2.houses, house.w, house.d),
+      ...at(g2.towers, high.w, high.d),
+      ...(g2.stalls || []).map(([x, z]) => [x, z + 3.6, 3.9, 1.4]),
+      ...(g2.tables || []).map(([x, z]) => [x, z, 0.75]),
+      ...g2.round ? [g2.round] : [],
+      ...g2.solids || []
+    ].map(
+      (b) => b.length === 3 ? [g2.x + b[0], g2.z + b[1], b[2]] : [g2.x + b[0] - b[2] / 2, g2.z + b[1] - b[3] / 2, g2.x + b[0] + b[2] / 2, g2.z + b[1] + b[3] / 2]
+    );
+  }
+  function outline(b, inset = 0) {
+    const w = blockSize.w / 2 - inset, d = blockSize.d / 2 - inset, sx = -Math.sign(b.x), sz = Math.sign(centre.z - b.z), points2 = [];
+    for (const [u, t] of [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1]
+    ]) {
+      if (!b.inner || u !== sx || t !== sz) {
+        points2.push([b.x + u * w, b.z + t * d]);
+        continue;
+      }
+      const r = circus.ring + inset, x0 = boulevard + inset, from = Math.asin(x0 / r), arc2 = [];
+      for (let i = 0; i <= 6; i++) {
+        const a = from + (Math.PI / 2 - 2 * from) * i / 6;
+        arc2.push([centre.x - sx * r * Math.cos(a), centre.z - sz * r * Math.sin(a)]);
+      }
+      const last2 = points2.at(-1), next = arc2.at(-1);
+      if (last2 && Math.hypot(last2[0] - next[0], last2[1] - next[1]) < Math.hypot(last2[0] - arc2[0][0], last2[1] - arc2[0][1]))
+        arc2.reverse();
+      if (!last2 && arc2[0][1] < arc2.at(-1)[1]) arc2.reverse();
+      points2.push(...arc2);
+    }
+    return points2;
+  }
+  function track(points2, closed = true) {
+    const list = closed ? [...points2, points2[0]] : points2, ends = [0];
+    for (let i = 1; i < list.length; i++)
+      ends.push(ends[i - 1] + Math.hypot(list[i][0] - list[i - 1][0], list[i][1] - list[i - 1][1]));
+    const length = ends.at(-1);
+    return {
+      length,
+      at(s) {
+        s = (s % length + length) % length;
+        let i = 1;
+        while (ends[i] < s) i++;
+        const [a, b] = [list[i - 1], list[i]], span = ends[i] - ends[i - 1] || 1, k = (s - ends[i - 1]) / span;
+        return {
+          x: a[0] + (b[0] - a[0]) * k,
+          z: a[1] + (b[1] - a[1]) * k,
+          hx: (b[0] - a[0]) / span,
+          hz: (b[1] - a[1]) / span
+        };
+      }
+    };
+  }
+  var round = (points2, r) => points2.flatMap((p, i) => {
+    const a = points2[(i + points2.length - 1) % points2.length], b = points2[(i + 1) % points2.length];
+    if (p[2]) return [[p[0], p[1]]];
+    const step = (q) => {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return [p[0] + (q[0] - p[0]) * r / l, p[1] + (q[1] - p[1]) * r / l];
+    };
+    const u = step(a), v = step(b);
+    return [0, 0.25, 0.5, 0.75, 1].map((t) => [
+      (1 - t) ** 2 * u[0] + 2 * t * (1 - t) * p[0] + t * t * v[0],
+      (1 - t) ** 2 * u[1] + 2 * t * (1 - t) * p[1] + t * t * v[1]
+    ]);
+  });
+  var arc = (from, to, n = 12) => Array.from({ length: n + 1 }, (_, i) => {
+    const a = from + (to - from) * i / n;
+    return [centre.x + circus.lane * Math.cos(a), centre.z + circus.lane * Math.sin(a), 1];
+  });
+  var routes = [
+    round(
+      [...arc(Math.PI / 2 + 0.24, Math.PI - 0.24), [-98.6, centre.z + 4.3], [-98.6, 188.5], [-4.3, 188.5]],
+      4
+    ),
+    round([...arc(0.24, Math.PI / 2 - 0.24), [4.3, 188.5], [98.6, 188.5], [98.6, centre.z + 4.3]], 4),
+    [
+      [-106, centre.z - 4.3],
+      ...arc(-Math.PI + 0.24, -0.24, 16).map(([x, z]) => [x, z]),
+      [106, centre.z - 4.3]
+    ]
+  ].map((points2, i) => track(points2, i < 2));
+  var metroLine = { z: 145, x: 24, gap: 16 };
+  var staffed = (p) => p.shops.filter((s) => s.ceo).length;
+  var placeBuilt = (city, key2) => {
+    var _a;
+    return !!((_a = city.places) == null ? void 0 : _a[key2]);
+  };
+  var placeMissing = (city, key2) => places[key2].after.filter((k) => typeof k === "number" ? city.built <= k : !placeBuilt(city, k));
+  function placeLock(p, key2) {
+    const c = p.city, d = places[key2];
+    if (placeBuilt(c, key2)) return "Open";
+    if (c.site) return c.site.key === key2 ? "Building" : "Crew busy at " + places[c.site.key].title;
+    if (placeMissing(c, key2).length) return "Opens after its neighbour";
+    if (staffed(p) < d.cafes) return "Caf\xE9 CEOs \xB7 " + staffed(p) + " / " + d.cafes;
+    return "";
+  }
+  var placeIncome = (city) => placeKeys.reduce((n, key2) => n + (placeBuilt(city, key2) ? places[key2].yield : 0), 0);
+
   // src/content/districts.js
-  var cityScale = 2;
-  var cityLine = 52.5;
-  var cityX = (x) => x * cityScale;
-  var cityZ = (z) => cityLine + (z - cityLine) * cityScale;
-  var onStreet = (d) => ({ ...d, x: cityX(d.x), z: cityZ(d.z) });
-  var office = onStreet({ title: "Founder\u2019s office", x: 0, z: 82 });
+  var office = { title: "Founder\u2019s office", x: grounds.office.x, z: grounds.office.z };
   var districts = [
     {
       title: "Harbour Homes",
-      x: -21,
-      z: 82,
+      ground: "homes",
+      x: grounds.homes.x,
+      z: grounds.homes.z,
       cost: 260,
       cafes: 1,
       trades: 0,
@@ -1053,8 +1358,9 @@
     },
     {
       title: "Market Row",
-      x: 21,
-      z: 82,
+      ground: "market",
+      x: grounds.market.x,
+      z: grounds.market.z,
       cost: 850,
       cafes: 2,
       trades: 0,
@@ -1073,8 +1379,9 @@
     },
     {
       title: "City Bank",
-      x: 0,
-      z: 64,
+      ground: "bank",
+      x: grounds.bank.x,
+      z: grounds.bank.z,
       cost: 4900,
       cafes: 4,
       trades: 1,
@@ -1083,8 +1390,9 @@
     },
     {
       title: "Skyline Rail",
-      x: 21,
-      z: 64,
+      ground: "rail",
+      x: grounds.rail.x,
+      z: grounds.rail.z,
       cost: 9200,
       cafes: 5,
       trades: 3,
@@ -1093,15 +1401,16 @@
     },
     {
       title: "Bay Airport",
-      x: -21,
-      z: 64,
+      x: 0,
+      z: 220,
       cost: 16500,
       cafes: 6,
       trades: 6,
       yield: 380,
       detail: "Open the international terminal. Earn another \u20B9550 on every export."
     }
-  ].map((d, i) => i === 2 ? d : onStreet(d));
+  ];
+  var districtAfter = { 0: "fountain", 1: "corner" };
   var executives = [
     ["Neha", "Arun"],
     ["Meera", "Yash"],
@@ -1121,6 +1430,7 @@
   function cityState() {
     return {
       built: 0,
+      places: {},
       leads: [],
       crates: 0,
       packed: 0,
@@ -1132,22 +1442,24 @@
       voyage: null
     };
   }
-  var cityIncome = (city2) => city2.leads.reduce((n, lead, i) => n + Math.round(districts[i].yield * (lead === 1 ? 1.25 : 1)), 0);
+  var cityIncome = (city) => placeIncome(city) + city.leads.reduce((n, lead, i) => n + Math.round(districts[i].yield * (lead === 1 ? 1.25 : 1)), 0);
   var cityPeriod = 30;
-  var portOpen = (city2) => city2.leads.length >= 3;
-  var tradePayout = (city2) => tradeTerms.payout + (city2.leads.length >= 4 ? 300 : 0) + (city2.leads.length >= 6 ? 550 : 0);
+  var portOpen = (city) => city.leads.length >= 3;
+  var tradePayout = (city) => tradeTerms.payout + (city.leads.length >= 4 ? 300 : 0) + (city.leads.length >= 6 ? 550 : 0);
   function buildLock(p) {
     const c = p.city, d = districts[c.built];
     if (c.leads.length < c.built) return "Appoint a CEO for " + districts[c.built - 1].title;
     if (!d) return "All districts built";
+    const near3 = districtAfter[c.built];
+    if (near3 && !placeBuilt(c, near3)) return "Build " + places[near3].title + " first";
     if (cafeCount(p) < d.cafes) return "Caf\xE9 CEOs \xB7 " + cafeCount(p) + " / " + d.cafes;
     if (c.exports < d.trades) return "Exports \xB7 " + c.exports + " / " + d.trades;
     return "";
   }
   var activeSite = (c) => c.built > c.leads.length ? c.built - 1 : c.built;
-  function cityCentre(index) {
-    if (index === 5) return onStreet({ x: 0, z: 105 });
-    return districts[index] || office;
+  function cityCentre(id) {
+    if (typeof id === "string") return id === "fountain" ? centre : grounds[id];
+    return districts[id] || (id === -1 ? { x: 0, z: 124 } : office);
   }
 
   // src/core/rewards.js
@@ -1313,7 +1625,7 @@
   function goals(p, id) {
     const s = p.shops[id - 1];
     if (!s) return [];
-    const rows = [
+    const rows2 = [
       ["Server", Number(s.server !== false), 1, "hr"],
       ["Manager", Number(hasLead(p, s)), 1, "hr"],
       ["Tables", s.tables.filter(Boolean).length, Math.min(6, 2 + id), "Dining"],
@@ -1322,9 +1634,9 @@
       ["HR officer", Number(hasHR(p, s)), 1, "hr"],
       ["Orders served", s.orders, [0, 14, 20, 28, 36, 46, 60][id], null]
     ];
-    if (id >= 2) rows.push(["Caf\xE9 level", cafeLevel(s), 3, null]);
-    if (id >= 4) rows.push(["Interior rank", s.style, id >= 5 ? 3 : 2, "Interior"]);
-    return rows;
+    if (id >= 2) rows2.push(["Caf\xE9 level", cafeLevel(s), 3, null]);
+    if (id >= 4) rows2.push(["Interior rank", s.style, id >= 5 ? 3 : 2, "Interior"]);
+    return rows2;
   }
   function gate(p, id) {
     const v = venues[id];
@@ -1399,11 +1711,11 @@
     const budget = key2 === "land" ? landPrice(p, venues[index]).open : 0;
     if (!free) p.cash -= q.cost;
     if (key2 === "land") {
-      const site2 = beginSite(index);
-      site2.fitOut = budget;
-      p.shops.push(site2);
+      const site3 = beginSite(index);
+      site3.fitOut = budget;
+      p.shops.push(site3);
       const job = { key: "land", id: index, name: "Land", index: 0 };
-      if (!free) beginWork(site2, job, now, secondsFor(job, level2(p)));
+      if (!free) beginWork(site3, job, now, secondsFor(job, level2(p)));
     } else if (key2 === "skill") p.skill++;
     else s.training++;
     return true;
@@ -1497,12 +1809,12 @@
       s.server = true;
       if (!s.id) s.lesson = "stock";
     } else s[key2]++;
-    const setup2 = !isOpen(s);
-    if (setup2) {
+    const setup3 = !isOpen(s);
+    if (setup3) {
       if (s.soloOpening && key2 === "counter") s.kitchen = s.wash = 1;
       s.step++;
     }
-    return setup2 && isOpen(s);
+    return setup3 && isOpen(s);
   }
   function finishWork(s, work = s.work) {
     var _a, _b;
@@ -1585,9 +1897,9 @@
   );
   var filled = (s) => s.tables.filter(Boolean).length;
   function landNeeds(p, id) {
-    const v = venues[id], prev = venues[id - 1], s = p.shops[id - 1], rows = [];
+    const v = venues[id], prev = venues[id - 1], s = p.shops[id - 1], rows2 = [];
     if (id > p.shops.length)
-      rows.push(
+      rows2.push(
         row(
           "Restaurants before this one",
           p.shops.length,
@@ -1601,7 +1913,7 @@
       );
     if (s) {
       if (!isOpen(s) || plotInProgress(p))
-        rows.push(
+        rows2.push(
           row(
             "Open " + prev.name,
             s.step,
@@ -1611,7 +1923,7 @@
           )
         );
       for (const [title2, n, need, section] of goals(p, id))
-        rows.push(
+        rows2.push(
           row(
             title2 + " at " + prev.name,
             n,
@@ -1620,7 +1932,7 @@
             section === "hr" ? { to: "hr", id: id - 1 } : section ? { to: "build", id: id - 1, tab: section } : { to: "visit", id: id - 1 }
           )
         );
-      rows.push(
+      rows2.push(
         row("CEO for " + prev.name, !!s.ceo, 1, "Appoint a CEO once the goals above are done.", {
           to: "ceo",
           id: id - 1
@@ -1628,52 +1940,73 @@
       );
     }
     if (id) {
-      rows.push(orders(p, v.level));
+      rows2.push(orders(p, v.level));
       if (v.skill)
-        rows.push(
+        rows2.push(
           row("Company skill", p.skill, v.skill, "Take the next course in HR & skills.", {
             to: "item",
             item: { key: "skill" }
           })
         );
       if (v.sales)
-        rows.push(
+        rows2.push(
           row("Lifetime sales", p.sales, v.sales, "Every meal you sell counts.", { to: "visit" }, true)
         );
     }
-    return rows;
+    return rows2;
+  }
+  var leaders = (p, need) => {
+    const id = p.shops.findIndex((s) => !s.ceo);
+    return row("Caf\xE9s with a CEO", cafeCount(p), need, "Appoint CEOs for your caf\xE9s in City operations.", {
+      to: id >= 0 ? "ceo" : "land",
+      id: id >= 0 ? id : p.shops.length
+    });
+  };
+  var neighbour = (c, k) => typeof k === "number" ? row("Build " + districts[k].title, c.built > k, 1, "It stands next to this plot.", {
+    to: "city",
+    page: "site-" + Math.max(k, c.built)
+  }) : row("Build " + places[k].title, placeBuilt(c, k), 1, "It stands next to this plot.", {
+    to: "city",
+    page: "place-" + k
+  });
+  function placeNeeds(p, key2) {
+    const c = p.city, d = places[key2], rows2 = d.after.map((k) => neighbour(c, k));
+    if (c.site && c.site.key !== key2)
+      rows2.push(
+        row("Finish " + places[c.site.key].title, 0, 1, "The crew builds one place at a time.", {
+          to: "city",
+          page: "place-" + c.site.key
+        })
+      );
+    return [...rows2, leaders(p, d.cafes)];
   }
   function districtNeeds(p, i) {
-    const c = p.city, d = districts[i], rows = [];
+    const c = p.city, d = districts[i], rows2 = [];
     if (i > 0) {
       const prev = districts[i - 1].title;
-      rows.push(
+      rows2.push(
         row("Build " + prev, c.built, i, "Districts open in order.", {
           to: "city",
           page: "site-" + Math.min(i - 1, c.built)
         })
       );
-      rows.push(
+      rows2.push(
         row("CEO for " + prev, c.leads.length, i, "Appoint a CEO after building it.", {
           to: "city",
           page: c.built === i ? 5 + i : void 0
         })
       );
     }
-    rows.push(
-      row("Caf\xE9s with a CEO", cafeCount(p), d.cafes, "Appoint CEOs for your caf\xE9s in City operations.", {
-        to: p.shops.some((s) => !s.ceo) ? "ceo" : "land",
-        id: p.shops.findIndex((s) => !s.ceo) >= 0 ? p.shops.findIndex((s) => !s.ceo) : p.shops.length
-      })
-    );
+    if (districtAfter[i]) rows2.push(neighbour(c, districtAfter[i]));
+    rows2.push(leaders(p, d.cafes));
     if (d.trades)
-      rows.push(
+      rows2.push(
         row("Exports shipped", c.exports, d.trades, "Send exports from West Port.", {
           to: "city",
           page: "trade"
         })
       );
-    return rows;
+    return rows2;
   }
   function upgradeNeeds(p, s, key2, index) {
     const id = s.id, here = (tab2) => ({ to: "build", id, tab: tab2 }), hr2 = { to: "hr", id }, visit2 = { to: "visit", id };
@@ -1688,7 +2021,7 @@
     if (!fixtureInfo[key2]) return null;
     const r = rank(s, key2, index), refit = r >= maxRank(key2) && refinable(key2), local2 = cafeLevel(s);
     if (!Number.isInteger(r) || r >= maxRank(key2) && !refit) return null;
-    const rows = [], add2 = (...a) => rows.push(row(...a));
+    const rows2 = [], add2 = (...a) => rows2.push(row(...a));
     const level4 = (need) => add2("Caf\xE9 level", local2, need, "Serve 18 orders here for each level.", visit2), count = (title2, n, need, tab2) => add2(title2, n, need, "Build it in the " + tab2 + " tab.", here(tab2)), manager = () => add2("Manager", !!s.manager, 1, "Recruit in HR & skills.", hr2), officer = () => add2("HR officer", !!s.hr, 1, "Recruit in HR & skills.", hr2);
     if (busy(s, key2, index))
       add2("Current work on this item", 0, 1, "The crew finishes this on its own.", visit2);
@@ -1717,11 +2050,14 @@
     }
     if (key2 in coast) {
       if (id) add2("Start from Tawa House", 0, 1, "The beach belongs to your first caf\xE9.", { to: "shore" });
-      const ready = p.shops.filter((x) => x.cooks && x.server && cafeLevel(x) >= 3).length;
-      add2("Caf\xE9s at level 3 with a server", ready, 6, "Open all six caf\xE9s and keep serving.", {
-        to: "land",
-        id: p.shops.length
-      });
+      const need = coastCafes[key2];
+      add2(
+        "Caf\xE9s at level 3 with a server",
+        readyCafes(p),
+        need,
+        "Keep serving, or open another caf\xE9.",
+        p.shops.length < need ? { to: "land", id: p.shops.length } : visit2
+      );
       const before = coastAfter[key2];
       if (before)
         add2(coast[before][0], !!s[before], 1, "Build this first.", {
@@ -1730,8 +2066,8 @@
           item: { key: before }
         });
     }
-    if (key2 in extras) return merge(rows);
-    rows.push(
+    if (key2 in extras) return merge(rows2);
+    rows2.push(
       orders(
         p,
         {
@@ -1763,14 +2099,14 @@
       add2("Cooks for your stoves", s.cooks, s.kitchen, "Hire a cook in HR & skills.", hr2);
     if (["hire", "hr", "training"].includes(key2)) manager();
     if (key2 === "training" || key2 === "hire" && s.hires > 0) officer();
-    return merge(rows);
+    return merge(rows2);
   }
-  function merge(rows) {
-    return rows.filter(
-      (a, i) => !rows.some((b, j) => b.title === a.title && (b.need > a.need || b.need === a.need && j < i))
+  function merge(rows2) {
+    return rows2.filter(
+      (a, i) => !rows2.some((b, j) => b.title === a.title && (b.need > a.need || b.need === a.need && j < i))
     );
   }
-  var missing = (rows) => rows.filter((r) => !r.done).length;
+  var missing = (rows2) => rows2.filter((r) => !r.done).length;
 
   // src/ui/components.js
   var paths = {
@@ -1885,9 +2221,9 @@
     else m.visit(id);
   }
   function checklist(m, needs, cost = 0) {
-    const { host, p, free } = m, rows = [...needs];
+    const { host, p, free } = m, rows2 = [...needs];
     if (cost && !free)
-      rows.push({
+      rows2.push({
         title: "Money in your wallet",
         n: Math.min(p.cash, cost),
         need: cost,
@@ -1896,36 +2232,36 @@
         how: p.till ? "Collect " + money(p.till) + " waiting in the till." : "Serve guests to earn " + money(cost - p.cash) + " more.",
         go: { to: p.till ? "till" : "visit" }
       });
-    if (!rows.length) return true;
-    const left = missing(rows);
-    const box3 = element(host, "section", "needs" + (left ? "" : " open"), "");
+    if (!rows2.length) return true;
+    const left = missing(rows2);
+    const box2 = element(host, "section", "needs" + (left ? "" : " open"), "");
     element(
-      box3,
+      box2,
       "b",
       "needs-title",
-      left ? icon("lock") + "To unlock \xB7 " + (rows.length - left) + " of " + rows.length + " done" : icon("check") + "Ready \xB7 All " + rows.length + " done"
+      left ? icon("lock") + "To unlock \xB7 " + (rows2.length - left) + " of " + rows2.length + " done" : icon("check") + "Ready \xB7 All " + rows2.length + " done"
     );
     element(
-      box3,
+      box2,
       "div",
       "bar",
-      '<i style="width:' + 100 * (rows.length - left) / rows.length + '%"></i>'
+      '<i style="width:' + 100 * (rows2.length - left) / rows2.length + '%"></i>'
     );
     const show = (r, n) => r.money ? money(n) : n.toLocaleString("en-US");
-    for (const r of rows)
+    for (const r of rows2)
       if (!r.done)
         card(
-          box3,
+          box2,
           r.title,
           r.how,
           r.need > 1 ? show(r, r.n) + " / " + show(r, r.need) : "To do",
           r.go ? () => travel(m, r.go) : null,
           "next"
         ).className += " need";
-    const done2 = rows.filter((r) => r.done);
+    const done2 = rows2.filter((r) => r.done);
     if (done2.length)
       copy(
-        box3,
+        box2,
         done2.map((r) => "\u2713 " + r.title + (r.need > 1 ? " " + show(r, r.need) : "")).join(" &nbsp; ")
       ).className = "needs-done";
     return !left;
@@ -1975,9 +2311,9 @@
       button(host, "Collect sales", m.collect, "wide hot");
       return;
     }
-    const r = rank(s, key2, index), table2 = key2 === "table", lot = key2 === "style";
+    const r = rank(s, key2, index), table3 = key2 === "table", lot = key2 === "style";
     const course = key2 === "skill", person2 = ["cook", "server", "manager", "hr", "hire", "training", "skill", "marketing"].includes(key2);
-    const name = table2 ? "Table " + (index + 1) : lot ? v.name : course ? ((_a = skillCourses[p.skill]) == null ? void 0 : _a[0]) || "Company skill" : fixtureInfo[key2][0];
+    const name = table3 ? "Table " + (index + 1) : lot ? v.name : course ? ((_a = skillCourses[p.skill]) == null ? void 0 : _a[0]) || "Company skill" : fixtureInfo[key2][0];
     const top = course ? skillCourses.length : maxRank(key2), at = course ? p.skill : r;
     element(
       host,
@@ -1994,8 +2330,8 @@
       button(host, "View restaurant", () => m.watch("room"));
       button(host, "Walk here", () => m.visit(s.id));
     }
-    if (table2 && r) copy(host, "Current table bonus \xB7 " + 18 * (r - 1) + "% per meal");
-    if (table2 && r)
+    if (table3 && r) copy(host, "Current table bonus \xB7 " + 18 * (r - 1) + "% per meal");
+    if (table3 && r)
       copy(
         host,
         r + " seat" + (r === 1 ? "" : "s") + " \xB7 " + (r < 4 ? "Next upgrade adds one seat." : "Premium four-seat booth. Further refits improve earnings.")
@@ -2010,7 +2346,7 @@
     }
     const job = project(p, s, key2, index);
     const q = quote(p, !isOpen(s) && r ? { ...s, step: openingPlan(s).length } : s, key2, index);
-    const can = !!job && (!table2 || r || canPlace(s, index));
+    const can = !!job && (!table3 || r || canPlace(s, index));
     const amount = job ? balanceDue(s, job) : q.cost;
     const seconds = free ? 0 : secondsFor(job || { id: s.id, key: key2, index, rank: r }, level2(p), s);
     const extra = free || recruiting(key2) ? 0 : crews(s);
@@ -2020,7 +2356,7 @@
         extra + (extra > 1 ? " jobs are" : " job is") + " already running here, so this one costs " + Math.round(100 * crewPrice * extra) + "% more and takes " + Math.round(100 * crewTime * extra) + "% longer."
       ).className = "crew-note";
     const next = (job == null ? void 0 : job.refit) ? "Refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings" : !person2 && materialName(v, key2, r + 1) || name;
-    const gain = (job == null ? void 0 : job.refit) ? "Caf\xE9 improvement" : table2 ? r ? r + 1 + " seats \xB7 +18% per order" : "Seats one more guest" : course ? "Improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
+    const gain = (job == null ? void 0 : job.refit) ? "Caf\xE9 improvement" : table3 ? r ? r + 1 + " seats \xB7 +18% per order" : "Seats one more guest" : course ? "Improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
     if (q.lock && isOpen(s)) {
       card(
         host,
@@ -2033,14 +2369,14 @@
       checklist(m, needs, q.cost);
     }
     if (can || !q.lock && (isOpen(s) || r)) {
-      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : (person2 ? "Hire " : "Build ") + name.toLowerCase();
+      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table3 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : (person2 ? "Hire " : "Build ") + name.toLowerCase();
       card(
         host,
         next,
         gain + " \xB7 " + durationText(seconds),
         free ? "Free" : money(amount),
         null,
-        table2 ? "table" : "build",
+        table3 ? "table" : "build",
         can
       );
       if (can && !free && amount > p.cash && isOpen(s)) checklist(m, needs, amount);
@@ -2049,7 +2385,7 @@
       } else if (can) {
         copy(
           host,
-          table2 && !isOpen(s) ? "Tap Build table. Your character walks over and pays automatically." : "Tap below to walk to this spot. Stay on the gold grid to pay."
+          table3 && !isOpen(s) ? "Tap Build table. Your character walks over and pays automatically." : "Tap below to walk to this spot. Stay on the gold grid to pay."
         );
         button(host, label + " \xB7 " + (free ? "Free" : money(amount)), () => m.walk(job), "wide hot").id = "confirmJob";
       }
@@ -2085,7 +2421,7 @@
     ["Skyline City", 19],
     ["Metropolis", 24]
   ];
-  var streetRank = 5;
+  var streetRank = 2;
   var goalsFrom = 9;
   var stampCard = 7;
   var sum = (list, fn) => list.reduce((n, x) => n + fn(x), 0);
@@ -2100,6 +2436,7 @@
     cafes: (p) => p.shops.filter((s) => s.server !== false && s.cooks).length,
     ceos: (p) => p.shops.filter((s) => s.ceo).length,
     districts: (p) => p.city.leads.length,
+    places: (p) => placeKeys.filter((key2) => placeBuilt(p.city, key2)).length,
     rounds: (p) => {
       var _a;
       return ((_a = p.club) == null ? void 0 : _a.rounds) || 0;
@@ -2112,6 +2449,7 @@
     ["cafes", "open", "Caf\xE9s open", [2, 4, 6]],
     ["ceos", "hr", "CEOs appointed", [1, 3, 6]],
     ["districts", "plot", "City districts", [1, 3, 6]],
+    ["places", "open", "Town places opened", [2, 5, 8]],
     ["cargo", "chart", "Voyages completed", [2, 8, 20]],
     ["parcels", "next", "Courier parcels", [5, 20, 60]],
     ["rounds", "walk", "Street visits", [3, 12, 30]]
@@ -2122,7 +2460,7 @@
   function club(p) {
     return p.club ??= { day: "", tasks: [], stamps: 0, cards: 0, medals: {}, rounds: 0, seen: [] };
   }
-  var cityPoints = (p) => stats.cafes(p) + stats.ceos(p) + 2 * stats.districts(p);
+  var cityPoints = (p) => stats.cafes(p) + stats.ceos(p) + 2 * stats.districts(p) + stats.places(p);
   var cityRank = (p) => ranks.filter(([, need]) => cityPoints(p) >= need).length;
   function nextRank(p) {
     const next = ranks[cityRank(p)];
@@ -2141,7 +2479,7 @@
     if (open.some((s) => s.tables.some((r) => r < 4))) list.push(["build", 2]);
     if (lv >= 10) list.push(["parcels", 1]);
     if (portOpen(p.city)) list.push(["cargo", 2]);
-    if (streetOpen(p) && p.city.leads.length) list.push(["rounds", Math.min(3, p.city.leads.length)]);
+    if (streetOpen(p) && sights(p).length) list.push(["rounds", Math.min(3, sights(p).length)]);
     return list;
   }
   var goalsOpen = (p) => p.orders >= goalsFrom && !!p.shops.length;
@@ -2195,10 +2533,16 @@
     if (!goalsOpen(p)) return 0;
     return club(p).tasks.filter((t) => taskReady(p, t)).length + medals.filter((m) => medalState(p, m).ready).length;
   }
-  function greet(p, index) {
+  var sights = (p) => [
+    ...p.city.leads.map((_, i) => i),
+    ...placeKeys.filter((key2) => placeBuilt(p.city, key2))
+  ];
+  var toVisit = (p) => sights(p).filter((id) => !club(p).seen.includes(id));
+  var sightName = (id) => (typeof id === "number" ? districts[id] : places[id]).title;
+  function greet(p, id) {
     const c = club(p);
-    if (!streetOpen(p) || index >= p.city.leads.length || c.seen.includes(index)) return 0;
-    c.seen.push(index);
+    if (!streetOpen(p) || !toVisit(p).includes(id)) return 0;
+    c.seen.push(id);
     c.rounds++;
     const paid = tidy(unit(p) * 1.5);
     p.cash += paid;
@@ -2209,9 +2553,9 @@
   var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   var gap = 0.71;
   function fixtures(p, s) {
-    const blocks = [];
+    const blocks2 = [];
     function rect2(x, z, w, d) {
-      blocks.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
+      blocks2.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
     }
     if (s.kitchen) rect2(0, -8.46, 17.9, 1.9);
     if (s.style > 1) for (const side of [-1, 1]) rect2(side * 11.25, 0, 0.36, 18.4);
@@ -2237,7 +2581,7 @@
       const v = venues[s.id], at = siteFor(job).at;
       rect2(at.x - v.x, at.z - v.z, job.key === "table" ? 1.8 : job.key === "wash" ? 1.52 : 3.5, 1.22);
     }
-    return blocks;
+    return blocks2;
   }
   function clearFloor(shop, x, z) {
     for (const b of shop.blocks) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return false;
@@ -2424,22 +2768,22 @@
     else o.stall = 0;
     return distance(o, to) < range;
   }
-  function giveWay(sim, blocker, g2, dx, dz, people2, dt, depth = 0) {
+  function giveWay(sim, blocker, g2, dx, dz, people3, dt, depth = 0) {
     if (blocker.movedAt === sim.time || depth > 3) return;
     if (g2.blocked > 0.8 && blocker.kind === "staff") {
       for (let r = 0.24; r < 2.6; r += 0.16)
         for (let i = 0; i < 24; i++) {
           const x = blocker.x + r * Math.cos(i * Math.PI / 12), z = blocker.z + r * Math.sin(i * Math.PI / 12);
-          if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z, 0.79)) continue;
+          if (!walkable(sim, x, z) || obstacle(people3, blocker, x, z, 0.79)) continue;
           if (Math.abs((x - g2.x) * dz - (z - g2.z) * dx) < 0.85) continue;
           Object.assign(blocker, { x, z, yieldUntil: sim.time + 0.62, path: null, movedAt: sim.time });
           return;
         }
     }
     const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
-    const ahead = obstacle(people2, blocker, advancePoint.x, advancePoint.z);
-    if (ahead && ahead !== g2 && ahead.kind !== "guest" && (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0) {
-      giveWay(sim, ahead, blocker, dx, dz, people2, dt, depth + 1);
+    const ahead2 = obstacle(people3, blocker, advancePoint.x, advancePoint.z);
+    if (ahead2 && ahead2 !== g2 && ahead2.kind !== "guest" && (ahead2.x - blocker.x) * dx + (ahead2.z - blocker.z) * dz > 0) {
+      giveWay(sim, ahead2, blocker, dx, dz, people3, dt, depth + 1);
     }
     const cross = (blocker.x - g2.x) * dz - (blocker.z - g2.z) * dx;
     const side = cross < 0 ? -1 : 1;
@@ -2448,7 +2792,7 @@
       for (const advance of [0.45, 1.2, 2, 0, 12, 1e4, -0.35, -0.75, -1.25, -3, -12]) {
         let f = step / Math.hypot(advance, 1);
         const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
-        if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z)) continue;
+        if (!walkable(sim, x, z) || obstacle(people3, blocker, x, z)) continue;
         blocker.movedAt = sim.time;
         blocker.x = x;
         blocker.z = z;
@@ -2458,7 +2802,7 @@
       }
     }
   }
-  function lane(sim, g2, people2, dt) {
+  function lane(sim, g2, people3, dt) {
     const a = g2.path[0];
     if (!a) return true;
     const d = distance(a, g2), len2 = Math.min(d, dt * (g2.stage === "leave" ? 2.95 : 2.57));
@@ -2467,16 +2811,16 @@
       return !g2.path.length;
     }
     if (g2.blocked > 4 && g2.stage !== "queue") g2.squeeze = sim.time + 1.3;
-    if (g2.squeeze > sim.time) people2 = people2.filter((o) => o === g2 || o.kind !== "guest");
+    if (g2.squeeze > sim.time) people3 = people3.filter((o) => o === g2 || o.kind !== "guest");
     if (g2.stage === "leave" && (g2.path.length === 4 || g2.path.length === 3)) {
       const joinsRow = g2.path.length === 4;
       const stopAt = joinsRow ? 0.727 : 1.28;
       if (d >= stopAt && d - len2 < stopAt) {
         const after = (o) => joinsRow && o.stage === "leave" && o.path.length === 4 && o.id > g2.id && Math.abs(o.path[0].z - a.z) < 0.01 && distance(o, o.path[0]) >= stopAt;
-        const conflict = people2.some(
+        const conflict = people3.some(
           (o) => o !== g2 && o.kind === "guest" && !after(o) && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
         );
-        const twin = !joinsRow && people2.some((o) => {
+        const twin = !joinsRow && people3.some((o) => {
           if (o === g2 || o.stage !== "leave" || o.path.length !== 3) return false;
           const b = o.path[0], apart = Math.abs(b.z - a.z);
           return apart > 0.01 && apart < 1.85 && Math.abs(b.x - a.x) < 0.01 && distance(o, b) < stopAt;
@@ -2489,7 +2833,7 @@
     }
     const dx = (a.x - g2.x) / d, dz = (a.z - g2.z) / d;
     const x = g2.x + dx * len2, z = g2.z + dz * len2;
-    for (const other of people2) {
+    for (const other of people3) {
       if (other === g2 || other.stage !== "leave") continue;
       const n = other.path.length;
       if (n !== 3 && n !== 4) continue;
@@ -2501,7 +2845,7 @@
         return false;
       }
     }
-    if (dx < -0.99 && people2.some(
+    if (dx < -0.99 && people3.some(
       (other) => {
         var _a;
         return other.kind === "guest" && other.stage === "arrive" && ((_a = other.path) == null ? void 0 : _a.length) === 1 && other !== g2 && other.x < g2.x && g2.x - other.x < 2.06 && Math.abs(other.z - g2.z) < 0.94;
@@ -2510,9 +2854,9 @@
       g2.blocked += dt;
       return false;
     }
-    const block3 = obstacle(people2, g2, x, z);
+    const block3 = obstacle(people3, g2, x, z);
     if (block3) {
-      if (block3.kind !== "guest") giveWay(sim, block3, g2, dx, dz, people2, dt);
+      if (block3.kind !== "guest") giveWay(sim, block3, g2, dx, dz, people3, dt);
       g2.blocked += dt;
       return false;
     }
@@ -2526,12 +2870,12 @@
     const group2 = [];
     for (const sh of sim.shifts) group2.push(...sh.guests);
     for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
-      const near2 = o === sim.player ? [] : group2;
-      if (!walkable(sim, o.x, o.z) || obstacle(near2, o, o.x, o.z)) {
+      const near3 = o === sim.player ? [] : group2;
+      if (!walkable(sim, o.x, o.z) || obstacle(near3, o, o.x, o.z)) {
         search: for (let n = 1; n < 22; n++)
           for (let i = 0; i < 18; i++) {
             let x = o.x + n * 0.25 * Math.sin(i * 0.35), z = o.z + n * 0.25 * Math.cos(i * 0.35);
-            if (walkable(sim, x, z) && !obstacle(near2, o, x, z)) {
+            if (walkable(sim, x, z) && !obstacle(near3, o, x, z)) {
               o.x = x;
               o.z = z;
               break search;
@@ -2544,105 +2888,138 @@
   }
 
   // src/sim/stroll.js
-  var box2 = (x, z, w, d) => {
-    const u = cityX(x), t = cityZ(z), a = w * cityScale / 2, b = d * cityScale / 2;
-    return [u - a, t - b, u + a, t + b];
-  };
   function obstacles(p) {
+    var _a;
     const c = p.city, list = [];
-    const homes = (x, z) => list.push(box2(x, z - 2.06, 14.6, 5.2));
-    const fountain = (x, z) => list.push(box2(x, z, 5, 5));
-    for (const i of [-2, -1, 0, 1, 2])
-      for (const z of [64, 82]) {
-        const x = i * 21;
-        if (i === 0 && z === 82) {
-          if (stats.ceos(p)) {
-            const real = (u, t, w, d) => list.push(box2(x + u / cityScale, z + 2.4 + t / cityScale, w / cityScale, d / cityScale));
-            real(0, -5.2, 14.2, 0.6);
-            for (const a of [-1, 1]) real(a * 6.9, 0, 0.5, 10.6);
-            for (const u of [-4.6, -1.55, 1.55, 4.6])
-              for (const t of u > 0 ? [-2] : [-2, 2.31]) real(u, t - 0.3, 2.6, 2);
-            real(3.28, 2.85, 4.6, 3.4);
-            list.push(box2(x, z - 3.4, 15, 5.6));
-          } else fountain(x, z);
-        } else if (i === -1 && z === 82 && c.built >= 1) homes(x, z);
-        else if (i === 1 && z === 82 && c.built >= 2) {
-          list.push(box2(x, z - 3, 14.6, 5.2));
-          for (const u of [-6, -3.6, -1.2, 1.2, 3.6, 6]) list.push(box2(x + u, z + 3.5, 1.96, 0.7));
-        } else if (i === 0 && z === 64 && c.built >= 4) list.push(box2(x, z + 0.6, 12.8, 9.8));
-        else if (i === 1 && z === 64 && c.built >= 5) list.push(box2(x, z + 0.5, 13, 9));
-        else if (i === -1 && z === 64 && c.built >= 6) list.push(box2(x, z, 16.4, 8.4));
-        else if (Math.abs(i) === 2 && c.built >= (i < 0 ? 1 : 2) + (z === 64 ? 2 : 0)) homes(x, z);
-        else fountain(x, z);
-      }
+    if (stats.ceos(p)) {
+      list.push(...solidsOf("office"));
+      const at = grounds.office, [ox, oz] = at.office;
+      const real = (u, t, w, d) => {
+        const x = at.x + ox + u, z = at.z + oz + t;
+        list.push([x - w / 2, z - d / 2, x + w / 2, z + d / 2]);
+      };
+      real(0, -5.2, 14.2, 0.6);
+      for (const a of [-1, 1]) real(a * 6.9, 0, 0.5, 10.6);
+      for (const u of [-4.6, -1.55, 1.55, 4.6])
+        for (const t of u > 0 ? [-2] : [-2, 2.31]) real(u, t - 0.3, 2.6, 2);
+      real(3.28, 2.85, 4.6, 3.4);
+    }
+    districts.forEach((d, i) => d.ground && c.built > i && list.push(...solidsOf(d.ground)));
+    for (const key2 of placeKeys)
+      if (key2 !== "fountain" && (placeBuilt(c, key2) || ((_a = c.site) == null ? void 0 : _a.key) === key2)) list.push(...solidsOf(key2));
+    if (placeBuilt(c, "fountain")) list.push([centre.x, centre.z, 6.3]);
+    if (c.built >= 5)
+      for (let n = -7; n <= 4; n++) list.push([metroLine.x + n * metroLine.gap, metroLine.z, 0.8]);
     return list;
   }
   var walls = (sim) => (sim.shifts || []).map(({ v }) => [v.x - 10.6, v.z - 9.4, v.x + 10.6, v.z - 7.6]).concat(obstacles(sim.p));
-  var inside = (b, x, z, r) => x > b[0] - r && z > b[1] - r && x < b[2] + r && z < b[3] + r;
-  function strollable(sim, blocks, x, z) {
+  var inside = (b, x, z, r) => b.length === 3 ? Math.hypot(b[0] - x, b[1] - z) < b[2] + r : x > b[0] - r && z > b[1] - r && x < b[2] + r && z < b[3] + r;
+  var wallStamp = (p) => {
+    var _a;
+    return [p.city.built, Object.keys(p.city.places || {}), (_a = p.city.site) == null ? void 0 : _a.key, stats.ceos(p)].join();
+  };
+  function strollable(sim, blocks2, x, z) {
     if (z <= 41 && Math.abs(x + 51) < 13) return harbour(sim.p.city, x, z);
     if (z <= 40.3) return walkable(sim, x, z);
-    if (z < 54) return Math.abs(x) < 74;
-    if (Math.abs(x) > cityX(51) || z > cityZ(94)) return false;
-    if (sim.p.city.built >= 5 && Math.abs(z - cityZ(91)) < 1.1 && Math.abs((x + 104) % 16 - 8) > 7)
-      return false;
-    return !blocks.some((b) => inside(b, x, z, 0.38));
+    if (Math.abs(x) > limits.x || z > limits.bottom) return false;
+    return z < limits.top || !blocks2.some((b) => inside(b, x, z, 0.38));
   }
   function harbour(c, x, z) {
     if (z > -6) return x > -57.5 && x < -46.5;
     if (c.built < 3 || z < -21.5 || x < -51 || x > -41) return false;
     return !(z < -11.5 && z > -16.5 && x > -49.6);
   }
-  var doorstep = (i) => {
-    const d = districts[i];
-    if (i === 2) return { x: -49, z: -8 };
-    return i === 5 ? onStreet({ x: -10.5, z: 91 }) : { x: d.x, z: d.z + 7.6 * cityScale };
+  var doorstep = (id) => {
+    if (typeof id === "string") return placeDoor(id);
+    if (id === 2) return { x: -49, z: -8 };
+    if (id === 5) return { x: -21, z: 195.6 };
+    return placeDoor(districts[id].ground);
   };
+  function rideLift(w) {
+    if (w.roof) {
+      Object.assign(w, doorstep(w.roof.key), { y: 0, roof: null, angle: 0 });
+      return;
+    }
+    const r = roofOf(w.place);
+    if (r)
+      Object.assign(w, {
+        roof: { key: w.place, ...r },
+        x: r.x,
+        z: r.z + 0.8,
+        y: r.y,
+        angle: Math.PI
+      });
+  }
+  var roofTables = (r) => [-1, 1].flatMap(
+    (side) => [
+      [r.w / 2 - 3, -r.d / 2 + 3],
+      [r.w / 2 - 3, 0.6],
+      [r.w / 2 - 7, -1.6],
+      [r.w / 2 - 7, 3.2]
+    ].map(([x, z]) => [side * x, z])
+  );
+  function onRoof(r, x, z) {
+    const u = x - r.x, t = z - r.z;
+    if (Math.abs(u) > r.w / 2 - 0.6 || t < 0.6 - r.d / 2 || t > r.d / 2 - 1.4) return false;
+    if (Math.abs(u) < 3.4 && t < 3.2 - r.d / 2) return false;
+    return !roofTables(r).some(([a, b]) => Math.hypot(a - u, b - t) < 1);
+  }
   function beginStroll(sim, from) {
-    const start = from || onStreet({ x: 8.1, z: 82 });
+    const start = from || { x: 0, z: centre.z + circus.island - 1.4 };
     return Object.assign(actor(start, "owner", 0), {
       angle: from ? from.angle ?? 0 : Math.PI,
       blocks: obstacles(sim.p),
       walls: walls(sim)
     });
   }
-  function yieldTraffic(cars, w, dt) {
+  var headings = (c) => [c.hx ?? c.dir, c.hz ?? 0];
+  function ahead(c, o) {
+    if (c.route !== void 0) return c.route === o.route ? (o.s - c.s + c.lap) % c.lap : 0;
+    return o.z === c.z && o.dir === c.dir ? c.dir * (o.x - c.x) : 0;
+  }
+  function yieldTraffic(cars2, w, dt) {
     if (!w) return;
-    const near2 = (c) => {
-      const gap2 = c.dir * (w.x - c.x);
-      return gap2 > c.half + 0.5 && gap2 < c.half + 3.4 && Math.abs(w.z - c.z) < 1.9;
+    const near3 = (c) => {
+      const [hx, hz] = headings(c), dx = w.x - c.x, dz = w.z - c.z, gap2 = dx * hx + dz * hz;
+      return gap2 > c.half + 0.5 && gap2 < c.half + 3.4 && Math.abs(dx * hz - dz * hx) < 1.9;
     };
-    const held2 = new Set(cars.filter(near2));
+    const held2 = new Set(w.roof ? [] : cars2.filter(near3));
     for (let more = held2.size > 0; more; ) {
       more = false;
-      for (const c of cars) {
+      for (const c of cars2) {
         if (held2.has(c)) continue;
-        for (const o of held2)
-          if (o.z === c.z && o.dir === c.dir) {
-            const gap2 = c.dir * (o.x - c.x);
-            if (gap2 > 0 && gap2 < c.half + o.half + 0.9) {
-              held2.add(c);
-              more = true;
-              break;
-            }
+        for (const o of held2) {
+          const gap2 = ahead(c, o);
+          if (gap2 > 0 && gap2 < c.half + o.half + 0.9) {
+            held2.add(c);
+            more = true;
+            break;
           }
+        }
       }
     }
     for (const c of held2) c.delay += c.speed * dt;
     w.traffic = (w.traffic || []).concat(
-      cars.map((c) => [c.x - c.half, c.z - 0.95, c.x + c.half, c.z + 0.95])
+      cars2.map((c) => {
+        const [hx, hz] = headings(c).map(Math.abs), a = hx * c.half + hz * 0.95, b = hz * c.half + hx * 0.95;
+        return [c.x - a, c.z - b, c.x + a, c.z + b];
+      })
     );
   }
   function strollStep(sim, w, stick, dt) {
-    w.blocks = w.stamp === sim.p.city.built ? w.blocks : obstacles(sim.p);
-    if (w.stamp !== sim.p.city.built) w.walls = walls(sim);
-    w.stamp = sim.p.city.built;
+    var _a;
+    const stamp = wallStamp(sim.p);
+    if (w.stamp !== stamp) {
+      w.blocks = obstacles(sim.p);
+      w.walls = walls(sim);
+      w.stamp = stamp;
+    }
     startMotion(w);
     const speed = w.fast ? 9.6 : 4.8;
     const dx = stick[0] * speed * dt, dz = stick[1] * speed * dt;
-    const cars = (w.traffic || []).filter((b) => !inside(b, w.x, w.z, 0.38));
+    const cars2 = (w.traffic || []).filter((b) => !inside(b, w.x, w.z, 0.38));
     w.traffic = [];
-    const free = (x, z) => strollable(sim, w.blocks, x, z) && !cars.some((b) => inside(b, x, z, 0.38));
+    const free = (x, z) => w.roof ? onRoof(w.roof, x, z) : strollable(sim, w.blocks, x, z) && !cars2.some((b) => inside(b, x, z, 0.38));
     if (free(w.x + dx, w.z + dz)) {
       w.x += dx;
       w.z += dz;
@@ -2650,14 +3027,18 @@
     else if (free(w.x, w.z + dz)) w.z += dz;
     endMotion(w, dt);
     w.nearby = -1;
-    for (let i = 0; i < sim.p.city.leads.length; i++) {
-      const d = doorstep(i);
-      if (Math.hypot(d.x - w.x, d.z - w.z) < 3) w.nearby = i;
-    }
+    w.place = (_a = w.roof) == null ? void 0 : _a.key;
+    if (w.roof) return;
+    const close2 = (id) => {
+      const d = doorstep(id);
+      return Math.hypot(d.x - w.x, d.z - w.z) < 3.6;
+    };
+    for (let i = 0; i < sim.p.city.leads.length; i++) if (close2(i)) w.nearby = i;
+    w.place = placeKeys.find(close2);
   }
-  function clearDistance(blocks, x, z, angle, want) {
+  function clearDistance(blocks2, x, z, angle, want) {
     for (let d = 0.5; d < want; d += 0.25)
-      if (blocks.some((b) => inside(b, x + d * Math.sin(angle), z + d * Math.cos(angle), 0.25)))
+      if (blocks2.some((b) => inside(b, x + d * Math.sin(angle), z + d * Math.cos(angle), 0.25)))
         return Math.max(1.6, d - 0.4);
     return want;
   }
@@ -2702,11 +3083,27 @@
     return true;
   }
   function develop(p, index, free = false) {
-    const c = p.city, site2 = districts[index];
-    if (!site2 || index !== c.built || buildLock(p) || !free && p.cash < site2.cost) return false;
-    if (!free) p.cash -= site2.cost;
+    const c = p.city, site3 = districts[index];
+    if (!site3 || index !== c.built || buildLock(p) || !free && p.cash < site3.cost) return false;
+    if (!free) p.cash -= site3.cost;
     c.built++;
     return true;
+  }
+  function buildPlace(p, key2, now, free = false) {
+    const d = places[key2];
+    if (!d || placeLock(p, key2) || !free && p.cash < d.cost) return false;
+    if (!free) p.cash -= d.cost;
+    if (free) (p.city.places ??= {})[key2] = 1;
+    else p.city.site = { key: key2, seconds: d.seconds, until: now + d.seconds };
+    return true;
+  }
+  function finishPlace(p, now) {
+    const c = p.city;
+    if (!c.site || now < c.site.until) return "";
+    const { key: key2 } = c.site;
+    (c.places ??= {})[key2] = 1;
+    delete c.site;
+    return key2;
   }
   function tradeLock(p, type, free = false) {
     const c = p.city, t = tradeTerms;
@@ -2741,7 +3138,7 @@
   }
   function cityTick(p, dt) {
     const c = p.city;
-    if (!c.leads.length) return;
+    if (!cityIncome(c)) return;
     c.clock += dt;
     while (c.clock >= cityPeriod) {
       c.clock -= cityPeriod;
@@ -2807,7 +3204,7 @@
   }
   var campaignPrice = (s) => Math.min(155, 32 + 3 * cafeLevel(s));
   var resortRates = {
-    terrace: { time: 16, income: 60, name: "Beach dining" },
+    terrace: { time: 16, income: 60, name: "Beach caf\xE9" },
     pool: { time: 22, income: 88, name: "Daybeds" },
     lodge: { time: 58, income: 360, name: "Cottage stays" },
     kiosk: { time: 12, income: 45, name: "Fresh juice" },
@@ -2816,6 +3213,7 @@
     floating: { time: 26, income: 210, name: "Bay dinners" },
     lighthouse: { time: 40, income: 270, name: "Lighthouse tours" }
   };
+  var resortIncome = (p, key2) => Math.round(resortRates[key2].income * Math.min(6, p.shops.length) / 6);
   function resortTick(p, dt) {
     const s = p.shops[0];
     if (!(s == null ? void 0 : s.beach)) return;
@@ -2827,17 +3225,18 @@
       if (booking.elapsed < rate3.time) continue;
       booking.elapsed -= rate3.time;
       booking.visits++;
-      booking.total += rate3.income;
-      p.till += rate3.income;
-      p.sales += rate3.income;
+      const paid = resortIncome(p, key2);
+      booking.total += paid;
+      p.till += paid;
+      p.sales += paid;
     }
   }
 
   // src/sim/construction.js
   function currentJob(sim) {
     if (sim.selected) return sim.selected;
-    const site2 = plotInProgress(sim.p);
-    return site2 ? cleanupJob(site2) : null;
+    const site3 = plotInProgress(sim.p);
+    return site3 ? cleanupJob(site3) : null;
   }
   var onSite = (sim, job) => distance(sim.player, siteFor(job).pad) <= 1.05;
   function finishDue(sim) {
@@ -2911,7 +3310,7 @@
       vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
     };
   }
-  function arrivals(sim, sh, people2, dt) {
+  function arrivals(sim, sh, people3, dt) {
     const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge = 11.55 * side;
     if (restoring(s, "style")) return;
     sh.spawn -= dt;
@@ -2919,7 +3318,7 @@
     const settings = demand(sim.p, s);
     if (sh.spawn <= 0 && line.length < settings.line) {
       const start = spot(v, 12.5, edge);
-      if (!obstacle(people2, null, start.x, start.z, 1.27)) {
+      if (!obstacle(people3, null, start.x, start.z, 1.27)) {
         sh.arrivals = (sh.arrivals || 0) + 1;
         const g2 = actor(start, "guest", sim.seq++);
         const vip = !!settings.vipEvery && (s.untilVip ?? 0) === 0;
@@ -2934,7 +3333,7 @@
         });
         line.push(g2);
         guests.push(g2);
-        people2.push(g2);
+        people3.push(g2);
         sh.spawn = settings.interval;
       }
     }
@@ -2950,7 +3349,7 @@
         else g2.path = [];
       }
       if (g2.path.length) {
-        lane(sim, g2, people2, dt);
+        lane(sim, g2, people3, dt);
         continue;
       }
       face(g2, side === 1 ? Math.PI : 0, dt);
@@ -3013,24 +3412,24 @@
     sim.effect("sale", g2, paid);
     return true;
   }
-  function diners(sim, sh, people2, dt) {
+  function diners(sim, sh, people3, dt) {
     for (const { job: work } of works(sh.s)) {
       if (work.key !== "style" && work.key !== "table") continue;
-      for (const guest2 of sh.guests) {
-        if (work.key === "table" && guest2.seat !== work.index) continue;
-        if (guest2.stage === "arrive" && !guest2.divert) {
-          guest2.divert = true;
-          if (guest2.path.length > 1) guest2.path.splice(guest2.path.length - 1, 1);
-        } else if (guest2.stage === "eat" || guest2.stage === "wait") depart(sim, sh, guest2);
+      for (const guest3 of sh.guests) {
+        if (work.key === "table" && guest3.seat !== work.index) continue;
+        if (guest3.stage === "arrive" && !guest3.divert) {
+          guest3.divert = true;
+          if (guest3.path.length > 1) guest3.path.splice(guest3.path.length - 1, 1);
+        } else if (guest3.stage === "eat" || guest3.stage === "wait") depart(sim, sh, guest3);
       }
       if (work.key === "table") sh.s.dirty[work.index] = false;
     }
-    arrivals(sim, sh, people2, dt);
+    arrivals(sim, sh, people3, dt);
     for (const g2 of sh.guests) {
       if (g2.stage === "queue") continue;
       if (g2.stage === "washroom") {
         if (g2.path.length) {
-          lane(sim, g2, people2, dt);
+          lane(sim, g2, people3, dt);
           continue;
         }
         if (!g2.outAt) {
@@ -3053,7 +3452,7 @@
         continue;
       }
       if (g2.stage === "arrive") {
-        if (lane(sim, g2, people2, dt)) {
+        if (lane(sim, g2, people3, dt)) {
           if (g2.divert) {
             depart(sim, sh, g2);
             continue;
@@ -3070,7 +3469,7 @@
           g2.path = [spot(sh.v, -8.25, g2.z - sh.v.z)];
           continue;
         }
-        if (lane(sim, g2, people2, dt)) {
+        if (lane(sim, g2, people3, dt)) {
           g2.stage = "gone";
           sh.departures++;
           sh.longest = Math.max(sh.longest, sim.time - g2.left);
@@ -3226,7 +3625,7 @@
     w.load = 0;
     w.available = sim.time + (j.kind === "wash" ? 1.22 / s.wash : 0.3);
   }
-  function runTeam(sim, sh, people2, dt) {
+  function runTeam(sim, sh, people3, dt) {
     for (const w of sh.workers) {
       if (w.job && works(sh.s).some(
         ({ job: work }) => work.key === "style" || work.key === "table" && w.job.i === work.index || work.key === "wash" && ["wash", "clean"].includes(w.job.kind) || work.key === "delivery" && w.job.kind === "pack" || work.refit && (work.key === "counter" && ["supply", "serve", "put"].includes(w.job.kind) || work.key === "kitchen" && ["supply", "pack", "put"].includes(w.job.kind))
@@ -3243,7 +3642,7 @@
       if (restoring(sh.s, "style")) {
         w.task = "Waiting outside renovation";
         w.idle = true;
-        follow(sim, w, spot(sh.v, [-5, 5, -2.5, 2.5, 0][w.id], -4.51), sh.grid, people2, 3, dt, 0.5);
+        follow(sim, w, spot(sh.v, [-5, 5, -2.5, 2.5, 0][w.id], -4.51), sh.grid, people3, 3, dt, 0.5);
         continue;
       }
       if (sim.time < w.available) continue;
@@ -3265,7 +3664,7 @@
         continue;
       }
       const speed = 3.25 + 0.24 * sh.s.training + 0.11 * sim.p.skill;
-      if (follow(sim, w, (j == null ? void 0 : j.to) ?? w.home, sh.grid, people2, speed, dt, (j == null ? void 0 : j.carrying) ? 0.57 : 0.47)) {
+      if (follow(sim, w, (j == null ? void 0 : j.to) ?? w.home, sh.grid, people3, speed, dt, (j == null ? void 0 : j.carrying) ? 0.57 : 0.47)) {
         if (j) {
           if (j.kind === "clean" || j.kind === "serve" && j.carrying)
             w.angle = (j.to.x > sh.v.x + seatAt(sh.v, j.i)[0] ? -1 : 1) * Math.PI / 2;
@@ -3471,6 +3870,8 @@
     resortTick(sim.p, dt);
     const voyage = sim.p.city.voyage;
     cityTick(sim.p, dt);
+    const opened2 = finishPlace(sim.p, sim.now);
+    if (opened2) sim.effect("place", opened2);
     if (voyage && !sim.p.city.voyage) sim.effect("cargo", voyage, voyage.value);
     if (!sim.p.shops.length) return;
     if (skyTick(sim.p, dt)) sim.effect(sim.p.night ? "night" : "day", sim.player);
@@ -3480,13 +3881,13 @@
     if (workAtSite(sim, dt)) refresh(sim);
     for (const sh of sim.shifts) {
       const { s, v } = sh;
-      const people2 = [...sh.guests, ...sh.workers];
+      const people3 = [...sh.guests, ...sh.workers];
       if (upkeep(sim, sh, dt)) refresh(sim);
       if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
       if (!restoring(s, "style") && !refitting(s, "kitchen")) cookBatch(sim.p, sh, dt);
       if (!isOpen(s)) continue;
-      diners(sim, sh, people2, dt);
-      runTeam(sim, sh, people2, dt);
+      diners(sim, sh, people3, dt);
+      runTeam(sim, sh, people3, dt);
       if (!restoring(s, "style") && !restoring(s, "delivery")) delivery(sim, sh, dt);
     }
     for (const o of all) endMotion(o, dt);
@@ -3529,6 +3930,10 @@
   }
   function normalize(saved) {
     saved.city ??= cityState();
+    saved.city.places ??= {
+      ...saved.city.built > 0 && { fountain: 1 },
+      ...saved.city.built > 1 && { corner: 1 }
+    };
     const lv = level2(saved);
     for (const s of saved.shops) {
       if (s.step === void 0) {
@@ -3665,7 +4070,7 @@
       "One ship \xB7 " + (c.leads.length >= 5 ? 22 : 35) + " seconds per run. Export proceeds enter the shared till."
     );
   }
-  function site(m, i) {
+  function site2(m, i) {
     const { host, p, free } = m, d = districts[i], needs = districtNeeds(p, i), lock = p.city.built !== i || buildLock(p);
     text("heading", d.title);
     button(host, "\u2039 Operations", () => m.go("city"));
@@ -3687,13 +4092,54 @@
     checklist(m, needs, d.cost);
     button(host, "View the site", () => visitSite(m, i));
   }
+  function placePage(m, key2) {
+    var _a;
+    const { host, p, free, sim } = m, c = p.city, d = places[key2];
+    text("heading", d.title);
+    button(host, "\u2039 Operations", () => m.go("city"));
+    copy(host, d.detail + " Earns " + money(d.yield) + " every 30s.");
+    if (placeBuilt(c, key2)) {
+      copy(host, roofOf(key2) ? "Open now. Walk to its gold lift doors to go up." : "Open now.");
+      button(host, "View it", () => visitSite(m, key2), "wide hot");
+      return;
+    }
+    if (((_a = c.site) == null ? void 0 : _a.key) === key2) {
+      const left = element(host, "div", "line", "");
+      m.live(() => {
+        var _a2;
+        if (((_a2 = c.site) == null ? void 0 : _a2.key) !== key2) return;
+        left.textContent = "Opens in " + durationText(c.site.until - sim.now);
+      });
+      button(host, "Watch the crew", () => visitSite(m, key2), "wide hot");
+      return;
+    }
+    const lock = placeLock(p, key2);
+    const b = button(
+      host,
+      lock ? "Plot locked" : "Build \xB7 " + (free ? "Free" : money(d.cost) + " \xB7 " + durationText(d.seconds)),
+      () => {
+        if (!buildPlace(p, key2, sim.now, free))
+          return notify(p.till ? "Collect your till first" : "Need " + money(d.cost - p.cash) + " more");
+        store(runtime);
+        visitSite(m, key2);
+      },
+      "wide hot"
+    );
+    b.id = "buildPlace";
+    b.disabled = !!lock;
+    if (lock) b.className = "wide locked";
+    checklist(m, placeNeeds(p, key2), d.cost);
+    button(host, "View the plot", () => visitSite(m, key2));
+  }
   function operations(m, page) {
+    var _a, _b;
     const { p, host, free } = m, c = p.city, k = activeSite(c), next = districts[k];
     text("subtitle", "Founder \xB7 " + (free ? "Test" : money(p.cash)) + "  /  Till " + money(p.till));
     if (Number.isInteger(page)) return contract(m, page);
     if (page === "trade" && portOpen(c)) return shipping(m);
+    if ((_a = page == null ? void 0 : page.startsWith) == null ? void 0 : _a.call(page, "place-")) return placePage(m, page.slice(6));
     const plot = /^site-(\d)$/.exec(page || "");
-    if (plot && +plot[1] >= c.built) return site(m, +plot[1]);
+    if (plot && +plot[1] >= c.built) return site2(m, +plot[1]);
     const managed = cafeCount(p);
     text("heading", "City operations");
     const open = (i) => m.go("city", void 0, void 0, i);
@@ -3733,6 +4179,25 @@
       if (lock) checklist(m, districtNeeds(p, k), next.cost);
     } else
       copy(host, "All six districts are operating. Continue shipping goods and improving your caf\xE9s.");
+    element(
+      host,
+      "small",
+      "",
+      "Town places \xB7 " + Object.keys(c.places || {}).length + " / " + placeKeys.length + " open"
+    ).style.marginTop = "14px";
+    for (const key2 of placeKeys) {
+      const d = places[key2], built = placeBuilt(c, key2), busy2 = ((_b = c.site) == null ? void 0 : _b.key) === key2, left = missing(placeNeeds(p, key2));
+      if (!built && !busy2 && placeMissing(c, key2).length) continue;
+      card(
+        host,
+        d.title,
+        built ? "Earns " + money(d.yield) + " every 30s" : d.detail,
+        built ? "Open" : busy2 ? "Building" : left ? "Locked \xB7 " + left + " left" : free ? "Free" : money(d.cost),
+        () => m.go("city", void 0, void 0, "place-" + key2),
+        built ? "check" : left ? "lock" : d.cafe ? "open" : "plot",
+        !built && !left
+      ).id = "place-" + key2;
+    }
     if (portOpen(c))
       button(
         host,
@@ -3887,13 +4352,13 @@
   }
   function* traffic() {
     const random = dice(19), raw = new Float32Array(rate2 * 12), hum = lowpass(420), tyres = lowpass(1300);
-    const cars = [1.5, 4.6, 7.4, 10.2];
+    const cars2 = [1.5, 4.6, 7.4, 10.2];
     for (let i = 0; i < raw.length; i++) {
       if (!(i & 2047)) yield;
       const t = i / rate2, n = random() * 2 - 1;
-      let near2 = 0;
-      for (const at of cars) near2 += Math.exp(-(((t - at) / 0.75) ** 2));
-      raw[i] = hum(n) * 0.8 + tyres(n) * 0.5 * near2;
+      let near3 = 0;
+      for (const at of cars2) near3 += Math.exp(-(((t - at) / 0.75) ** 2));
+      raw[i] = hum(n) * 0.8 + tyres(n) * 0.5 * near3;
     }
     return yield* level3(loop(raw, rate2), 0.1);
   }
@@ -3924,11 +4389,11 @@
     }
     return yield* level3(out, 0.05);
   }
-  function* cheer(big) {
-    const random = dice(big ? 77 : 53), seconds = big ? 3 : 1.9, out = new Float32Array(Math.floor(rate2 * seconds));
-    const people2 = big ? 18 : 9;
-    for (let i = 0; i < people2; i++) {
-      const at = random() * 0.22, length = (big ? 1.5 : 0.9) + random() * (big ? 0.9 : 0.45), low = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
+  function* cheer(big2) {
+    const random = dice(big2 ? 77 : 53), seconds = big2 ? 3 : 1.9, out = new Float32Array(Math.floor(rate2 * seconds));
+    const people3 = big2 ? 18 : 9;
+    for (let i = 0; i < people3; i++) {
+      const at = random() * 0.22, length = (big2 ? 1.5 : 0.9) + random() * (big2 ? 0.9 : 0.45), low = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
       const mouth = [
         resonator(560 + wide * 260, 110),
         resonator(1250 + wide * 550, 150),
@@ -3940,14 +4405,14 @@
       for (let j = 0; j < n; j++) {
         if (!(j & 2047)) yield;
         const u = j / n, t = j / rate2;
-        const lift = 1 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.25) ** 0.7);
-        phase += low * lift * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate2;
+        const lift2 = 1 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.25) ** 0.7);
+        phase += low * lift2 * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate2;
         const env = Math.min(1, t / 0.09) * (1 - u) ** 0.8;
         const x = soften(2 * (phase % 1) - 1 + (random() - 0.5) * 0.9) * env * gain;
         out[from + j] += mouth[0](x) + 0.75 * mouth[1](x) + 0.3 * mouth[2](x);
       }
     }
-    const claps = big ? 95 : 42;
+    const claps = big2 ? 95 : 42;
     for (let i = 0; i < claps; i++) {
       const at = Math.floor((0.15 + random() ** 1.3 * (seconds - 0.5)) * rate2), tone = resonator(1e3 + random() * 1100, 700), g2 = (0.5 + random() * 0.8) * (1 - at / out.length);
       yield;
@@ -3956,7 +4421,7 @@
         out[at + j] += g2 * tone((random() * 2 - 1) * Math.min(1, t * 1500) * Math.exp(-t * 95));
       }
     }
-    yield* level3(out, big ? 0.13 : 0.1);
+    yield* level3(out, big2 ? 0.13 : 0.1);
     const tail = Math.floor(rate2 * 0.35);
     for (let j = 0; j < tail; j++) out[out.length - 1 - j] *= j / tail;
     return out;
@@ -3980,19 +4445,19 @@
   var near = (d, reach2) => Math.max(0, 1 - Math.max(0, d) / reach2) ** 2;
   function hear(p, shifts, x, z, height) {
     var _a, _b;
-    const lift = 1 / (1 + Math.max(0, height - 18) / 45);
-    let people2 = ((_a = p.city) == null ? void 0 : _a.built) && z > 53 ? 0.05 : 0;
+    const lift2 = 1 / (1 + Math.max(0, height - 18) / 45);
+    let people3 = ((_a = p.city) == null ? void 0 : _a.built) && z > 53 ? 0.05 : 0;
     for (const sh of shifts || [])
-      people2 = Math.max(
-        people2,
+      people3 = Math.max(
+        people3,
         0.24 * Math.min(1, sh.guests.length / 9) * near(Math.hypot(sh.v.x - x, sh.v.z - z) - 5, 24)
       );
-    const road2 = Math.min(Math.abs(z - 45.5), ((_b = p.city) == null ? void 0 : _b.built) ? Math.abs(z - 93.5) : 999);
+    const road3 = Math.min(Math.abs(z - 45.5), ((_b = p.city) == null ? void 0 : _b.built) ? Math.abs(z - 93.5) : 999);
     return {
-      chatter: people2 * lift * (p.night ? 1.2 : 1),
-      waves: 0.42 * near(z + 19, 27) * lift,
-      traffic: 0.24 * near(road2 - 3, 20) * lift,
-      crickets: p.night ? 0.09 * lift : 0
+      chatter: people3 * lift2 * (p.night ? 1.2 : 1),
+      waves: 0.42 * near(z + 19, 27) * lift2,
+      traffic: 0.24 * near(road3 - 3, 20) * lift2,
+      crickets: p.night ? 0.09 * lift2 : 0
     };
   }
   var makers = {
@@ -4089,12 +4554,12 @@
     } catch {
     }
   }
-  function applaud(big = false) {
+  function applaud(big2 = false) {
     const ctx3 = interfaceState.audioContext;
     if (!runtime.progress.sound || !rig || ctx3.state !== "running" || ctx3.currentTime < quietUntil) return;
-    quietUntil = ctx3.currentTime + (big ? 3.4 : 2.4);
+    quietUntil = ctx3.currentTime + (big2 ? 3.4 : 2.4);
     const loud = 0.75 * soundMix(runtime.progress, "cheers") * (soundLevel(runtime.progress) === 1 ? 0.6 : 1);
-    if (loud) play(big ? "ovation" : "cheer", loud, rig.out);
+    if (loud) play(big2 ? "ovation" : "cheer", loud, rig.out);
   }
   function audioOff() {
     var _a;
@@ -4164,9 +4629,9 @@
       );
     } else copy(host, "Daily goals open after 9 orders.");
     element(host, "small", "", "Medals");
-    const rows = medals.map((row2) => [row2, medalState(p, row2)]);
-    rows.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
-    for (const [[key2, ic, title2], s] of rows) {
+    const rows2 = medals.map((row2) => [row2, medalState(p, row2)]);
+    rows2.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
+    for (const [[key2, ic, title2], s] of rows2) {
       const full = s.need === void 0;
       const el = card(
         host,
@@ -4198,7 +4663,7 @@
   function frame(p) {
     const grown = cafeCount(p) > 0 || p.city.built > 0;
     if (interfaceState.mode === "walk") return { x: interfaceState.walker.x, z: interfaceState.walker.z, span: 84, turn: visuals.angle || 0 };
-    if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: 0, z: 62, span: 226, turn: 0 };
+    if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: 0, z: 88, span: 252, turn: 0 };
     if (["shore", "resort"].includes(interfaceState.mode)) return { x: 0, z: 0, span: 92, turn: 0 };
     return { x: 0, z: 17, span: 84, turn: 0 };
   }
@@ -4220,16 +4685,25 @@
     ctx.strokeStyle = ring2;
     ctx.stroke();
   }
-  var sites = districts.map(
-    (d, i) => i === 5 ? { title: d.title, ...cityCentre(5), w: 120, h: 28 } : {
-      title: d.title,
-      x: d.x,
-      z: d.z,
-      w: i === 2 ? 28 : 15 * cityScale,
-      h: i === 2 ? 16 : 12 * cityScale
-    }
-  );
-  var tints = ["#ff8a5c", "#ffb92e", "#1f9fe0", "#3f6fe0", "#16b8a6", "#8f6bea"];
+  var tints = {
+    office: "#0f8f83",
+    homes: "#ff8a5c",
+    market: "#ffb92e",
+    bank: "#3f6fe0",
+    rail: "#16b8a6",
+    corner: "#ff5d73",
+    rooftop: "#ff9a3c",
+    trucks: "#d95fc4",
+    hotel: "#c98a3a",
+    cinema: "#8a4ff0",
+    park: "#2fa552",
+    maidan: "#6cc23c"
+  };
+  var isBuilt = (p, key2) => {
+    if (key2 === "office") return cafeCount(p) > 0;
+    const i = districts.findIndex((d) => d.ground === key2);
+    return i >= 0 ? p.city.built > i : placeBuilt(p.city, key2);
+  };
   function paint(sim, labels) {
     var _a;
     const p = sim.p, c = p.city;
@@ -4242,10 +4716,9 @@
     rect("#2cc3e6", 0, -70, 400, 99, 0);
     rect("#ffdc93", 0, -15, 164, 13, 0);
     rect("#f3dfb4", 0, 16, 80, 50, 0);
-    rect("#4b5872", 0, 45.5, 150, 7, 0);
-    rect("#4b5872", -52, 24, 7, 62, 0);
-    for (const z of [55, 73, 91]) rect("#4b5872", 0, cityZ(z), 214, 8, 0);
-    for (const x of [-52, -31.5, -10.5, 10.5, 31.5]) rect("#4b5872", cityX(x), cityZ(73), 8, 80, 0);
+    rect("#4b5872", -52, 20, 7, 50, 0);
+    rect("#4b5872", 0, highRoad.z, highRoad.reach * 2, 10, 0);
+    rect("#4b5872", 0, (limits.top + limits.bottom) / 2, limits.x * 2, limits.bottom - limits.top, 0);
     const bay = p.shops[0] || {};
     if (bay.pier) rect("#d9a066", 11.8, -26, 2.6, 15, 0);
     if (bay.boats) rect("#d9a066", -14.5, -23, 2.4, 8, 0);
@@ -4259,8 +4732,19 @@
       rect(s ? hex(v.accent) : "#a8c493", v.x, v.z, 22, 19, 3);
       if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
     }
-    sites.forEach((d, i) => rect(i < c.built ? tints[i] : "#bcd9a4", d.x, d.z, d.w, d.h, 3));
-    if (cafeCount(p)) rect("#0f8f83", 0, cityZ(82), 30, 24, 3);
+    rect(c.built > 2 ? "#1f9fe0" : "#bcd9a4", -55, -21, 28, 16, 3);
+    rect(c.built > 5 ? "#8f6bea" : "#a3d67c", 0, 220, 150, 40, 3);
+    for (const [key2, g2] of Object.entries(grounds))
+      rect(isBuilt(p, key2) ? tints[key2] : "#cfe8b4", g2.x, g2.z, blockSize.w, blockSize.d, 3);
+    const disc = (color, r) => {
+      ctx.beginPath();
+      ctx.arc(px(centre.x), pz(centre.z), len(r), 0, 7);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    disc("#4b5872", circus.ring);
+    disc(placeBuilt(c, "fountain") ? "#f3dfb4" : "#cfe8b4", circus.island);
+    if (placeBuilt(c, "fountain")) disc("#22b9e8", 6.5);
     for (const s of p.shops) {
       const v = venues[s.id];
       if (s.work) dot("#ff7a2f", v.x + 7, v.z + 5, 3.4);
@@ -4268,10 +4752,11 @@
         dot("#b43bd6", v.x - 7, v.z + 5, 3.4);
     }
     const walk = interfaceState.mode === "walk";
-    if (walk) {
-      for (let i = 0; i < c.leads.length; i++)
-        if (!club(p).seen.includes(i)) dot("#ffd23e", doorstep(i).x, doorstep(i).z, 4.6, "#7b3d00");
-    }
+    if (walk)
+      for (const id of toVisit(p)) {
+        const at = doorstep(id);
+        dot("#ffd23e", at.x, at.z, 4.6, "#7b3d00");
+      }
     if (labels) {
       ctx.font = "800 10px system-ui";
       ctx.textAlign = "center";
@@ -4280,7 +4765,12 @@
       ctx.fillStyle = "#fff6e1";
       const named = [
         ...venues.filter((v) => p.shops[v.id]).map((v) => [v.name, v.x, v.z + 2]),
-        ...sites.map((d) => [d.title, d.x, d.z + 1])
+        ...districts.map((d) => [d.title, d.x, d.z + 1]),
+        ...placeKeys.map((key2) => [
+          places[key2].title,
+          (grounds[key2] || centre).x,
+          (grounds[key2] || centre).z + 1
+        ])
       ];
       for (const [name, x, z] of named) {
         ctx.strokeText(name, px(x), pz(z));
@@ -4350,7 +4840,7 @@
   function cityMap(canvas2) {
     ctx = sheet(canvas2, 400);
     size = 400;
-    cam = { x: 0, z: 62, span: 226, turn: 0 };
+    cam = { x: 0, z: 88, span: 252, turn: 0 };
     paint(runtime.sim, true);
   }
   var points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
@@ -4376,9 +4866,8 @@
         dial.fillText(points[i / 3], x, 15);
       } else dial.fillRect(x - 0.75, 7, 1.5, 7);
     }
-    for (let i = 0; i < p.city.leads.length; i++) {
-      if (club(p).seen.includes(i)) continue;
-      const d = doorstep(i), dx = d.x - interfaceState.walker.x, dz = d.z - interfaceState.walker.z;
+    for (const id of toVisit(p)) {
+      const d = doorstep(id), dx = d.x - interfaceState.walker.x, dz = d.z - interfaceState.walker.z;
       const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale2;
       if (x < 8 || x > w - 8) continue;
       dial.fillStyle = "#ffd23e";
@@ -4400,13 +4889,10 @@
       if (!e.clientX && !e.clientY) return overview();
       cam = frame(p);
       const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
-      if (z > 48 || x < -40 && z < -8) {
+      if (z > 52 || x < -40 && z < -8) {
         if (!cafeCount(p) && !p.city.built) return overview();
-        const site2 = z > 48 ? -1 : 2;
-        return target(
-          site2 === 2 ? { x: -55, z: -21, site: site2 } : { x, z: Math.max(cityZ(60), z), site: site2 },
-          "city"
-        );
+        const site3 = z > 52 ? -1 : 2;
+        return target(site3 === 2 ? { x: -55, z: -21, site: site3 } : { x, z: Math.max(66, z), site: site3 }, "city");
       }
       if (z < -9) return menu("shore", 0);
       const v = venues.reduce(
@@ -4421,8 +4907,12 @@
   function shorePanel(m) {
     var _a, _b;
     const { s, p, host } = m;
-    const ready = p.shops.filter((x) => x.server && x.cooks && cafeLevel(x) >= 3).length;
-    element(host, "small", "", ready + " / 6 caf\xE9s at level 3 with servers");
+    element(
+      host,
+      "small",
+      "",
+      readyCafes(p) + " caf\xE9s at level 3 with servers \xB7 Each one opens more of the beach"
+    );
     if (s.beach) button(host, "Walk on the beach", m.beachWalk, "wide hot").id = "walkBeach";
     button(host, "View the beach", () => m.watch("beach"), s.beach ? "" : "wide hot");
     button(host, "View the lighthouse bay", () => m.watch({ x: 18, z: -28, view: "shore" }));
@@ -4433,7 +4923,7 @@
     );
     for (const key2 of coastKeys) {
       const [title2, info, , x, z] = coast[key2], rate3 = resortRates[key2];
-      const earning = rate3 ? " \xB7 " + money(rate3.income) + " every " + rate3.time + "s" : "";
+      const earning = rate3 ? " \xB7 " + money(resortIncome(p, key2)) + " every " + rate3.time + "s" : "";
       if (s[key2]) {
         const visits2 = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
         card(
@@ -4487,7 +4977,7 @@
     const { s, host } = m;
     if (s.work) return workList(m);
     const { job, section, tab: tab2, label } = nextLesson(s);
-    const hire = tab2 === "hr", table2 = job.key === "table";
+    const hire = tab2 === "hr", table3 = job.key === "table";
     bar(host, "Opening", s.step, openingPlan(s).length);
     if (tab2 !== id) {
       copy(host, "Next, open " + label + " to " + job.title.toLowerCase() + ".");
@@ -4511,7 +5001,7 @@
         "Tap once. Your character walks over and pays automatically." + (seconds ? " Work takes " + seconds + " seconds." : "")
       );
     };
-    if (table2) {
+    if (table3) {
       copy(host, "Tap a dotted table spot to see the cost and build time.");
       button(host, "Show table positions", m.showTables, "wide hot");
     } else {
@@ -4607,14 +5097,14 @@
   }
   function help(m) {
     var _a;
-    const { host, sim, p } = m, site2 = plotInProgress(p);
+    const { host, sim, p } = m, site3 = plotInProgress(p);
     if (sim.selected && sim.selected.step === void 0) {
       const job = sim.selected;
       card(host, job.title, job.help, "Walk", () => m.walk(job), "build", true);
       button(host, "Pause this project", m.stop);
       copy(host, "Select it again in Build or HR & skills to finish paying.");
     }
-    if (site2) checklist2(m, site2);
+    if (site3) checklist2(m, site3);
     if (learningService(m.s)) {
       element(host, "small", "", "Your first three orders");
       element(host, "h2", "", m.s.selfServed + " of 3 served");
@@ -4628,7 +5118,7 @@
       );
       button(host, "Return to my shift", m.close, "wide hot");
     }
-    if (learningService(m.s) || (site2 == null ? void 0 : site2.soloOpening) && !site2.id) {
+    if (learningService(m.s) || (site3 == null ? void 0 : site3.soloOpening) && !site3.id) {
       copy(
         host,
         "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
@@ -5057,7 +5547,7 @@
   function expansion(m, index) {
     const { p, host } = m;
     const v = venues[index ?? p.shops.length];
-    const places = () => {
+    const places2 = () => {
       button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
       if (p.shops.length) {
         button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
@@ -5065,7 +5555,7 @@
       }
     };
     if (!v) {
-      places();
+      places2();
       copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
       button(host, "View property", m.land, "hot wide");
       return;
@@ -5113,7 +5603,7 @@
     );
     button(host, "Show this plot", () => m.watch({ x: v.x, z: v.z, view: "restaurant" }));
     element(host, "small", "", "Other places");
-    places();
+    places2();
   }
   function report(m) {
     const { p, host } = m, lv = level2(p);
@@ -5277,6 +5767,7 @@
         }
         Object.assign(p.city, {
           built: 6,
+          places: Object.fromEntries(placeKeys.map((k) => [k, 1])),
           leads: [1, 2, 1, 2, 1, 2],
           crates: 16,
           spices: 8,
@@ -5285,7 +5776,7 @@
         });
         replace(p);
         close();
-        target({ x: 0, z: cityZ(80), site: -1 }, "city");
+        target({ ...cityCentre(-1), site: -1 }, "city");
       },
       "wide hot"
     ).id = "unlockCity";
@@ -5508,7 +5999,10 @@
       sheet2.setAttribute("role", "img");
       sheet2.setAttribute("aria-label", "Plan of your caf\xE9s and districts");
       cityMap(sheet2);
-      copy(host, "The red arrow is you. Gold dots are districts you have not visited today.");
+      copy(
+        host,
+        "The red arrow is you. Gold dots are places you have not visited today. Pale blocks are still for sale."
+      );
       button(host, "Back to the street", close, "wide hot");
     } else if (id === "shore") shorePanel(tools);
     else if (id === "item") itemPanel(tools, item);
@@ -5575,7 +6069,7 @@
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.23 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.24 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "sound") {
@@ -5647,7 +6141,7 @@
     return isOpen(s) && locks.get(id);
   }
   function saleSigns(sim) {
-    var _a;
+    var _a, _b, _c;
     const p = sim.p, left = (id, needs) => {
       if (frame2 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
       return locks.get(id);
@@ -5687,18 +6181,29 @@
           () => menu("item", 0, null, { key: key2 })
         );
       }
-    if (interfaceState.mode === "city")
-      districts.forEach((d, i) => {
-        if (i >= p.city.built)
-          sign2(
-            "site-" + i,
-            d.title,
-            () => districtNeeds(p, i),
-            cityCentre(i),
-            i > p.city.built && districts[i - 1].title,
-            () => menu("city", void 0, void 0, "site-" + i)
-          );
-      });
+    if (interfaceState.mode !== "city") return;
+    const c = p.city;
+    const viewed = (_b = interfaceState.tracked) == null ? void 0 : _b.site;
+    for (const i of /* @__PURE__ */ new Set([c.built, viewed]))
+      if (districts[i] && i >= c.built)
+        sign2(
+          "site-" + i,
+          districts[i].title,
+          () => districtNeeds(p, i),
+          cityCentre(i),
+          "",
+          () => menu("city", void 0, void 0, "site-" + i)
+        );
+    for (const key2 of placeKeys)
+      if (!placeBuilt(c, key2) && ((_c = c.site) == null ? void 0 : _c.key) !== key2 && (key2 === viewed || !placeMissing(c, key2).length))
+        sign2(
+          "place-" + key2,
+          places[key2].title,
+          () => placeNeeds(p, key2),
+          placeAt(key2),
+          "",
+          () => menu("city", void 0, void 0, "place-" + key2)
+        );
   }
   function drawMarkers(sim) {
     var _a;
@@ -5714,11 +6219,15 @@
         trip.type + " \xB7 " + durationText(trip.left)
       );
     }
-    if (interfaceState.mode === "walk") {
-      for (let i = 0; i < sim.p.city.leads.length; i++)
-        if (!club(sim.p).seen.includes(i))
-          pin("door-" + i, "work-clock visit", doorstep(i), 2.4, districts[i].title);
-    }
+    const site3 = sim.p.city.site;
+    if (site3 && ["city", "walk"].includes(interfaceState.mode))
+      pin("place-clock", "work-clock", placeAt(site3.key), 6, durationText(site3.until - sim.now));
+    if (interfaceState.mode === "walk" && !interfaceState.walker.roof)
+      for (const id of toVisit(sim.p)) {
+        const at = doorstep(id);
+        if (Math.hypot(at.x - interfaceState.walker.x, at.z - interfaceState.walker.z) < 70)
+          pin("door-" + id, "work-clock visit", at, 2.4, sightName(id));
+      }
     for (const sh of sim.shifts) {
       if (["city", "walk"].includes(interfaceState.mode)) break;
       const { s, v } = sh, list = works(s);
@@ -5885,12 +6394,12 @@
   function travel2(a, b, t) {
     const u = ease(t);
     const distance2 = Math.hypot(b.x - a.x, b.z - a.z);
-    const lift = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
+    const lift2 = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
     return {
       x: mix(a.x, b.x, u),
       z: mix(a.z, b.z, u),
-      radius: mix(a.radius, b.radius, u) + lift,
-      pitch: mix(a.pitch, b.pitch, u) + lift * 4e-3,
+      radius: mix(a.radius, b.radius, u) + lift2,
+      pitch: mix(a.pitch, b.pitch, u) + lift2 * 4e-3,
       angle: mix(a.angle, b.angle, u)
     };
   }
@@ -6059,8 +6568,8 @@
         const cycle = ((phase / (2 * Math.PI) + (i < 0 ? 0.5 : 0)) % 1 + 1) % 1;
         const u = Math.max(0, 2 * cycle - 1);
         const travel3 = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
-        const lift = 0.156 * Math.sin(Math.PI * u) * step;
-        const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift);
+        const lift2 = 0.156 * Math.sin(Math.PI * u) * step;
+        const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift2);
         const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel3 * step) / 0.72));
         const swing = travel3 * step / 0.38;
         hip.rotation.x = (-Math.atan2(travel3 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
@@ -6123,15 +6632,15 @@
     for (const a of [0, 1]) cyl(g2, steel, 1.19, h + 0.52, a - 1, 0.37, 0.51);
   }
   function tower(p, x, z, n, height) {
-    const g2 = group(p, x, 0, z), round = n % 2;
+    const g2 = group(p, x, 0, z), round2 = n % 2;
     shadow(g2, 1, 0.21, 11, 9);
     const tint3 = [555453, 1025465, 2452674, 2527123][n % 4];
-    const layer = (c, y, r, h2) => round ? cyl(g2, c, 0, y, 0, r, h2) : box(g2, c, 0, y, 0, r * 2, h2, r * 1.82);
+    const layer = (c, y, r, h2) => round2 ? cyl(g2, c, 0, y, 0, r, h2) : box(g2, c, 0, y, 0, r * 2, h2, r * 1.82);
     layer(navy, 1, 3, 2);
     for (let j = 0; j < height; j++) {
       const y = 2 + j * 1.32, r = j > height * 0.62 ? 2.25 : 2.69;
       layer(tint3, y + 0.66, r, 1.31);
-      if (round)
+      if (round2)
         for (let a = 0; a < 14; a++) {
           const angle = a * Math.PI / 7;
           box(
@@ -6145,11 +6654,11 @@
             0.086
           ).rotation.y = angle;
         }
-      if (!round)
+      if (!round2)
         for (let a = -2; a <= 2; a++) box(g2, 8048107, 0, y + 0.66, a * 0.77, r * 2.02, 1.23, 0.045);
       layer(8968429, y + 1.2, r + 0.01, 0.055);
       layer(j % 3 === 0 ? white : 7391471, y + 0.04, r + 0.13, j % 3 === 0 ? 0.22 : 0.08);
-      if (!round) for (let a = -2; a <= 2; a++) box(g2, navy, a * 0.86, y + 0.67, 0, 0.05, 1.25, r * 1.84);
+      if (!round2) for (let a = -2; a <= 2; a++) box(g2, navy, a * 0.86, y + 0.67, 0, 0.05, 1.25, r * 1.84);
     }
     const h = height * 1.32 + 2;
     layer(white, h + 0.16, 2.49, 0.38);
@@ -6159,21 +6668,16 @@
     cyl(g2, steel, 0.42, h + 2, 0, 0.063, 2);
     oval(g2, red, 0.42, h + 3.03, 0, 0.13, 0.15);
   }
-  var stalls = [-6, -3.6, -1.2, 1.2, 3.6, 6];
-  function bazaar(root) {
-    for (const [i, x] of [-5, 0, 5].entries()) block(root, x, -3, i + 1, 2);
-    for (const [i, at] of stalls.entries()) {
-      const p = group(root, at, 0, 1.6);
-      p.scale.setScalar(0.56);
-      for (let j = -3; j <= 3; j++)
-        box(p, j % 2 ? white : [red, mint, sun2][i % 3], j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x = 0.2;
-      for (const side of [-1, 1]) cyl(p, wood, side * 1.62, 1.07, 3.82, 0.075, 2.14);
-      box(p, wood, 0, 0.4, 3.38, 3.43, 0.83, 1.16);
-      for (let k = -3; k <= 3; k++)
-        for (let r = -1; r <= 1; r++)
-          oval(p, [sun2, 6929476, red][(k + i + 3) % 3], k * 0.43, 0.92, 3.38 + r * 0.32, 0.15, 0.14);
-    }
-    sign(root, "MARKET ROW", 0, 3.6, -0.55, 5, 1.08);
+  function stall(root, x, z, i, size2 = 1) {
+    const p = group(root, x, 0, z);
+    p.scale.setScalar(size2);
+    for (let j = -3; j <= 3; j++)
+      box(p, j % 2 ? white : [red, mint, sun2][i % 3], j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x = 0.2;
+    for (const side of [-1, 1]) cyl(p, wood, side * 1.62, 1.07, 3.82, 0.075, 2.14);
+    box(p, wood, 0, 0.4, 3.38, 3.43, 0.83, 1.16);
+    for (let k = -3; k <= 3; k++)
+      for (let r = -1; r <= 1; r++)
+        oval(p, [sun2, 6929476, red][(k + i + 3) % 3], k * 0.43, 0.92, 3.38 + r * 0.32, 0.15, 0.14);
   }
   function seat2(p, x, z, dir) {
     box(p, navy, x, 0.45, z, 0.68, 0.19, 0.64);
@@ -6331,10 +6835,10 @@
     }
     sign(p, "WEST PORT", -5, 4.32, 13.93, 7, 1.25);
     bake(p);
-    const ship = freighter(root), lift = group(root);
-    box(lift, orange, 0, 0, 0, 3.25, 0.25, 1.45);
-    cargo(lift, 0, -0.76, 0, 3);
-    bake(lift);
+    const ship = freighter(root), lift2 = group(root);
+    box(lift2, orange, 0, 0, 0, 3.25, 0.25, 1.45);
+    cargo(lift2, 0, -0.76, 0, 3);
+    bake(lift2);
     const trolley = group(root);
     box(trolley, ocean, 0, 7.99, 0, 5.88, 0.43, 1.49);
     bake(trolley);
@@ -6360,13 +6864,13 @@
         const cycle = v ? outbound ? Math.min(age / 0.35, 1) : Math.min(1, (1 - age) / 0.35) : 0.5 + 0.5 * Math.sin(t * 0.54);
         const slide = 0.5 - 0.5 * Math.cos(Math.PI * cycle);
         const z = 3.5 - slide * 8.9, y = 2.04 + slide * 3.3 + 2.34 * Math.sin(cycle * Math.PI);
-        lift.position.set(0, y, z);
-        lift.visible = travel3 < 2e-3;
-        if (!lift.visible) lift.position.y = 7;
+        lift2.position.set(0, y, z);
+        lift2.visible = travel3 < 2e-3;
+        if (!lift2.visible) lift2.position.y = 7;
         trolley.position.z = z;
         for (const rope2 of lines) {
           rope2.position.z = z;
-          rope2.visible = lift.visible;
+          rope2.visible = lift2.visible;
           rope2.scale.y = 8 - y;
           rope2.position.y = (8 + y) / 2;
         }
@@ -6703,44 +7207,609 @@
     return { g: g2, axles, radius, coach };
   }
 
-  // src/art/districts.js
+  // src/art/town.js
   var road = 3753305;
   var grass = 9165903;
-  function streets(p) {
-    box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
-    for (let i = -2; i <= 2; i++) {
-      const x = i * 21;
-      for (const z of [55, 73, 91]) {
-        for (let j = -3; j <= 3; j++) box(p, white, x + 2.31 * j, -0.054, z, 1.14, 0.025, 0.09);
-        if (i === 2) continue;
-        for (let k = -3; k <= 3; k++) {
-          box(p, white, x + 7.83, -0.047, z + k * 0.54, 0.83, 0.017, 0.26);
-          box(p, white, x + 10.5 + k * 0.54, -0.047, z + 2.59, 0.26, 0.017, 0.83);
-        }
-      }
-      if (i !== 2)
-        for (const z of [64, 82])
-          for (let j = -2; j <= 2; j++) box(p, white, x + 10.5, -0.054, z + 2.37 * j, 0.097, 0.021, 1.18);
+  var kerb = 15985366;
+  var paving = 14473679;
+  function slab(p, c, points2, y, h) {
+    const s = new T.Shape(points2.map(([x, z]) => new T.Vector2(x, -z))), g2 = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), n = g2.attributes.position.count;
+    g2.setIndex(Array.from({ length: n }, (_, i) => i));
+    g2.rotateX(-Math.PI / 2);
+    const m = new T.Mesh(g2, material(c));
+    m.position.y = y;
+    p.add(m);
+    return g2;
+  }
+  var half = (x) => x === centre.x ? boulevard : street;
+  function zebra(p, x, z, along, width) {
+    const n = Math.floor(width / 1.3);
+    for (let i = 0; i < n; i++) {
+      const u = (i - (n - 1) / 2) * 1.3;
+      box(
+        p,
+        white,
+        x + (along ? u : 0),
+        -0.066,
+        z + (along ? 0 : u),
+        along ? 0.62 : 2.6,
+        0.02,
+        along ? 2.6 : 0.62
+      );
     }
   }
-  function harbourRoad(p) {
-    box(p, road, -52, -0.16, 24, 7, 0.26, 62);
-    for (let j = -2; j <= 20; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
-    for (const side of [-1, 1]) box(p, 12371389, -52 + side * 4.9, -0.1, 24, 2.8, 0.24, 41);
+  function lamp(p, x, z, dx = 0, dz = 0) {
+    cyl(p, navy, x, 2.7, z, 0.1, 5.4);
+    cyl(p, navy, x, 0.2, z, 0.2, 0.4);
+    box(
+      p,
+      navy,
+      x + dx * 0.7,
+      5.35,
+      z + dz * 0.7,
+      0.12 + Math.abs(dx) * 1.3,
+      0.1,
+      0.12 + Math.abs(dz) * 1.3
+    );
+    box(p, bulb, x + dx * 1.2, 5.26, z + dz * 1.2, 0.5, 0.1, 0.5);
   }
-  function plaza(g2) {
-    box(g2, grass, 0, 0.035, 0, 15.6, 0.058, 11.85);
-    for (const i of [-1, 1]) box(g2, 16766368, 0, 0.079, 0, 16, 0.04, 0.94).rotation.y = i * 0.61;
-    cyl(g2, white, 0, 0.25, 0, 2.47, 0.48);
-    cyl(g2, 2344680, 0, 0.51, 0, 2.23, 0.07);
-    cyl(g2, white, 0, 1.02, 0, 0.27, 1.1);
-    cyl(g2, blue, 0, 1.55, 0, 1.13, 0.29, 1.16);
-    oval(g2, 5693679, 0, 1.88, 0, 0.29, 0.54);
-    for (const side of [-1, 1])
-      for (let i = -1; i <= 1; i++) {
-        tree(g2, side * 5.62, i * 2.26, 2 + i);
-        box(g2, wood, side * 3.62, 0.36, i * 2.26, 0.53, 0.39, 1.29);
+  function bench(p, x, z, turn = 0) {
+    const g2 = group(p, x, 0, z);
+    g2.rotation.y = turn;
+    box(g2, wood, 0, 0.45, 0, 1.7, 0.09, 0.5);
+    box(g2, wood, 0, 0.78, -0.26, 1.7, 0.4, 0.08);
+    for (const u of [-0.7, 0.7]) box(g2, navy, u, 0.22, 0, 0.1, 0.44, 0.46);
+  }
+  function palm(p, x, z, n = 0) {
+    const h = 4.6 + n % 3 * 0.7;
+    cyl(p, 10120003, x, h / 2, z, 0.2, h, 0.6);
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2 * Math.PI / 7 + n;
+      oval(
+        p,
+        i % 2 ? 3122010 : 5750092,
+        x + Math.cos(a) * 0.95,
+        h - 0.1,
+        z + Math.sin(a) * 0.95,
+        1.15,
+        0.12,
+        0.34
+      ).rotation.set(0, -a, -0.38, "YXZ");
+    }
+  }
+  function streets(p) {
+    const { x, top, bottom } = limits;
+    box(p, road, 0, -0.18, (top + bottom) / 2, x * 2 + 1.2, 0.21, bottom - top);
+    const marks2 = (x0, z0, x1, z1) => {
+      const n = Math.floor(Math.hypot(x1 - x0, z1 - z0) / 4.6), flat = z0 === z1;
+      for (let i = 0; i < n; i++) {
+        const k = (i + 0.5) / n;
+        box(
+          p,
+          white,
+          x0 + (x1 - x0) * k,
+          -0.068,
+          z0 + (z1 - z0) * k,
+          flat ? 2.1 : 0.14,
+          0.018,
+          flat ? 0.14 : 2.1
+        );
       }
+    };
+    const island = (x0, z0, x1, z1) => {
+      const flat = z0 === z1, l = flat ? x1 - x0 : z1 - z0, u = (x0 + x1) / 2, t = (z0 + z1) / 2;
+      if (l < 4) return;
+      box(p, kerb, u, -0.02, t, flat ? l : 1.7, 0.18, flat ? 1.7 : l);
+      box(p, grass, u, 0.04, t, flat ? l - 0.4 : 1.3, 0.1, flat ? 1.3 : l - 0.4);
+      const n = Math.max(1, Math.round(l / 7));
+      for (let i = 0; i < n; i++) {
+        const k = ((i + 0.5) / n - 0.5) * (l - 2);
+        palm(p, u + (flat ? k : 0), t + (flat ? 0 : k), i);
+        for (const s of [-1.6, 1.6])
+          oval(
+            p,
+            [red, sun2, 14904272][i % 3],
+            u + (flat ? k + s : 0),
+            0.2,
+            t + (flat ? 0 : k + s),
+            0.5,
+            0.2,
+            0.4
+          );
+      }
+    };
+    const gap2 = (cx, cz, away2) => {
+      if (cx === centre.x && cz === centre.z) return 32;
+      return (away2 ? half(cx) : cz === centre.z ? boulevard : street) + 4.4;
+    };
+    for (const cx of columns)
+      for (const [i, cz] of rows.entries()) {
+        const from = i ? rows[i - 1] + gap2(cx, rows[i - 1]) : limits.top + 4, to = cz - gap2(cx, cz);
+        (cx === centre.x ? island : marks2)(cx, from, cx, to);
+      }
+    for (const cz of rows)
+      for (let i = 1; i < columns.length; i++) {
+        const from = columns[i - 1] + gap2(columns[i - 1], cz, true), to = columns[i] - gap2(columns[i], cz, true);
+        (cz === centre.z ? island : marks2)(from, cz, to, cz);
+      }
+    for (const cx of columns)
+      for (const cz of rows) {
+        const ring2 = cx === centre.x && cz === centre.z, w = cz === centre.z ? boulevard : street, dx = ring2 ? 27 : half(cx) + 1.9, dz = ring2 ? 27 : w + 1.9;
+        if (cx + dx < x) zebra(p, cx + dx, cz, false, w * 2);
+        if (cx - dx > -x) zebra(p, cx - dx, cz, false, w * 2);
+        zebra(p, cx, cz - dz, true, half(cx) * 2);
+        if (cz + dz < bottom) zebra(p, cx, cz + dz, true, half(cx) * 2);
+      }
+    for (let i = 0; i < 28; i++) {
+      const a = i * Math.PI / 14;
+      box(
+        p,
+        white,
+        circus.lane * Math.cos(a),
+        -0.068,
+        centre.z + circus.lane * Math.sin(a),
+        0.14,
+        0.018,
+        1.6
+      ).rotation.y = -a;
+    }
+  }
+  function streetTree(p, x, z, n) {
+    const g2 = group(p, x, 0, z);
+    g2.scale.setScalar(1.75);
+    box(g2, 9071178, 0, 0.02, 0, 0.62, 0.03, 0.62);
+    tree(g2, 0, 0, Math.abs(Math.round(n)));
+  }
+  function pad(p, b, ground2) {
+    const made2 = [
+      slab(p, kerb, outline(b), -0.09, 0.075),
+      slab(p, paving, outline(b, 0.28), -0.09, 0.09),
+      slab(p, ground2, outline(b, pavement), -0.06, 0.075)
+    ];
+    const w = blockSize.w / 2 - 1.3, d = blockSize.d / 2 - 1.3;
+    const clear = (x, z) => !b.inner || Math.hypot(x - centre.x, z - centre.z) > circus.ring + 1.6;
+    for (const s of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        const x = b.x + (i - 1.5) * 9.4, z = b.z + s * d;
+        if (!clear(x, z)) continue;
+        if (i % 2) lamp(p, x, z, 0, s);
+        else streetTree(p, x, z, i + b.x);
+      }
+      for (let i = 0; i < 3; i++) {
+        const x = b.x + s * w, z = b.z + (i - 1) * 9;
+        if (!clear(x, z)) continue;
+        if (i === 1) lamp(p, x, z, s, 0);
+        else streetTree(p, x, z, i + b.z);
+      }
+    }
+    return () => made2.forEach((g2) => g2.dispose());
+  }
+  var big = (g2, x, z) => {
+    const o = group(g2, x, 0, z);
+    o.scale.setScalar(2);
+    return o;
+  };
+  function buildings(g2, key2) {
+    const at = grounds[key2];
+    for (const [x, z, n, floors] of at.houses || []) block(big(g2, x, z), 0, 0, n, floors);
+    for (const [x, z, n, h] of at.towers || []) tower(big(g2, x, z), 0, 0, n, h);
+  }
+  function table(p, x, y, z, c = red, n = 0) {
+    const g2 = group(p, x, y, z);
+    cyl(g2, white, 0, 0.74, 0, 0.55, 0.07);
+    cyl(g2, navy, 0, 1.3, 0, 0.05, 2.6);
+    cyl(g2, c, 0, 2.55, 0, 1.5, 0.62, 0.06);
+    cyl(g2, white, 0, 2.23, 0, 1.53, 0.07);
+    for (let i = 0; i < 3; i++) {
+      const a = i * 2 * Math.PI / 3 + n;
+      box(g2, wood, Math.cos(a) * 1.02, 0.42, Math.sin(a) * 1.02, 0.44, 0.09, 0.44);
+      box(g2, wood, Math.cos(a) * 1.23, 0.7, Math.sin(a) * 1.23, 0.1, 0.5, 0.44).rotation.y = -a;
+    }
+    cyl(g2, sun2, 0.2, 0.84, 0.1, 0.07, 0.12);
+  }
+  function lights(p, x0, y0, z0, x1, z1, n = 12) {
+    for (let i = 0; i <= n; i++) {
+      const k = i / n;
+      oval(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
+    }
+  }
+  function hall(p, { x, z, w, d, floors, y: h }, wall, trim2 = white) {
+    box(p, wall, x, h / 2, z, w, h, d);
+    shadow(p, x + 0.8, z + 0.4, w * 1.35, d * 1.4);
+    const nx = Math.round(w / 3.2), nz = Math.round(d / 3.4), rise = (h - 1.2) / floors;
+    box(p, navy, x, 1.7, z, w + 0.08, 3, d + 0.08);
+    for (let i = 0; i < nx; i++)
+      box(p, 7328750, x + ((i + 0.5) / nx - 0.5) * w, 1.75, z, 2.3, 2.3, d + 0.14);
+    for (let f = 1; f < floors; f++) {
+      const y = 2.4 + f * rise;
+      for (let i = 0; i < nx; i++) {
+        const u = x + ((i + 0.5) / nx - 0.5) * w;
+        box(p, trim2, u, y, z, 1.95, 2.05, d + 0.1);
+        box(p, blue, u, y, z, 1.6, 1.7, d + 0.18);
+      }
+      for (let i = 0; i < nz; i++) {
+        const t = z + ((i + 0.5) / nz - 0.5) * d;
+        box(p, trim2, x, y, t, w + 0.1, 2.05, 1.95);
+        box(p, blue, x, y, t, w + 0.18, 1.7, 1.6);
+      }
+      box(p, trim2, x, y - 1.55, z, w + 0.36, 0.18, d + 0.36);
+    }
+    box(p, trim2, x, h - 0.27, z, w + 0.6, 0.42, d + 0.6);
+  }
+  function roofCafe(p, r, c, name) {
+    const { x, z, w, d, y } = r;
+    box(p, 13208146, x, y - 0.03, z, w - 0.4, 0.1, d - 0.4);
+    for (let i = -5; i <= 5; i++)
+      box(p, 11893060, x + i * (w - 1) / 11, y + 0.018, z, 0.04, 0.02, d - 0.5);
+    for (const s of [-1, 1]) {
+      box(p, 10149104, x, y + 0.55, z + s * d / 2, w, 0.9, 0.06);
+      box(p, white, x, y + 1.04, z + s * d / 2, w, 0.09, 0.14);
+      box(p, 10149104, x + s * w / 2, y + 0.55, z, 0.06, 0.9, d);
+      box(p, white, x + s * w / 2, y + 1.04, z, 0.14, 0.09, d);
+      for (const t of [-1, 1]) cyl(p, navy, x + s * w / 2, y + 2.4, z + t * d / 2, 0.09, 4.8);
+      lights(p, x - w / 2, y + 4.7, z + s * d / 2, x + w / 2, z + s * d / 2, 18);
+      lights(p, x + s * w / 2, y + 4.7, z - d / 2, x - s * w / 2, z + d / 2, 18);
+      for (let i = -1; i <= 1; i++) {
+        box(p, white, x + i * 5.4 + s, y + 0.3, z + d / 2 - 0.7, 1.7, 0.6, 0.6);
+        oval(p, 3516500, x + i * 5.4 + s, y + 0.75, z + d / 2 - 0.7, 0.85, 0.35, 0.34);
+      }
+    }
+    const back = z - d / 2 + 1.6;
+    box(p, wood, x, y + 0.55, back + 0.7, 6, 1.1, 0.8);
+    box(p, white, x, y + 1.13, back + 0.7, 6.2, 0.09, 1);
+    box(p, navy, x, y + 1.5, back - 0.9, 6.2, 3, 0.2);
+    for (let i = -3; i <= 3; i++)
+      box(p, i % 2 ? white : c, x + i * 0.9, y + 3, back + 0.2, 0.9, 0.14, 2.5).rotation.x = 0.2;
+    for (const u of [-2, 0, 2]) cyl(p, steel, x + u, y + 1.4, back + 0.6, 0.18, 0.45);
+    sign(p, name, x, y + 4.1, back, 7.5, 1.3);
+    roofTables(r).forEach(([u, t], i) => table(p, x + u, y, z + t, i % 2 ? c : sun2, i));
+  }
+  var garden = (g2, points2) => {
+    for (const [i, [x, z]] of points2.entries()) {
+      const o = group(g2, x, 0, z);
+      o.scale.setScalar(1.8);
+      tree(o, 0, 0, i);
+    }
+  };
+  function lift(g2, z) {
+    box(g2, 14725196, 0, 1.6, z, 3, 3.2, 0.3);
+    for (const u of [-0.62, 0.62]) box(g2, 12447482, u, 1.45, z + 0.1, 1.12, 2.6, 0.2);
+    cyl(g2, red, 0, 3.7, z, 0.62, 0.9, 0.02);
+  }
+  var ground = {
+    homes: grass,
+    park: grass,
+    maidan: 10149468,
+    corner: 15849902,
+    trucks: 15323044
+  };
+  var draw = {
+    office(g2) {
+      buildings(g2, "office");
+      garden(g2, [
+        [-11.8, 12.3],
+        [5, 8]
+      ]);
+      bench(g2, 5.6, 1.4);
+    },
+    homes(g2) {
+      buildings(g2, "homes");
+      garden(g2, [
+        [2, -6],
+        [9, -9.5],
+        [10.6, -2],
+        [-1.5, -1]
+      ]);
+      bench(g2, 5.5, -5.4, Math.PI);
+    },
+    market(g2) {
+      buildings(g2, "market");
+      grounds.market.stalls.forEach(([x, z], i) => stall(g2, x, z, i, 1.12));
+      sign(g2, "MARKET ROW", 0, 6.7, 13.6, 9, 1.7);
+      garden(g2, [[-10.5, -3]]);
+    },
+    corner(g2) {
+      buildings(g2, "corner");
+      const [x, z, r] = grounds.corner.round;
+      cyl(g2, 16248800, x, 0.4, z, r, 0.8);
+      cyl(g2, 8378606, x, 1.9, z, r - 0.12, 2.4);
+      for (let i = 0; i < 16; i++) {
+        const a = i * Math.PI / 8, u = Math.cos(a), t = Math.sin(a);
+        box(g2, white, x + u * r, 1.9, z + t * r, 0.2, 2.6, 0.2).rotation.y = -a;
+        box(g2, i % 2 ? white : red, x + u * (r + 0.7), 3.2, z + t * (r + 0.7), 2, 0.14, 2.3).rotation.set(
+          0,
+          -a,
+          -0.22,
+          "YXZ"
+        );
+      }
+      cyl(g2, 16747084, x, 5, z, r, 3.3);
+      cyl(g2, 8378606, x, 5, z, r + 0.05, 1.7);
+      for (let i = 0; i < 12; i++) {
+        const a = i * Math.PI / 6;
+        box(g2, white, x + Math.cos(a) * r, 5, z + Math.sin(a) * r, 0.3, 1.9, 0.3).rotation.y = -a;
+      }
+      cyl(g2, white, x, 6.75, z, r + 0.3, 0.35);
+      cyl(g2, 1409146, x, 7.7, z, r - 0.2, 1.7, 0.3);
+      cyl(g2, white, x, 9.4, z, 0.95, 1.7, 1.3);
+      cyl(g2, 8013094, x, 10.2, z, 1.16, 0.12);
+      for (const y of [9, 9.8]) box(g2, white, x + 1.5, y, z, 0.8, 0.22, 0.24);
+      box(g2, white, x + 1.9, 9.4, z, 0.22, 1, 0.24);
+      sign(g2, "CORNER CAF\xC9", x, 4, z + r + 1.8, 6, 1.1);
+      grounds.corner.tables.forEach(([u, t], i) => table(g2, u, 0, t, i % 2 ? sun2 : red, i));
+    },
+    park(g2) {
+      for (const s of [-1, 1]) box(g2, 15784360, 0, 0.03, 0, 28, 0.03, 1.9).rotation.y = s * 0.62;
+      cyl(g2, 14273970, 6, 0.09, -3, 5.4, 0.18);
+      cyl(g2, 3129314, 6, 0.16, -3, 5, 0.1);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2.4, r = 1.2 + i % 4, x = 6 + Math.cos(a) * r, z = -3 + Math.sin(a) * r;
+        cyl(g2, 3120469, x, 0.23, z, 0.5, 0.05);
+        if (i % 2) oval(g2, 16748480, x, 0.36, z, 0.22, 0.2);
+      }
+      cyl(g2, 9067835, -6.5, 2.4, -2, 1.1, 4.8, 0.7);
+      for (let i = 0; i < 9; i++) {
+        const a = i * 2 * Math.PI / 9, u2 = Math.cos(a), t2 = Math.sin(a);
+        cyl(g2, 9726015, -6.5 + u2 * 2.7, 2, -2 + t2 * 2.7, 0.11, 4);
+        oval(g2, i % 2 ? 3119692 : 5682759, -6.5 + u2 * 3, 5.2 + i % 3 * 0.5, -2 + t2 * 3, 2.3, 1.5);
+      }
+      oval(g2, 8178512, -6.5, 6.8, -2, 3.1, 1.7);
+      const [u, t] = [-7, 8.4];
+      box(g2, 1603692, u, 0.6, t, 3.4, 1.2, 2.2);
+      box(g2, white, u, 1.24, t, 3.6, 0.1, 2.5);
+      for (const a of [-1.5, 1.5]) for (const b of [-0.9, 0.9]) cyl(g2, wood, u + a, 1.6, t + b, 0.07, 2.4);
+      for (let i = -3; i <= 3; i++) box(g2, i % 2 ? white : sun2, u + i * 0.56, 2.85, t, 0.56, 0.16, 3);
+      sign(g2, "CHAI", u, 3.4, t + 1.3, 2.6, 0.8);
+      bench(g2, 6, 4.2, Math.PI);
+      bench(g2, 0.6, -8, 0.4);
+      garden(g2, [
+        [12, 10],
+        [2, 11.5],
+        [12.5, -11],
+        [-12.5, -11],
+        [-13, 4]
+      ]);
+    },
+    rooftop(g2) {
+      const r = grounds.rooftop.roof;
+      hall(g2, r, 16751186);
+      roofCafe(g2, r, 15224890, "ROOFTOP CAF\xC9");
+      lift(g2, 6.15);
+      garden(g2, [
+        [-11, 10.6],
+        [11, 10.6]
+      ]);
+    },
+    maidan(g2) {
+      cyl(g2, 16777215, 0, 0.03, 2, 10.9, 0.02);
+      cyl(g2, 8179526, 0, 0.04, 2, 10.7, 0.03);
+      box(g2, 14201719, 0, 0.06, 2, 2.6, 0.03, 9.6);
+      for (const s of [-1, 1])
+        for (const u of [-0.16, 0, 0.16]) cyl(g2, wood, u, 0.42, 2 + s * 4.3, 0.035, 0.74);
+      for (let i = 0; i < 3; i++)
+        box(g2, i % 2 ? white : 3111369, 0, 0.3 + i * 0.3, -9.3 - i * 0.9, 14, 0.6 * (i + 1), 0.9);
+      for (let i = -3; i <= 3; i++)
+        box(g2, i % 2 ? white : red, i * 2, 4, -10.6, 2, 0.14, 4).rotation.x = 0.14;
+      for (const u of [-6.8, 6.8]) cyl(g2, navy, u, 2, -11.6, 0.1, 4);
+      for (const s of [-1, 1]) {
+        cyl(g2, steel, s * 13, 5, -11, 0.16, 10);
+        box(g2, bulb, s * 13, 10.2, -10.8, 2.2, 1.3, 0.2);
+      }
+      sign(g2, "MAIDAN", 0, 5, -8.8, 6, 1.1);
+    },
+    cinema(g2) {
+      box(g2, 9060336, 0, 5, -1.5, 26, 10, 17);
+      shadow(g2, 1, -1, 35, 24);
+      for (let i = -6; i <= 6; i++) box(g2, i % 2 ? 10839551 : 7154640, i * 2, 5.6, -1.5, 0.5, 8.6, 17.3);
+      box(g2, 16765502, 0, 10.2, -1.5, 26.8, 0.5, 17.8);
+      box(g2, navy, 0, 1.8, 7, 18, 3.4, 0.3);
+      for (let i = -4; i <= 4; i++) box(g2, 8378606, i * 1.95, 1.7, 7.1, 1.6, 2.8, 0.2);
+      box(g2, 16732013, 0, 4.1, 8, 20, 0.9, 3);
+      for (let i = -14; i <= 14; i++) oval(g2, bulb, i * 0.7, 3.75, 9.55, 0.14, 0.14);
+      box(g2, white, 0, 6.8, 7.2, 15, 3.4, 0.3);
+      sign(g2, "STARLIGHT CINEMA", 0, 6.8, 7.9, 14, 2.6);
+      for (const s of [-1, 1]) {
+        box(g2, 16765502, s * 11, 5.5, 7.2, 2, 8, 0.6);
+        for (let i = 0; i < 6; i++) oval(g2, bulb, s * 11, 2.6 + i * 1.2, 7.6, 0.24, 0.24);
+        garden(g2, [[s * 12, 11.4]]);
+      }
+    },
+    trucks(g2) {
+      const colors2 = [red, mint, 8019184, sun2];
+      grounds.trucks.solids.forEach(([x, z, w], i) => {
+        const o = group(g2, x, 0, z);
+        if (w < 4) o.rotation.y = Math.PI / 2;
+        box(o, colors2[i], 0, 1.75, 0, 6, 2.5, 2.5);
+        box(o, white, 0, 2.95, 0, 6.1, 0.3, 2.6);
+        box(o, white, -0.5, 1.95, 1.2, 3.4, 1.15, 0.16);
+        box(o, 3352863, -0.5, 1.95, 1.27, 3.1, 0.95, 0.1);
+        box(o, 10149104, 2.7, 2, 0, 0.8, 1, 2.2);
+        for (let j = -2; j <= 2; j++)
+          box(o, j % 2 ? white : colors2[i], -0.5 + j * 0.7, 2.75, 1.95, 0.7, 0.1, 1.5).rotation.x = 0.25;
+        for (const u of [-1.9, 1.9]) cyl(o, 1843494, u, 0.45, 0, 0.45, 2.55).rotation.x = Math.PI / 2;
+        shadow(o, 0, 0, 8, 4.4);
+      });
+      grounds.trucks.tables.forEach(([x, z], i) => table(g2, x, 0, z, colors2[i % 4], i));
+      for (const z of [-3.4, 2.6, 8.4]) {
+        for (const x of [-13, 13]) cyl(g2, navy, x, 2.2, z, 0.08, 4.4);
+        lights(g2, -13, 4.4, z, 13, z, 26);
+      }
+      garden(g2, [
+        [12.6, 11],
+        [-12.6, 11]
+      ]);
+    },
+    hotel(g2) {
+      const r = grounds.hotel.roof, front = r.z + r.d / 2;
+      hall(g2, r, 16180160);
+      box(g2, 12862779, 0, 3.9, front + 1.3, 9, 0.4, 3);
+      for (const u of [-4, 4]) cyl(g2, 14725196, u, 1.9, front + 2.4, 0.2, 3.8);
+      sign(g2, "GRAND HOTEL", 0, 5, front + 2.4, 9, 1.6);
+      roofCafe(g2, r, 2785232, "SKY LOUNGE");
+      lift(g2, 7.15);
+      garden(g2, [
+        [-10.6, 11],
+        [10.6, 11]
+      ]);
+    }
+  };
+  var people = {
+    corner: [
+      [-9, 0, 0.2, 2.4],
+      [-1.6, 0, 11.9, Math.PI],
+      [3.2, 0, 10.4, -1]
+    ],
+    rooftop: [
+      [-3, 14.2, 3, 0.6],
+      [3, 14.2, -5.6, Math.PI],
+      [2.6, 14.2, 4.4, -0.8]
+    ],
+    trucks: [
+      [-8.6, 0, -5, Math.PI],
+      [0, 0, -5, Math.PI],
+      [8.6, 0, -5, Math.PI]
+    ],
+    hotel: [
+      [-3, 26.6, 4, 0.3],
+      [2.4, 26.6, -4.6, Math.PI]
+    ],
+    maidan: [
+      [0.8, 0, 6, Math.PI],
+      [-0.9, 0, -2.6, 0],
+      [7, 0, 4, -1.6],
+      [-8, 0, 1, 1.5],
+      [2, 0, 9.6, Math.PI]
+    ],
+    park: [
+      [-7, 0, 10.9, Math.PI],
+      [0.6, 0, -6.6, 0.4]
+    ]
+  };
+  function guest(g2, [x, y, z, a], i) {
+    const who = person(g2, i + 5);
+    who.position.set(x, y, z);
+    who.rotation.y = a;
+    who.pose(1, false);
+  }
+  function vacant(g2, title2) {
+    garden(g2, [
+      [-11, -9],
+      [10, -10],
+      [11, 6],
+      [-10, 7]
+    ]);
+    for (let i = 0; i < 6; i++)
+      oval(
+        g2,
+        [16765502, 16743836, 16777215][i % 3],
+        Math.sin(i * 5) * 7,
+        0.1,
+        Math.cos(i * 3) * 6,
+        0.4,
+        0.14
+      );
+    if (title2) board(g2, title2, 11.8);
+  }
+  function board(g2, title2, z) {
+    for (const u of [-2.7, 2.7]) cyl(g2, wood, u, 1.3, z - 0.2, 0.11, 2.6);
+    sign(g2, title2.toUpperCase(), 0, 2.2, z, 5.6, 1);
+  }
+  function works2(g2, w = 20, d = 14) {
+    box(g2, 12164986, 0, 0.05, 0, w + 4, 0.08, d + 2);
+    for (let f = 0; f < 3; f++) {
+      box(g2, 13620178, 0, 1.4 + f * 3, 0, w - 1, 0.3, d - 1);
+      for (const t of [-1, 1]) {
+        for (const u of [-1, -0.33, 0.33, 1])
+          cyl(g2, 14715436, u * w / 2, 1.5 + f * 3, t * d / 2, 0.09, 3);
+        box(g2, wood, 0, 1.6 + f * 3, t * d / 2, w, 0.12, 0.8);
+      }
+    }
+    const x = w / 2 + 1.6;
+    cyl(g2, 16761390, x, 8, 0, 0.35, 16);
+    box(g2, 16761390, x - 4, 16, 0, 15, 0.5, 0.5);
+    box(g2, 7173239, x + 3, 15.6, 0, 1.6, 1.3, 1);
+    cyl(g2, steel, x - 9, 13.4, 0, 0.04, 5);
+    box(g2, 11883836, x - 9, 10.8, 0, 1.8, 0.7, 1.2);
+  }
+  function fountain(g2, state) {
+    cyl(g2, kerb, 0, -0.04, 0, circus.island, 0.1);
+    if (state !== "open") {
+      cyl(g2, grass, 0, -0.01, 0, circus.island - 0.5, 0.08);
+      if (state === "works") return works2(g2, 9, 9);
+      for (let i = 0; i < 6; i++) {
+        const a = i * Math.PI / 3 + 0.5, o = group(g2, Math.cos(a) * 8, 0, Math.sin(a) * 8);
+        o.scale.setScalar(1.6);
+        tree(o, 0, 0, i);
+      }
+      return board(g2, "Fountain Square", 5);
+    }
+    cyl(g2, 15849902, 0, -0.01, 0, circus.island - 0.4, 0.06);
+    for (let i = 0; i < 24; i++) {
+      const a = i * Math.PI / 12;
+      box(
+        g2,
+        i % 2 ? 15316332 : 16777215,
+        Math.cos(a) * 9,
+        0.025,
+        Math.sin(a) * 9,
+        4.6,
+        0.02,
+        0.7
+      ).rotation.y = -a;
+    }
+    cyl(g2, white, 0, 0.45, 0, 6, 0.9);
+    cyl(g2, 14933195, 0, 0.92, 0, 6.15, 0.08);
+    cyl(g2, 2934762, 0, 0.96, 0, 5.6, 0.06);
+    cyl(g2, white, 0, 1.8, 0, 0.9, 2.4, 0.75);
+    cyl(g2, white, 0, 2.95, 0, 2.2, 0.55, 1.45);
+    cyl(g2, 2934762, 0, 3.24, 0, 2.95, 0.06);
+    cyl(g2, white, 0, 4, 0, 0.5, 1.8, 0.75);
+    cyl(g2, white, 0, 4.9, 0, 1.05, 0.4, 1.5);
+    cyl(g2, 2934762, 0, 5.12, 0, 1.4, 0.05);
+    cyl(g2, 16037690, 0, 5.8, 0, 0.16, 1.3);
+    cyl(g2, 16037690, 0, 6.5, 0, 0.7, 0.16, 1.2);
+    for (let i = 0; i < 8; i++) {
+      const a = i * Math.PI / 4 + Math.PI / 8, x = Math.cos(a) * 11, z = Math.sin(a) * 11;
+      bench(g2, Math.cos(a) * 8, Math.sin(a) * 8, Math.PI / 2 - a);
+      if (i % 2) palm(g2, x, z, i);
+      else {
+        cyl(g2, white, x, 0.3, z, 0.8, 0.6, 1.2);
+        oval(g2, [red, sun2, 14904272, 16747069][i / 2], x, 0.75, z, 0.95, 0.4);
+      }
+    }
+    for (let i = 0; i < 4; i++) {
+      const a = i * Math.PI / 2 + 0.2;
+      lamp(g2, Math.cos(a) * 10.6, Math.sin(a) * 10.6);
+    }
+  }
+  function water(parent) {
+    const n = 96, m = new T.InstancedMesh(
+      new T.SphereGeometry(0.11, 6, 5),
+      new T.MeshBasicMaterial({ color: 14285055 }),
+      n
+    ), at = new T.Matrix4();
+    m.frustumCulled = false;
+    m.position.set(centre.x, 0, centre.z);
+    parent.add(m);
+    return (t, shown) => {
+      m.visible = shown;
+      if (!shown) return;
+      for (let i = 0; i < n; i++) {
+        const jet = i % 16, outer = jet % 2, a = jet * Math.PI / 8, k = (t * 0.9 + Math.floor(i / 16) / 6 + outer * 0.08) % 1;
+        const r = outer ? 5.1 - k * 3.4 : 1.4 + k * 3.2, y = outer ? 1 + 7.4 * k * (1 - k) + k * 1.2 : 5.1 + 1.4 * k - 5.4 * k * k, s = 0.7 + 0.9 * Math.sin(k * Math.PI);
+        at.makeScale(s, s * 1.5, s).setPosition(Math.cos(a) * r, y, Math.sin(a) * r);
+        m.setMatrixAt(i, at);
+      }
+      m.instanceMatrix.needsUpdate = true;
+    };
+  }
+
+  // src/art/districts.js
+  var road2 = 3753305;
+  function harbourRoad(p) {
+    box(p, road2, -52, -0.16, 17.8, 7, 0.26, 49.6);
+    for (let j = -2; j <= 16; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
+    for (const side of [-1, 1]) box(p, 12371389, -52 + side * 4.9, -0.1, 21.5, 2.8, 0.24, 36);
   }
   function station(g2) {
     tower(g2, -3.83, -0.86, 0, 8);
@@ -6758,127 +7827,194 @@
     box(g2, white, 0, 3.43, 2.66, 12.57, 0.41, 5.6);
     sign(g2, "CITY BANK", 0, 3.8, 5.46, 6, 1.24);
   }
-  function residences(g2, i) {
-    for (let j = -1; j <= 1; j++) block(g2, j * 4.91, -2.06, i + j, 3 + (j + i) % 3);
-    for (let j = -1; j <= 1; j++) {
-      tree(g2, j * 4.92, 3.77, j + 1);
-      box(g2, mint, j * 4.92, 0.21, 3.77, 2.18, 0.37, 1.61);
-      box(g2, grass, j * 4.92, 0.43, 3.77, 2.06, 0.08, 1.46);
-    }
+  var landmarks = { bank, rail: station };
+  function occupant(p, key2) {
+    var _a;
+    const c = p.city, i = districts.findIndex((d) => d.ground === key2);
+    if (key2 === "office") return cafeCount(p) ? "open" : "empty";
+    if (i >= 0) return c.built > i ? "open" : c.built === i ? "sale" : "empty";
+    if (placeBuilt(c, key2)) return "open";
+    if (((_a = c.site) == null ? void 0 : _a.key) === key2) return "works";
+    return placeMissing(c, key2).length ? "empty" : "sale";
   }
-  function campus(root, phase, staff2) {
-    const town = group(root, 0, 0, cityLine * (1 - cityScale));
-    town.scale.setScalar(cityScale);
-    const p = group(town), moving2 = group(town), street = group(root), steps2 = [];
-    streets(p);
-    const link = group(root);
-    harbourRoad(link);
-    bake(link);
-    for (const i of [-2, -1, 0, 1, 2])
-      for (const z of [64, 82]) {
-        const g2 = group(p, i * 21, 0, z);
-        box(g2, 13884123, 0, -0.082, 0, 16.77, 0.158, 13.76);
-        for (const side of [-1, 1]) {
-          tree(g2, side * 7.45, 5.76, 1 + side);
-          cyl(g2, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
-          box(g2, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
-        }
-        if (i === 0 && z === 82 && staff2) {
-          const office3 = group(town, 0, 0.02, z + 2.4);
-          office3.scale.setScalar(1 / cityScale);
-          headquarters(office3, staff2);
-          tower(g2, 0, -3.4, 0, 9);
-          for (const side of [-1, 1]) block(g2, side * 5.2, -3.4, side + 2, 3);
-        } else if (i === -1 && z === 82 && phase >= 1) residences(g2, 2);
-        else if (i === 1 && z === 82 && phase >= 2) bazaar(g2);
-        else if (i === 0 && z === 64 && phase >= 4) bank(g2);
-        else if (i === 1 && z === 64 && phase >= 5) station(g2);
-        else if (i === -1 && z === 64 && phase >= 6) {
-          tower(g2, 0, -1, 1, 12);
-          for (const side of [-1, 1]) tower(g2, side * 5.31, 1.3, 0, 6);
-        } else if (Math.abs(i) === 2 && phase >= (i < 0 ? 1 : 2) + (z === 64 ? 2 : 0))
-          residences(g2, z === 64 ? 4 : 1);
-        else plaza(g2);
-      }
-    if (phase >= 5) steps2.push(metro(p, moving2));
-    if (phase >= 6) steps2.push(terminal(p, moving2));
-    for (let i = 0; i < 15; i++) {
-      const x = -63 + 9 * i;
-      for (const side of [-1, 1]) {
-        const z = side > 0 ? 132 : 39;
-        if (side > 0 || Math.abs(x) > 54)
-          oval(p, i % 2 ? 7252059 : 7315062, x, -3, z + Math.sin(i) * 3, 15, 8 + i % 6, 10);
-      }
-      if (phase < 6) for (let j = 0; j < 3; j++) tree(p, x + Math.sin(i + j) * 3, 97 + j * 6 + i % 4, i);
+  function drawBlock(p, b, key2, state) {
+    var _a, _b, _c;
+    const g2 = group(town, b.x, 0, b.z), flat = group(g2, -b.x, 0, -b.z), open = state === "open";
+    const free = pad(flat, b, open ? ground[key2] ?? 14998987 : 9165903);
+    if (open && landmarks[key2]) {
+      const twice = group(g2);
+      twice.scale.setScalar(2);
+      landmarks[key2](twice);
+    } else if (open) draw[key2](g2);
+    else if (state === "works") works2(g2);
+    else
+      vacant(
+        g2,
+        state === "sale" && (((_a = places[key2]) == null ? void 0 : _a.title) || ((_b = districts.find((d) => d.ground === key2)) == null ? void 0 : _b.title))
+      );
+    bake(g2);
+    free();
+    const extra = group(g2);
+    if (open && key2 === "office") {
+      const [x, z] = grounds.office.office;
+      headquarters(group(extra, x, 0.02, z), cafeCount(p));
     }
-    bake(p);
-    for (let j = 0; j < 16; j++) {
-      const g2 = person(street, j + 2), dir = j % 2 ? 1 : -1, z = cityZ([57.6, 70.3, 75.6, 88.4][j % 4]);
-      g2.rotation.y = dir * Math.PI / 2;
-      steps2.push((t, dt) => {
-        const x = dir * ((t * 1.4 + j * 12.4) % 200 - 100);
-        g2.visible = visuals.radius < 60;
+    if (open) (_c = people[key2]) == null ? void 0 : _c.forEach((at, i) => guest(extra, at, i));
+    return { g: g2, extra, b };
+  }
+  var keyed = blocks.map((b) => [
+    b,
+    Object.keys(grounds).find((k) => grounds[k].x === b.x && grounds[k].z === b.z)
+  ]);
+  var near2 = (x, z, far) => Math.hypot(x - visuals.cameraTarget.x, z - visuals.cameraTarget.y) < (interfaceState.mode === "walk" ? far : visuals.radius * 1.3 + 10);
+  var town;
+  var movers;
+  var transit;
+  var port;
+  var rings;
+  var lots = /* @__PURE__ */ new Map();
+  function setup(world) {
+    town = group(world);
+    const plain = group(town);
+    streets(plain);
+    for (let i = 0; i < 26; i++) {
+      const a = i / 25 * Math.PI * 1.2 - Math.PI * 0.1, r = 172 + i % 3 * 14;
+      oval(
+        plain,
+        i % 2 ? 7252059 : 8171626,
+        Math.cos(a) * r,
+        -5,
+        116 + Math.sin(a) * r,
+        30,
+        15 + i % 5 * 4,
+        24
+      );
+    }
+    harbourRoad(plain);
+    bake(plain);
+    const splash = water(town);
+    movers = [
+      ...walkers(town),
+      ...cars(town),
+      (t, dt, c) => splash(t, placeBuilt(c, "fountain") && near2(centre.x, centre.z, 80))
+    ];
+  }
+  function walkers(root) {
+    const paths2 = blocks.map((b) => track(outline(b, 2.7)));
+    paths2.push(
+      track(
+        Array.from({ length: 28 }, (_, i) => {
+          const a = i * Math.PI / 14;
+          return [9.8 * Math.cos(a), centre.z + 9.8 * Math.sin(a)];
+        })
+      )
+    );
+    return Array.from({ length: 30 }, (_, j) => {
+      const g2 = person(root, j + 2), path = paths2[(j * 5 + (j > 12 ? 2 : 0)) % paths2.length], dir = j % 2 ? 1 : -1, start = j * 17.3;
+      return (t, dt) => {
+        const at = path.at(start + dir * t * 1.4);
+        g2.visible = visuals.radius < 60 && near2(at.x, at.z, 62);
         if (!g2.visible) return;
-        g2.position.set(x, 0, z);
+        g2.position.set(at.x, 0, at.z);
+        g2.rotation.y = Math.atan2(dir * at.hx, dir * at.hz);
         g2.gait = 0.86;
         g2.phase = t * 1.4 * 2 * Math.PI / 1.52 + j;
         g2.pose(dt, false);
-      });
-    }
-    const cars = [];
-    for (let j = 0; j < 20; j++) {
-      const { g: g2, axles, radius, coach } = vehicle(street, j % 8);
-      const dir = j % 2 ? 1 : -1, speed = 7 + j % 2 * 0.8;
-      g2.rotation.y = dir === 1 ? 0 : Math.PI;
-      const car2 = { dir, speed, delay: 0, half: coach ? 3.9 : 2.2, x: 99, z: 0 };
-      cars.push(car2);
-      steps2.push((t) => {
-        const run = t * speed - car2.delay;
-        car2.x = dir * (((run + Math.floor(j / 4) * 43.2 + j % 4 * 16) % 216 + 216) % 216 - 108);
-        car2.z = cityZ(j % 4 < 2 ? 73 : 55) + dir * 2.2;
-        g2.position.set(car2.x, -0.15, car2.z);
-        for (const a of axles) a.rotation.z = -run / radius;
-      });
-    }
-    steps2.push((t, dt) => yieldTraffic(cars, interfaceState.mode === "walk" && interfaceState.walker, dt));
-    return steps2;
+      };
+    });
   }
-  var stamp;
-  var city;
-  var port;
-  var steps;
-  var rings;
+  function cars(root) {
+    const list = [];
+    const steps = Array.from({ length: 20 }, (_, j) => {
+      const { g: g2, axles, radius, coach } = vehicle(root, j % 8), route2 = j % 3, lap = routes[route2].length, speed = 7.4, start = Math.floor(j / 3) * lap / 7 + route2 * 9;
+      const car2 = { route: route2, lap, speed, delay: 0, half: coach ? 3.9 : 2.2, s: 0, x: 0, z: 0 };
+      list.push(car2);
+      return (t) => {
+        const run = t * speed - car2.delay;
+        car2.s = ((run + start) % lap + lap) % lap;
+        Object.assign(car2, routes[route2].at(car2.s));
+        g2.visible = near2(car2.x, car2.z, 130);
+        if (!g2.visible) return;
+        g2.position.set(car2.x, -0.075, car2.z);
+        g2.rotation.y = Math.atan2(-car2.hz, car2.hx);
+        for (const a of axles) a.rotation.z = -run / radius;
+      };
+    });
+    steps.push((t, dt) => yieldTraffic(list, interfaceState.mode === "walk" && interfaceState.walker, dt));
+    return steps;
+  }
+  function drawTransit(p) {
+    const n = Number(p.city.built >= 5) + Number(p.city.built >= 6);
+    if (n === (transit == null ? void 0 : transit.n)) return;
+    if (transit) dispose(transit.root);
+    const root = group(town), fixed = group(root), live2 = group(root), steps = [];
+    const at = (parent, x, z) => {
+      const g2 = group(parent, x, 0, z);
+      g2.scale.setScalar(2);
+      return g2;
+    };
+    const line = metroLine.z - 182;
+    if (n > 0) steps.push(metro(at(fixed, metroLine.x, line), at(live2, metroLine.x, line)));
+    if (n > 1) steps.push(terminal(at(fixed, 0, 10), at(live2, 0, 10)));
+    else for (let i = 0; i < 26; i++) tree(at(fixed, -100 + i * 8, 204 + i * 7 % 5 * 5), 0, 0, i);
+    bake(fixed);
+    transit = { n, root, steps };
+  }
+  function drawBlocks(p) {
+    var _a;
+    let budget = 1;
+    const update = (key2, stamp, make) => {
+      const old = lots.get(key2);
+      if ((old == null ? void 0 : old.stamp) === stamp || !budget) return;
+      budget--;
+      if (old) dispose(old.g);
+      lots.set(key2, Object.assign(make(), { stamp }));
+    };
+    const c = p.city, square = placeBuilt(c, "fountain") ? "open" : ((_a = c.site) == null ? void 0 : _a.key) === "fountain" ? "works" : "sale";
+    update("fountain", square, () => {
+      const g2 = group(town, centre.x, 0, centre.z);
+      fountain(g2, square);
+      return { g: bake(g2), b: centre };
+    });
+    for (const [b, key2] of keyed) {
+      const state = occupant(p, key2), stamp = state + (key2 === "office" ? Math.min(6, cafeCount(p)) : "");
+      update(key2, stamp, () => drawBlock(p, b, key2, state));
+    }
+    const small2 = interfaceState.mode !== "walk" && visuals.radius > 110;
+    for (const [key2, { extra, b }] of lots)
+      if (extra) extra.visible = near2(b.x, b.z, 75) && (!small2 || key2 === "office");
+  }
   function visits(world, p, t) {
-    rings ??= districts.map(() => {
-      const m = new T.Mesh(
-        new T.RingGeometry(1.5, 2, 36),
-        new T.MeshBasicMaterial({ color: 16762408, side: T.DoubleSide })
-      );
-      m.rotation.x = -Math.PI / 2;
-      world.add(m);
-      return m;
-    });
-    rings.forEach((m, i) => {
-      m.visible = interfaceState.mode === "walk" && i < p.city.leads.length && !club(p).seen.includes(i);
-      if (!m.visible) return;
-      const at = doorstep(i);
-      m.position.set(at.x, 0.09, at.z);
-      m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
-    });
+    if (!rings) {
+      rings = /* @__PURE__ */ new Map();
+      const shape2 = new T.RingGeometry(1.5, 2, 36), paint3 = new T.MeshBasicMaterial({ color: 16762408, side: T.DoubleSide });
+      for (const id of [...districts.keys(), ...placeKeys]) {
+        const m = new T.Mesh(shape2, paint3), at = doorstep(id);
+        m.rotation.x = -Math.PI / 2;
+        m.position.set(at.x, 0.09, at.z);
+        world.add(m);
+        rings.set(id, m);
+      }
+    }
+    const left = interfaceState.mode === "walk" ? toVisit(p) : [];
+    for (const [id, m] of rings) {
+      m.visible = left.includes(id);
+      if (m.visible) m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
+    }
   }
   function drawCity(world, sim, dt) {
-    const p = sim.p, c = p.city, staff2 = cafeCount(p), key2 = c.built + ":" + staff2;
-    if (stamp !== key2) {
-      if (city) dispose(city);
-      city = group(world);
-      steps = campus(city, c.built, staff2);
-      stamp = key2;
-    }
+    const p = sim.p, c = p.city;
+    if (!town) setup(world);
     const { x, y: z } = visuals.cameraTarget;
     const range = interfaceState.mode === "walk" ? 260 : visuals.radius * 1.35;
     visits(world, p, sim.time);
-    city.visible = z + range > 48 || x - range < -46;
-    if (city.visible) for (const step of steps) step(sim.time, dt);
+    town.visible = z + range > highRoad.z || x - range < -46;
+    if (town.visible) {
+      drawBlocks(p);
+      drawTransit(p);
+      for (const step of movers) step(sim.time, dt, c);
+      for (const step of transit.steps) step(sim.time, dt);
+    }
     if (c.built >= 3 && !port) port = buildPort(world);
     if (port) {
       port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;
@@ -7052,12 +8188,12 @@
   var stone2 = 13481102;
   var grass2 = 8177233;
   var moving = [];
-  function boards(p, x, z, w, d, across = true) {
-    const n = Math.round((across ? d : w) / 0.55);
+  function boards(p, x, z, w, d, across2 = true) {
+    const n = Math.round((across2 ? d : w) / 0.55);
     box(p, timber, x, -0.03, z, w - 0.1, 0.1, d - 0.1);
     for (let i = 0; i < n; i++) {
-      const at = ((i + 0.5) / n - 0.5) * (across ? d : w), tone = [plank, 14987641, 13340760][i * 7 % 3];
-      if (across) box(p, tone, x, 0.04, z + at, w, 0.07, d / n - 0.05);
+      const at = ((i + 0.5) / n - 0.5) * (across2 ? d : w), tone = [plank, 14987641, 13340760][i * 7 % 3];
+      if (across2) box(p, tone, x, 0.04, z + at, w, 0.07, d / n - 0.05);
       else box(p, tone, x + at, 0.04, z, w / n - 0.05, 0.07, d);
     }
   }
@@ -7137,7 +8273,7 @@
     }
   }
   var build2 = {
-    kiosk(p, { lamp: lamp2, guest: guest2, root }) {
+    kiosk(p, { lamp: lamp3, guest: guest3, root }) {
       boards(p, 35.5, -16.7, 4.4, 3.6);
       box(p, 16774364, 35.5, 0.62, -16.4, 3.3, 1.1, 1.5);
       for (let i = 0; i < 9; i++)
@@ -7162,10 +8298,10 @@
         cyl(p, plank, x, 0.36, -14.2, 0.34, 0.72);
         cyl(p, 16775920, x, 0.74, -14.2, 0.44, 0.08);
       }
-      guest2(root, 6, 35.5, -17.25, "eat");
-      lamp2(p, 33.2, 2.2, -14.9);
+      guest3(root, 6, 35.5, -17.25, "eat");
+      lamp3(p, 33.2, 2.2, -14.9);
     },
-    pier(p, { lamp: lamp2 }) {
+    pier(p, { lamp: lamp3 }) {
       boards(p, 11.8, -26.2, 2.3, 14.6);
       boards(p, 11.8, -33.1, 5, 1.5);
       for (const a of [-1, 1]) {
@@ -7174,7 +8310,7 @@
           post(p, 11.8 + a * 1.15, z, 0.8);
           if (i < 5 && i !== (a < 0 ? 3 : 4)) rope(p, 11.8 + a * 1.15, z - 1.4, 2.8, true);
         }
-        lamp2(p, 11.8 + a * 2.2, 2.6, -33.5);
+        lamp3(p, 11.8 + a * 2.2, 2.6, -33.5);
       }
       lifeRing(p, 10.6, 0.5, -20.8, Math.PI / 2);
       for (const x of [10, 13.6]) {
@@ -7182,12 +8318,12 @@
         box(p, wood, x, 0.22, -33.3, 0.8, 0.34, 0.3);
       }
     },
-    boats(p, { lamp: lamp2, root }) {
+    boats(p, { lamp: lamp3, root }) {
       boards(p, -14.5, -22.6, 1.9, 7.6);
       boards(p, -14.5, -26.9, 5.4, 1.4);
       for (const a of [-1, 1]) for (const z of [-19.4, -22.3, -25.6]) post(p, -14.5 + a * 0.95, z);
-      lamp2(p, -12.1, 2.4, -27.2);
-      lamp2(p, -16.9, 2.4, -27.2);
+      lamp3(p, -12.1, 2.4, -27.2);
+      lamp3(p, -16.9, 2.4, -27.2);
       box(p, 16775920, -16.6, 0.9, -18.1, 1.6, 1.7, 1.4);
       box(p, sky, -16.6, 1.15, -17.38, 1.1, 0.7, 0.07);
       for (const a of [-1, 1])
@@ -7211,7 +8347,7 @@
         });
       });
     },
-    floating(p, { lamp: lamp2, guest: guest2, root, dish }) {
+    floating(p, { lamp: lamp3, guest: guest3, root, dish }) {
       boards(p, 7.6, -28, 6.4, 1.7, false);
       for (const x of [5.2, 8, 10.4]) for (const a of [-1, 1]) post(p, x, -28 + a * 0.9);
       for (let x = -7; x <= 4; x += 1.85)
@@ -7244,14 +8380,14 @@
           box(p, plank, x + a * 1.15, 0.36, -27, 0.64, 0.62, 0.74);
           const plate = dish(p, a > 0 ? 1 : 0);
           plate.position.set(x + a * 0.42, 1.13, -27);
-          guest2(root, (x > 0 ? 3 : 0) + a + 4, x + a * 1.13, -27, "eat", -a * Math.PI / 2);
+          guest3(root, (x > 0 ? 3 : 0) + a + 4, x + a * 1.13, -27, "eat", -a * Math.PI / 2);
         }
       }
-      for (const x of [-7.2, 4.4]) for (const z of [-32.8, -25.2]) lamp2(p, x, 2.3, z);
+      for (const x of [-7.2, 4.4]) for (const z of [-32.8, -25.2]) lamp3(p, x, 2.3, z);
       for (const x of [-5.2, -1.4, 2.4]) rope(p, x, -25.2, 3.6);
       for (const x of [-3.3, 0.5]) post(p, x, -25.2);
     },
-    lighthouse(p, { lamp: lamp2, palm: palm2, root }) {
+    lighthouse(p, { lamp: lamp3, palm: palm3, root }) {
       boards(p, 16.5, -31.5, 7.4, 1.6, false);
       for (const x2 of [13.6, 16.4, 19.2]) for (const a of [-1, 1]) post(p, x2, -31.5 + a * 0.85);
       const x = 24.4, z = -32.6;
@@ -7307,10 +8443,10 @@
       box(p, teal, x - 3.1, 0.9, z + 0.37, 0.6, 1.3, 0.08);
       for (const a of [-1, 1])
         box(p, coral, x - 3.1 + a * 0.62, 2.16, z - 0.6, 1.6, 0.14, 2.3).rotation.z = -a * 0.56;
-      palm2(p, x + 3.6, z + 0.6, 4.2);
+      palm3(p, x + 3.6, z + 0.6, 4.2);
       bush(p, x + 2.6, z + 2, 0.7, 0.3);
       bush(p, x - 1.6, z + 2.4, 0.5, 0.3);
-      lamp2(p, x - 4.6, 2.2, z + 1.8);
+      lamp3(p, x - 4.6, 2.2, z + 1.8);
       const beam = group(root, x, 10.75, z), cone = new T.CylinderGeometry(0.4, 1.9, 19, 16, 8, true), points2 = cone.attributes.position, tints2 = new Float32Array(points2.count * 3);
       for (let i = 0; i < points2.count; i++) {
         const f = (points2.getY(i) / 19 + 0.5) ** 2 * 0.42;
@@ -7344,7 +8480,7 @@
     floating: [-1.4, -29, 12.4, 8.4],
     lighthouse: [24.4, -32.6, 12, 9]
   };
-  function outline(p, key2) {
+  function outline2(p, key2) {
     const [x, z, w, d] = plots[key2];
     for (const [n, along] of [
       [Math.round(w / 1.5), true],
@@ -7375,7 +8511,7 @@
       }
       if (open && !marks[key2]) {
         marks[key2] = group(world);
-        outline(marks[key2], key2);
+        outline2(marks[key2], key2);
         bake(marks[key2]);
       }
       if (made[key2]) made[key2].visible = owned;
@@ -7425,10 +8561,10 @@
     sheet2.position.set(0, -0.065, -96);
     p.add(sheet2);
   }
-  var walkers = [];
-  var people = [];
-  var lots = {};
-  var lights = [];
+  var walkers2 = [];
+  var people2 = [];
+  var lots2 = {};
+  var lights2 = [];
   var sky2;
   var warm;
   var halo;
@@ -7453,15 +8589,15 @@
     o.position.set(x, y, z + 0.12);
     o.scale.setScalar(size2);
     p.add(o);
-    lights.push(o);
+    lights2.push(o);
   }
-  function lamp(p, x, y, z) {
+  function lamp2(p, x, y, z) {
     cyl(p, wood, x, y * 0.5, z, 0.065, y);
     cyl(p, gold, x, y, z, 0.21, 0.15);
     oval(p, bulb, x, y + 0.18, z, 0.16, 0.21);
     glow(p.parent, x, y + 0.18, z, 2.3);
   }
-  function palm(p, x, z, h) {
+  function palm2(p, x, z, h) {
     shadow(p, x, z, 3.7, 2.4);
     for (let j = 0; j < 9; j++)
       cyl(
@@ -7494,7 +8630,7 @@
     }
     for (let j = -1; j <= 1; j++) oval(crown, 7946789, j * 0.21, -0.17, 0.22, 0.165, 0.2);
   }
-  function guest(p, id, x, z, mode, turn = 0) {
+  function guest2(p, id, x, z, mode, turn = 0) {
     const g2 = person(p, id);
     g2.position.set(x, 0, z);
     g2.rotation.y = turn;
@@ -7505,7 +8641,7 @@
       g2.rotation.x = -0.99;
       g2.position.y = 0.39;
     }
-    people.push({ g: g2, x, z, mode, id });
+    people2.push({ g: g2, x, z, mode, id });
   }
   var deck = boards;
   function terrace(parent) {
@@ -7523,19 +8659,19 @@
         box(p, 14851660, x + side * 1.1, 0.61, -14.51, 0.7, 0.139, 0.79);
         const plate = meal(p, side === 1 ? 1 : 0, 0);
         plate.position.set(x + side * 0.44, 1.08, -14.52);
-        guest(parent, (x + 10 + side) % 12, x + side * 1.09, -14.5, "eat");
-        people.at(-1).g.rotation.y = -side * Math.PI / 2;
+        guest2(parent, (x + 10 + side) % 12, x + side * 1.09, -14.5, "eat");
+        people2.at(-1).g.rotation.y = -side * Math.PI / 2;
       }
       for (const side of [-1, 1]) {
         const u = x + side;
         box(p, wood, u, 0.25, -18.63, 1, 0.22, 2.37);
         box(p, cream, u, 0.403, -18.63, 0.92, 0.135, 2.26);
         box(p, x < 0 ? 16557371 : 1547923, u, 0.62, -19.39, 0.93, 0.15, 1.15).rotation.x = 0.46;
-        if (x * side < 0) guest(parent, (x + 11) % 12, u, -18.88, "rest");
+        if (x * side < 0) guest2(parent, (x + 11) % 12, u, -18.88, "rest");
       }
     }
     for (const a of [-1, 1]) fence(p, a * 6, -12.72, 8.2);
-    for (let j = -12; j <= 12; j += 6) lamp(p, j, 2.4, -16.69);
+    for (let j = -12; j <= 12; j += 6) lamp2(p, j, 2.4, -16.69);
     for (let n = -11; n < 12; n++) {
       const y = 2.54 - 0.58 * Math.abs(Math.sin(n * Math.PI / 6));
       box(p, wood, n, y, -16.69, 1.09, 0.035, 0.035).rotation.z = -0.25 * Math.sin(n * Math.PI / 3);
@@ -7572,10 +8708,10 @@
       }
       box(p, 2118983, x, 1.23, -13.72, 1.29, 2.38, 0.18);
       oval(p, gold, x + 0.41, 1.2, -13.6, 0.079, 0.079);
-      lamp(p, x - 2.5, 2.1, -13);
+      lamp2(p, x - 2.5, 2.1, -13);
       for (let a of [-1, 1]) {
         const pane = box(p.parent, bulb, x + a * 1.68, 1.56, -13.656, 1.364, 1.25, 0.024);
-        lights.push(pane);
+        lights2.push(pane);
         glow(p.parent, x + a * 1.68, 1.56, -13.62, 3.7);
       }
     }
@@ -7583,7 +8719,7 @@
   function pool(parent) {
     const p = group(parent);
     deck(p, -24.7, -15.42, 13, 8);
-    const water = new T.Mesh(
+    const water2 = new T.Mesh(
       new T.PlaneGeometry(9, 5.78),
       new T.ShaderMaterial({
         uniforms,
@@ -7591,13 +8727,13 @@
         fragmentShader: "uniform float clock,night; varying vec2 v;void main(){float a=sin(50.*v.x+3.*sin(v.y*32.+clock))+sin(53.*v.y+2.*sin(v.x*54.-clock));vec3 col=mix(vec3(.11,.77,.82),vec3(.04,.48,.76),night);col+=.037*a+.27*smoothstep(1.55,2.,a);gl_FragColor=vec4(col,1.);}"
       })
     );
-    water.rotation.x = -Math.PI / 2;
-    water.position.set(-24.7, 0.151, -15.42);
-    parent.add(water);
+    water2.rotation.x = -Math.PI / 2;
+    water2.position.set(-24.7, 0.151, -15.42);
+    parent.add(water2);
     for (let a of [-1, 1]) {
       box(p, cream, -24.7 + a * 4.75, 0.18, -15.42, 0.5, 0.26, 6.49);
       box(p, cream, -24.7, 0.18, -15.42 + a * 3, 9.51, 0.26, 0.41);
-      for (let b of [-1, 1]) lamp(p, -24.7 + a * 5.68, 2.08, -15.42 + b * 3.4);
+      for (let b of [-1, 1]) lamp2(p, -24.7 + a * 5.68, 2.08, -15.42 + b * 3.4);
     }
     bake(p);
     for (const x of [-30.25, -19.15])
@@ -7606,7 +8742,7 @@
         box(parent, wood, x, 0.22, z, 0.81, 0.19, 1.85);
         box(parent, cream, x, 0.35, z, 0.78, 0.113, 1.79);
         box(parent, 1476731, x, 0.54, z - 0.63, 0.78, 0.15, 0.82).rotation.x = 0.43;
-        if (!j) guest(parent, x < -20 ? 4 : 7, x, z - 0.18, "rest");
+        if (!j) guest2(parent, x < -20 ? 4 : 7, x, z - 0.18, "rest");
       }
   }
   function scenery(p) {
@@ -7621,7 +8757,7 @@
         oval(p, 16176794, x, -0.7, z - 1, r * 1.12, 1, r * 0.72);
         oval(p, 8177233, x, -0.5, z, r, 1.5, r * 0.56);
         oval(p, 9688156, x - 2, 0, z + 1, r * 0.62, 1.6, r * 0.36);
-        palm(p, x + 2, z - 2, 6);
+        palm2(p, x + 2, z - 2, 6);
         bush(p, x - 4, z + 1.5, 1.3, 0.6);
         bush(p, x + 5, z + 1, 1, 0.3);
         rock(p, x - r * 0.7, z - 5, 1.2);
@@ -7635,8 +8771,8 @@
       oval(p, 16176794, x, -0.4, z, r * 1.2, 0.9, r * 0.5);
       oval(p, 8177233, x, 0, z, r, 2.3, r * 0.4);
       oval(p, 6074443, x + r * 0.25, 1, z - 1, r * 0.55, 3, r * 0.27);
-      palm(p, x - r * 0.4, z, 7);
-      palm(p, x + r * 0.5, z + 1, 6);
+      palm2(p, x - r * 0.4, z, 7);
+      palm2(p, x + r * 0.5, z + 1, 6);
     }
     cyl(p, 16740185, 13.9, 0.2, -12.6, 0.3, 0.46, 1.25);
     cyl(p, 16769963, 13.9, 0.44, -12.6, 0.33, 0.06);
@@ -7671,10 +8807,10 @@
         0.058
       );
     for (let x of [-38, -33, -16.9, -11.3, 14.3, 32.6, 38.6])
-      palm(p, x, -17.5 + Math.sin(x) * 1.76, 4.19 + 0.96 * Math.cos(x));
+      palm2(p, x, -17.5 + Math.sin(x) * 1.76, 4.19 + 0.96 * Math.cos(x));
     for (let j = 0; j < 16; j++) {
       const g2 = person(world, j);
-      walkers.push({ g: g2, start: -39 + Math.floor(j / 2) * 10 + j % 2 * 4, dir: j % 2 ? 1 : -1 });
+      walkers2.push({ g: g2, start: -39 + Math.floor(j / 2) * 10 + j % 2 * 4, dir: j % 2 ? 1 : -1 });
     }
     {
       for (let i = 0; i < 3; i++) {
@@ -7702,18 +8838,18 @@
     }
     sea(world);
     bake(p);
-    for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots[key2] = group(world);
-    const entry = group(lots.beach);
+    for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots2[key2] = group(world);
+    const entry = group(lots2.beach);
     deck(entry, 0, -10.76, 4, 3.42);
-    for (let a of [-1, 1]) lamp(entry, a * 2, 2.17, -11);
+    for (let a of [-1, 1]) lamp2(entry, a * 2, 2.17, -11);
     bake(entry);
     for (let a of [-1, 1])
-      for (let b of [-1, 1]) cyl(lots.poolPlot, wood, -24.7 + a * 6.51, 0.39, -15.42 + 4 * b, 0.118, 0.87);
-    const huts = group(lots.lodge);
+      for (let b of [-1, 1]) cyl(lots2.poolPlot, wood, -24.7 + a * 6.51, 0.39, -15.42 + 4 * b, 0.118, 0.87);
+    const huts = group(lots2.lodge);
     hotel(huts);
     bake(huts);
-    terrace(lots.terrace);
-    pool(lots.pool);
+    terrace(lots2.terrace);
+    pool(lots2.pool);
     sky2 = scene.children.find((o) => o.isHemisphereLight);
     warm = new T.PointLight(16759657, 0, 23, 1.5);
     scene.add(warm);
@@ -7727,7 +8863,7 @@
     const k = dusk * dusk * (3 - 2 * dusk);
     visuals.lit = k > 0.4;
     uniforms.clock.value = t;
-    for (const lamp2 of lights) lamp2.visible = visuals.lit;
+    for (const lamp3 of lights2) lamp3.visible = visuals.lit;
     uniforms.night.value = k;
     const blend = (color, day, night) => color.setHex(day).lerp(tint.setHex(night), k);
     sky2.intensity = 1.78 - 0.87 * k;
@@ -7737,10 +8873,10 @@
     blend(scene.background, 7656437, 1386571);
     warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
     warm.intensity = 22 * k;
-    drawHarbour(visuals.world, s, { lamp, palm, guest, dish: (p, i) => meal(p, i, 0) });
-    for (const k2 in lots) lots[k2].visible = !!(s == null ? void 0 : s[k2]);
-    lots.poolPlot.visible = lots.poolPlot.visible && !(s == null ? void 0 : s.pool);
-    for (const { g: g2, start, dir } of walkers) {
+    drawHarbour(visuals.world, s, { lamp: lamp2, palm: palm2, guest: guest2, dish: (p, i) => meal(p, i, 0) });
+    for (const k2 in lots2) lots2[k2].visible = !!(s == null ? void 0 : s[k2]);
+    lots2.poolPlot.visible = lots2.poolPlot.visible && !(s == null ? void 0 : s.pool);
+    for (const { g: g2, start, dir } of walkers2) {
       const x = ((start + 40 + dir * t * 1.43) % 80 + 80) % 80 - 40;
       const z = dir > 0 ? -10.12 : -11.21;
       g2.visible = Math.abs(x - visuals.cameraTarget.x) < visuals.radius * 1.2 + 8;
@@ -7751,14 +8887,14 @@
       g2.phase = t * 1.43 * 2 * Math.PI / 1.52 + start;
       g2.pose(dt, false);
     }
-    for (const { g: g2 } of people) {
+    for (const { g: g2 } of people2) {
       if (!g2.parent.visible) continue;
       g2.pose(dt, false);
     }
   }
 
   // src/art/overgrowth.js
-  var lots2 = [];
+  var lots3 = [];
   function sapling(root, x, z, h) {
     const tree2 = group(root, x, 0, z);
     cyl(tree2, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
@@ -7818,10 +8954,10 @@
     for (const v of venues) {
       const s = sim.p.shops[v.id];
       if (s && !clearing(s)) {
-        if (lots2[v.id]) lots2[v.id].root.visible = false;
+        if (lots3[v.id]) lots3[v.id].root.visible = false;
         continue;
       }
-      const { root, patches } = lots2[v.id] ??= create(world, v);
+      const { root, patches } = lots3[v.id] ??= create(world, v);
       root.visible = true;
       const progress = s ? clearedFraction(sim, s) : 0;
       patches.forEach(({ g: g2, tree: tree2, junk }, i) => {
@@ -7867,11 +9003,11 @@
   var skinTones = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886];
   var colors = [15029563, 4041376, 16759864, 5401805, 13258866, 7774530];
   function distant(kind, id, x, z, yaw2, v, t, a, load2 = 0) {
-    const guest2 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office3 = !guest2 && !crew2 && !chef2;
+    const guest3 = kind === "guest", crew2 = kind === "staff", chef2 = kind === "chef", office3 = !guest3 && !crew2 && !chef2;
     const sin = Math.sin(yaw2), cos = Math.cos(yaw2);
     const skin = skinTones[id % 6], hair = id % 4 === 0 ? 7353878 : 2431254;
-    const shirt = guest2 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
-    const apron = guest2 || office3 ? shirt : v.ink;
+    const shirt = guest3 ? colors[id % 6] : chef2 ? 16775912 : crew2 ? 16765809 : kind === "manager" ? 1451840 : 9845328;
+    const apron = guest3 || office3 ? shirt : v.ink;
     const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
     const phase = (a == null ? void 0 : a.phase) || 0, swing = -Math.cos(phase) * walking2;
     const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
@@ -7951,7 +9087,7 @@
     }
     part(ellipsoid, skin, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
     part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
-    if (guest2 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
+    if (guest3 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
     if (office3) part(block2, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
     if (chef2 || crew2) {
       const cap = chef2 ? 16776169 : apron;
@@ -7965,7 +9101,7 @@
   }
 
   // src/art/work.js
-  var sites2 = [];
+  var sites = [];
   var yellow2 = 15770926;
   var rubber2 = 2307386;
   function sweeper(root) {
@@ -8063,11 +9199,11 @@
     const sparks = Array.from({ length: 7 }, () => oval(root, 16763473, 0, 0, 0, 0.067, 0.061));
     return (t, r, work) => {
       const key2 = work.job.key, plumbing = key2 === "wash";
-      const lift = key2 === "table" || key2 === "restroom" || key2 in coast || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
-      const height = lift + 0.18 + 0.176 * Math.floor(r * 6);
+      const lift2 = key2 === "table" || key2 === "restroom" || key2 in coast || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
+      const height = lift2 + 0.18 + 0.176 * Math.floor(r * 6);
       stack.forEach((o, n) => {
         o.visible = n < 1 + r * 6;
-        o.position.y = lift + 0.112 + n * 0.176;
+        o.position.y = lift2 + 0.112 + n * 0.176;
       });
       pipe.visible = plumbing;
       hammer.visible = !plumbing;
@@ -8093,7 +9229,7 @@
   function drawWork(world, sim) {
     let count = 0;
     for (const [s, w] of sim.p.shops.flatMap((s2) => works(s2).map((w2) => [s2, w2]))) {
-      const fx2 = sites2[count] ??= create2(world);
+      const fx2 = sites[count] ??= create2(world);
       count++;
       const { at } = siteFor(w.job), land = w.job.key === "land";
       fx2.base.visible = true;
@@ -8104,7 +9240,7 @@
       if (land) fx2.sweep(t, r, w);
       else fx2.fit(t, r, w);
     }
-    for (; count < sites2.length; count++) sites2[count].base.visible = false;
+    for (; count < sites.length; count++) sites[count].base.visible = false;
   }
 
   // src/art/floors.js
@@ -8152,7 +9288,7 @@
         c.fillRect(x + 1, y + 1, span - 2, span - 2);
       }
   }
-  function board(c, w, h, r) {
+  function board2(c, w, h, r) {
     c.fillStyle = "#674126";
     c.fillRect(0, 0, w, h);
     for (let j = 0; j < 36; j++) {
@@ -8209,7 +9345,7 @@
           if (r > 1) ornate(c, 512, 790, 139, "#114650", "#58bd86", 12);
           break;
         case 3:
-          board(c, w, h, r);
+          board2(c, w, h, r);
           for (let x = 0; x < 96; x += 32)
             for (let y = 0; y < h; y += 32) {
               c.fillStyle = (x + y) % 64 ? r === 1 ? "#ab5a42" : "#b2425b" : "#fff4dc";
@@ -8218,7 +9354,7 @@
             }
           break;
         case 4:
-          board(c, w, h, 2);
+          board2(c, w, h, 2);
           c.fillStyle = "#d2a04f";
           c.fillRect(386, 0, 252, h);
           c.fillStyle = r === 3 ? "#672137" : "#3f2841";
@@ -8412,18 +9548,18 @@
     }
     marker ??= createMarker(world);
     const { root, map, arrow } = marker;
-    const { pad: pad2 } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
+    const { pad: pad3 } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
     const label = sim.unlimited ? "FREE" : "\u20B9" + due;
-    const stamp2 = job.id + "-" + job.token + "-" + label;
-    if (marker.stamp !== stamp2) {
+    const stamp = job.id + "-" + job.token + "-" + label;
+    if (marker.stamp !== stamp) {
       paint2(map, job, label, 1 - due / job.cost);
-      marker.stamp = stamp2;
+      marker.stamp = stamp;
     }
     root.visible = true;
-    root.position.set(pad2.x, 0, pad2.z);
+    root.position.set(pad3.x, 0, pad3.z);
     arrow.visible = !onSite(sim, job);
     arrow.position.set(0, 1.18 + 0.155 * Math.sin(sim.time * 5), -0.94);
-    return pad2;
+    return pad3;
   }
 
   // src/art/upgrade.js
@@ -8714,7 +9850,7 @@
     const lamps = [];
     if (!s.kitchen) return lamps;
     const premium = s.style >= 3;
-    function lamp2(x, y, z) {
+    function lamp3(x, y, z) {
       lamps.push([x, y, z]);
       cyl(p, gold, x, y - 0.31, z, 0.226, 0.09);
       cyl(p, cream, x, y, z, 0.19, 0.57, 1.2);
@@ -8726,12 +9862,12 @@
     }
     for (let x of [-6, 0, 6]) {
       box(p, gold, x, 2.68, -8.8, 0.08, 0.09, 0.89);
-      lamp2(x, 2.37, -8.39);
+      lamp3(x, 2.37, -8.39);
     }
     if (s.style >= 2)
       for (let side of [-1, 1]) {
         const x = side * 11.31;
-        for (const z of premium ? [-3.24, 0, 3.24, 6.48] : [0, 6.48]) lamp2(x, premium ? 3.22 : 1.58, z);
+        for (const z of premium ? [-3.24, 0, 3.24, 6.48] : [0, 6.48]) lamp3(x, premium ? 3.22 : 1.58, z);
         if (premium) {
           box(p, gold, x, 2.74, 1.62, 0.19, 0.094, 9.92);
           for (let z of [-1.62, 1.62, 4.86]) {
@@ -8754,23 +9890,23 @@
     return lamps;
   }
   function lightShop(p, lamps) {
-    const lights2 = group(p);
+    const lights3 = group(p);
     function pool2(x, z, w, d) {
-      const m = add(lights2, new T.Mesh(geo.p, wash), x, 0.068, z);
+      const m = add(lights3, new T.Mesh(geo.p, wash), x, 0.068, z);
       m.rotation.x = -Math.PI / 2;
       m.scale.set(w, d, 1);
     }
     for (let [x, y, z] of lamps) {
-      cyl(lights2, bulb, x, y, z, 0.201, 0.54, 1.18);
-      add(lights2, new T.Sprite(haze), x, y, z).scale.setScalar(2.8);
+      cyl(lights3, bulb, x, y, z, 0.201, 0.54, 1.18);
+      add(lights3, new T.Sprite(haze), x, y, z).scale.setScalar(2.8);
       pool2(x * 0.87, z * 0.84, 7.2, 7.5);
     }
     if (lamps.length > 3) for (let x of [-4.4, 4.4]) pool2(x, 3.4, 12, 14);
-    return lights2;
+    return lights3;
   }
 
   // src/art/dining.js
-  function table(root, v, i, tier, style) {
+  function table2(root, v, i, tier, style) {
     const r = Math.min(3, tier);
     const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
     shadow(p, 0, -0.27, w * 1.59, 2.74);
@@ -9064,7 +10200,7 @@
   }
 
   // src/art/land.js
-  function vacant(parent, v, next) {
+  function vacant2(parent, v, next) {
     const mat = surface("grass-" + next, 1024, 896, (c, w, h) => {
       c.fillStyle = next ? "#86cf5a" : "#7fbb6a";
       c.fillRect(0, 0, w, h);
@@ -9088,51 +10224,27 @@
   function highStreet(root) {
     const p = group(root, 0, 0, 32.3);
     p.rotation.y = Math.PI;
-    const asphalt = grain("asphalt", "#384452", "#0c1623", 0);
-    box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
-    for (let side of [-1, 1]) {
-      let z = -13.25 + side * 3.44;
-      box(p, 12371389, 0, -0.133, z + side * 1.29, 150, 0.22, 2.88);
-      for (let j = -54; j <= 54; j++) {
-        box(p, j % 2 ? 15905342 : 2569280, j * 1.2, -0.084, z, 1.19, 0.164, 0.228);
-        box(p, 16379091, j * 2.5, -0.133, z - side * 0.38, 2.49, 0.014, 0.069);
-        box(p, 10334121, j * 1.2, -0.017, z + side * 1.4, 0.02, 0.013, 2.62);
-      }
+    const asphalt = grain("asphalt", "#384452", "#0c1623", 0), mid = 32.3 - highRoad.z, long = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
+    box(p, asphalt, 0, -0.21, mid, long, 0.13, highRoad.half * 2);
+    box(p, 12371389, 0, -0.133, z + 1.35, long, 0.22, 2.7);
+    for (let j = -84; j <= 84; j++) {
+      box(p, j % 2 ? 15905342 : 2569280, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
+      if (Math.abs(j) < 48) box(p, 10334121, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);
     }
-    for (let j = -31; j < 32; j++) box(p, cream, j * 2.2, -0.129, -13.25, 1.14, 0.018, 0.103);
-    for (let x of [-9.85, 10.42]) {
-      for (let k = -4; k <= 4; k++) box(p, 16250078, x, -0.122, -13.25 + k * 0.666, 2.21, 0.016, 0.307);
-      for (let j of [-1, 1]) box(p, cream, x + j * 1.55, -0.123, -13.25, 0.119, 0.017, 6.17);
-    }
-    box(p, 8834645, 0, -0.15, -20.1, 150, 0.2, 1.6);
-    box(p, cream, 0, -0.09, -19.34, 150, 0.16, 0.12);
-    for (let j = -23; j <= 23; j++) {
-      const x = j * 3.1;
-      oval(p, 4169038, x, 0.13, -20.12, 1.18, 0.3, 0.42);
-      for (let k = -1; k <= 1; k++)
-        oval(
-          p,
-          [16735603, 16761134, 16747069, 14904272][(j + 24) % 4],
-          x + k * 0.62,
-          0.37,
-          -19.86,
-          0.13,
-          0.13
-        );
-      if (j % 3 === 0) {
-        cyl(p, 8014380, x + 1.55, 0.7, -20.2, 0.1, 1.5, 0.7);
-        oval(p, 4174421, x + 1.55, 1.85, -20.2, 0.82, 0.95);
-        oval(p, 8836687, x + 1.8, 2.12, -20.05, 0.52, 0.56);
-      }
-    }
+    for (const side of [-1, 1])
+      box(p, 16379091, 0, -0.133, mid + side * (highRoad.half - 0.4), long, 0.014, 0.09);
+    for (let j = -34; j <= 34; j++) box(p, cream, j * 3, -0.129, mid, 1.6, 0.018, 0.13);
+    for (const x of [-52, 0, 52])
+      for (let k = -3; k <= 3; k++) box(p, 16250078, x, -0.122, mid + k * 1.36, 3, 0.016, 0.66);
     for (let x of [-14, -7.2, 1.2, 8.3, 15]) {
-      cyl(p, dark, x, 1.76, -17.41, 0.07, 3.55);
-      box(p, dark, x, 3.55, -16.77, 0.11, 0.131, 1.42);
-      box(p, bulb, x, 3.45, -16.26, 0.367, 0.06, 0.635);
+      cyl(p, dark, x, 1.76, far - 0.5, 0.07, 3.55);
+      box(p, dark, x, 3.55, far + 0.14, 0.11, 0.131, 1.42);
+      box(p, bulb, x, 3.45, far + 0.65, 0.367, 0.06, 0.635);
     }
   }
   var vehiclesPerLane = 14;
-  var spacing = 11.6;
+  var spacing = 14.9;
+  var lanes = [highRoad.z - 2.5, highRoad.z + 2.5];
   function setupTraffic() {
     visuals.world.cars = [];
     for (let lane2 = 0; lane2 < 2; lane2++) {
@@ -9159,9 +10271,9 @@
       const distance2 = runtime.time * car2.speed - car2.delay;
       const x = dir * ((offset + distance2) % length - length / 2);
       car2.x = x;
-      car2.z = 44.02 + lane2 * 3.02;
+      car2.z = lanes[lane2];
       g2.visible = Math.abs(x - visuals.cameraTarget.x) < (interfaceState.mode === "walk" ? 90 : Math.max(22, visuals.radius * camera.aspect * 0.65 + 5));
-      g2.position.set(x, -0.135, 44.02 + lane2 * 3.02);
+      g2.position.set(x, -0.135, lanes[lane2]);
       if (!g2.visible) continue;
       for (const pair of axles) pair.rotation.z = -distance2 / radius;
     }
@@ -9198,11 +10310,11 @@
     const s = p.shops[v.id];
     if (!s) {
       const next = p.shops.length === v.id && !plotInProgress(p);
-      vacant(part, v, next);
+      vacant2(part, v, next);
       return bake(part);
     }
     if (((_a = s.work) == null ? void 0 : _a.job.key) === "land") {
-      vacant(part, v, true);
+      vacant2(part, v, true);
       return bake(part);
     }
     if (s.tables.some(Boolean)) finishFloor(part, v, s);
@@ -9211,7 +10323,7 @@
     if (((_b = s.work) == null ? void 0 : _b.job.key) !== "land") outlines(part, s);
     kitchen(part, v, s);
     s.tables.forEach((r, i) => {
-      if (r && !restoring(s, "table", i)) table(part, v, i, r, s.style);
+      if (r && !restoring(s, "table", i)) table2(part, v, i, r, s.style);
     });
     if (s.restroom) {
       const z = wcZ(s);
@@ -9248,9 +10360,9 @@
     part.lights = lightShop(part, lamps);
     return part;
   }
-  function grounds(parent) {
+  function grounds2(parent) {
     const root = group(parent);
-    box(root, 8177754, 0, -0.648, 13, 400, 0.4, 300);
+    box(root, 8177754, 0, -0.648, 70, 420, 0.4, 420);
     box(root, 15785134, 0, -0.228, 16, 80, 0.36, 50);
     for (let i = -40; i <= 40; i++) {
       for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
@@ -9293,10 +10405,10 @@
   }
 
   // src/art/nightlife.js
-  var lanes = [
+  var lanes2 = [
     { z: [-10.12, -11.21], half: 40, count: 14 },
-    { z: [40.9, 50.2], half: 42, count: 16 },
-    { z: [57.6, 70.3, 75.6, 88.4].map(cityZ), half: 90, count: 20, city: true }
+    { z: [40.9, 54.6], half: 42, count: 16 },
+    { z: [85.5, 106.5, 137.5, 183.5], half: 92, count: 20, city: true }
   ];
   var pace = 1.43;
   var crowd = null;
@@ -9304,7 +10416,7 @@
   var turnout = 0;
   function* gather(world) {
     crowd = [];
-    for (const lane2 of lanes)
+    for (const lane2 of lanes2)
       for (let i = 0; i < lane2.count; i++) {
         const g2 = person(world, i * 5 + 3);
         g2.visible = false;
@@ -9407,7 +10519,7 @@
     return o;
   }
   function walking(a, v, s, dt, load2) {
-    if (!inView(a.x, a.z)) return;
+    if (!a.y && !inView(a.x, a.z)) return;
     if (simple() && a.kind !== "owner")
       return distant(a.kind, a.id, a.x, a.z, a.angle, v, runtime.time, a, load2.length);
     const o = character(
@@ -9423,6 +10535,7 @@
       o.position.y = a.sitting ? -0.18 : 0;
       return;
     }
+    if (a.y) o.position.y = a.y;
     if (o.bound !== a) {
       o.bound = a;
       o.lower = a.sitting ? 1 : 0;
@@ -9649,10 +10762,10 @@
       }
     }
   }
-  function route(sim, pad2) {
+  function route(sim, pad3) {
     const a = sim.player;
     icons[0].position.set(a.x, 0.091, a.z);
-    const goal = sim.goal ?? pad2;
+    const goal = sim.goal ?? pad3;
     const dx = goal ? goal.x - a.x : 0, dz = goal ? goal.z - a.z : 0;
     const d = Math.hypot(dx, dz);
     for (let i = 1; i < icons.length; i++) {
@@ -9661,9 +10774,9 @@
       if (o.visible) o.position.set(a.x + dx * i * 0.79 / d, 0.095, a.z + dz * i * 0.79 / d);
     }
   }
-  function setup() {
+  function setup2() {
     visuals.world = group(scene);
-    grounds(visuals.world);
+    grounds2(visuals.world);
     setupBeach(visuals.world);
     setupTraffic();
     deliveryVan();
@@ -9679,13 +10792,13 @@
   }
   var nearby = (v) => Math.abs(v.x - visuals.cameraTarget.x) <= 16 + visuals.radius * Math.max(0.82, camera.aspect);
   var rested = 0;
-  function draw(sim, dt) {
+  function draw2(sim, dt) {
     var _a;
     const p = sim.p;
     rested += dt;
     for (const v of venues) {
       const s = p.shops[v.id];
-      const stamp2 = s ? [
+      const stamp = s ? [
         s.style,
         works(s).map(({ job }) => job.key + job.index),
         s.restroom,
@@ -9705,11 +10818,11 @@
         hasHR(p, s),
         level2(p) >= 9
       ].join("|") : "closed" + (p.shops.length === v.id && !plotInProgress(p));
-      if (stamp2 !== panes[v.id] && (!plots2[v.id] || rested > 0.12 && nearby(v))) {
+      if (stamp !== panes[v.id] && (!plots2[v.id] || rested > 0.12 && nearby(v))) {
         if (plots2[v.id]) rested = 0;
         if (plots2[v.id]) dispose(plots2[v.id]);
         plots2[v.id] = building(visuals.world, p, v);
-        panes[v.id] = stamp2;
+        panes[v.id] = stamp;
       }
       if (plots2[v.id].lights) plots2[v.id].lights.visible = !!visuals.lit;
     }
@@ -9725,17 +10838,17 @@
       for (const a of sh.guests) if (a.stage !== "washroom" || !a.outAt) walking(a, v, s, dt, []);
       for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
     }
-    const street = interfaceState.mode === "walk";
+    const street2 = interfaceState.mode === "walk";
     if (p.shops.length)
       walking(
-        street || interfaceState.away ? interfaceState.walker : sim.player,
+        street2 || interfaceState.away ? interfaceState.walker : sim.player,
         venues[0],
         p.shops[0],
         dt,
-        street || interfaceState.away ? [] : p.bag
+        street2 || interfaceState.away ? [] : p.bag
       );
-    scene.fog.near = street ? 90 : 400;
-    scene.fog.far = street ? 290 : 500;
+    scene.fog.near = street2 ? 90 : 400;
+    scene.fog.far = street2 ? 290 : 500;
     scene.fog.color.copy(scene.background);
     for (const list of models2.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
     const c = ((_a = sim.shifts[0]) == null ? void 0 : _a.courier) ?? { phase: "away", x: 0 };
@@ -9746,14 +10859,14 @@
     drawOvergrowth(visuals.world, sim);
     drawWork(visuals.world, sim);
     route(sim, drawSite(visuals.world, sim));
-    icons[0].visible = p.shops.length > 0 && !street;
+    icons[0].visible = p.shops.length > 0 && !street2;
     traffic2(dt);
     drawBeach(sim, dt);
     drawNightlife(visuals.world, p, dt);
     drawCity(visuals.world, sim, dt);
-    const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
-    sun.position.set(x - 10, 26, z + 13);
-    sun.target.position.set(x, 0, z);
+    const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y, floor2 = street2 && interfaceState.walker.y || 0;
+    sun.position.set(x - 10, floor2 + 26, z + 13);
+    sun.target.position.set(x, floor2, z);
     const urban = interfaceState.mode === "city" && visuals.radius < 130;
     const span = urban ? Math.min(70, Math.max(20, visuals.radius * 0.59)) : 19;
     const sc = sun.shadow.camera;
@@ -9763,9 +10876,9 @@
     }
     renderer.shadowMap.enabled = quality().shadows && (urban || visuals.radius < 51);
     drawUpgrade(visuals.world, sim);
-    const near2 = street ? 0.1 : Math.max(0.1, visuals.radius * 0.22);
-    if (Math.abs(near2 - camera.near) > camera.near * 0.08) {
-      camera.near = near2;
+    const near3 = street2 ? 0.1 : Math.max(0.1, visuals.radius * 0.22);
+    if (Math.abs(near3 - camera.near) > camera.near * 0.08) {
+      camera.near = near3;
       camera.updateProjectionMatrix();
     }
     renderer.render(scene, camera);
@@ -9875,7 +10988,7 @@
         "collect",
         "Collect"
       );
-    const guest2 = sh.guests.find((g2) => g2.stage === "wait");
+    const guest3 = sh.guests.find((g2) => g2.stage === "wait");
     const atCounter = firstAt(v, "counter", -1.26);
     if (p.bag.includes(-1))
       return walk(
@@ -9894,12 +11007,12 @@
           firstAt(v, "counter"),
           "Stock"
         );
-      if (guest2)
+      if (guest3)
         return walk(
-          "Serve table " + (guest2.seat + 1),
+          "Serve table " + (guest3.seat + 1),
           "Tap Serve to bring the meal to your guest.",
-          nearSeat(v, guest2.seat),
-          guest2,
+          nearSeat(v, guest3.seat),
+          guest3,
           "Serve"
         );
       return walk(
@@ -9925,7 +11038,7 @@
       return walk("Clear table " + (dirty + 1), "Tap here to pick up the used plate.", nearSeat(v, dirty));
     if (s.stock)
       return walk(
-        guest2 ? "Pick up the plated meal" : "Wait at the counter",
+        guest3 ? "Pick up the plated meal" : "Wait at the counter",
         "Your character picks up the meal here once a guest sits down.",
         atCounter,
         firstAt(v, "counter")
@@ -9954,7 +11067,7 @@
         "Tap here to check on the opening.",
         () => visit(waiting2.id)
       );
-    if (!next && p.shops.some((site2) => !site2.ceo))
+    if (!next && p.shops.some((site3) => !site3.ceo))
       return instruction(
         "Founder\u2019s office",
         "Complete your CEO team",
@@ -10106,10 +11219,10 @@
       );
     }
     if (interfaceState.mode === "walk") {
-      const left = p.city.leads.length - club(p).seen.length;
+      const left = toVisit(p).length;
       return instruction(
         "Street view",
-        left > 0 ? "Visit " + left + " more district" + (left > 1 ? "s" : "") : "All districts visited today",
+        left > 0 ? "Visit " + left + " more place" + (left > 1 ? "s" : "") : "All places visited today",
         "Follow the gold dots on the map. Tap here to return to your caf\xE9.",
         follow2,
         null,
@@ -10120,7 +11233,7 @@
       return instruction(
         "Seafront",
         "Beach & lodging",
-        ((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "See your bookings and build on the shore." : "Grow six staffed caf\xE9s to level 3 to lease the beach.",
+        ((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "See your bookings and build on the shore." : "Bring Tawa House to level 3 with a server to open the beach.",
         () => menu("shore", 0)
       );
     if (interfaceState.mode === "city") {
@@ -10342,7 +11455,8 @@
         "stage",
         (runtime.sandbox ? "Test \xB7 " : "") + (((_a = p.shops[0]) == null ? void 0 : _a.beach) ? "Beach & lodging" : "Coastal preview")
       );
-    if (interfaceState.mode === "city") text("stage", p.city.leads.length + " / 6 DISTRICTS");
+    if (interfaceState.mode === "city")
+      text("stage", p.city.leads.length + Object.keys(p.city.places || {}).length + " / 14 PLACES OPEN");
     text(
       "location",
       interfaceState.mode === "walk" ? "Tawa City" : interfaceState.mode === "city" ? interfaceState.tracked.site === 2 ? "West Port" : interfaceState.tracked.site === -2 ? "Head office" : "Tawa City" : coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name
@@ -10373,18 +11487,18 @@
     action = fn;
     const early = p.orders < 9 && !s.id;
     $("#hud").classList.toggle("learning", early);
-    const setup2 = !s.id && s.soloOpening && !isOpen(s);
-    const learning = setup2 || learningService(s);
+    const setup3 = !s.id && s.soloOpening && !isOpen(s);
+    const learning = setup3 || learningService(s);
     $("#hud").classList.toggle("starter", !!learning && interfaceState.mode !== "land");
-    $("#hud").classList.toggle("setup", !!setup2 && interfaceState.mode !== "land");
+    $("#hud").classList.toggle("setup", !!setup3 && interfaceState.mode !== "land");
     const verb = cta ?? ({ hr: "HR & skills", collect: "Collect", team: "Team", build: "Build" }[tab2] || ((fn == null ? void 0 : fn.point) ? "Go" : "Open"));
     text("nextAction", fn ? early || nudge ? verb : "\u203A" : "");
     $("#goal").disabled = !fn;
-    const count = setup2 ? s.step : s.selfServed;
-    const track = $("#steps");
-    track.hidden = !learning || ((_b = s.work) == null ? void 0 : _b.job.key) === "land";
-    if (!track.hidden)
-      for (const [i, part] of Array.from(track.children).entries()) {
+    const count = setup3 ? s.step : s.selfServed;
+    const track2 = $("#steps");
+    track2.hidden = !learning || ((_b = s.work) == null ? void 0 : _b.job.key) === "land";
+    if (!track2.hidden)
+      for (const [i, part] of Array.from(track2.children).entries()) {
         part.classList.toggle("done", i < count);
         part.classList.toggle("current", i === count);
       }
@@ -10396,7 +11510,7 @@
   var reach = 52;
   var fingers = /* @__PURE__ */ new Map();
   var base = null;
-  function pad() {
+  function pad2() {
     const el = $("#pad");
     el.style.left = base ? base.x + "px" : "";
     el.style.top = base ? base.y + "px" : "";
@@ -10408,14 +11522,14 @@
     fingers.clear();
     base = null;
     interfaceState.stick = [0, 0];
-    pad();
+    pad2();
   }
   function streetDown(e) {
     const at = { x: e.clientX, y: e.clientY };
     const move2 = !base && at.x < innerWidth * 0.46 && at.y > innerHeight * 0.3;
     if (move2) base = at;
     fingers.set(e.pointerId, { ...at, move: move2 });
-    if (move2) pad();
+    if (move2) pad2();
   }
   function streetMove(e) {
     const f = fingers.get(e.pointerId);
@@ -10423,7 +11537,7 @@
     if (f.move) {
       const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach, Math.hypot(dx, dy));
       interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
-      pad();
+      pad2();
     } else {
       visuals.angle -= (e.clientX - f.x) * 62e-4;
       visuals.tilt = Math.max(0.02, Math.min(0.95, (visuals.tilt ?? 0.3) + (e.clientY - f.y) * 42e-4));
@@ -10438,7 +11552,7 @@
     if (!(f == null ? void 0 : f.move)) return;
     base = null;
     interfaceState.stick = [0, 0];
-    pad();
+    pad2();
   }
   function wireStreet() {
     html("run", icon("walk") + "Run");
@@ -10449,13 +11563,20 @@
     };
     $("#leave").onclick = () => {
       const w = interfaceState.walker;
+      if (w.roof) rideLift(w);
       if (w.z <= 40.3) return follow2();
       target({ x: w.x, z: w.z, site: -1 }, "city");
       interfaceState.zoom = 0.6;
     };
     $("#enter").onclick = () => {
-      const i = interfaceState.walker.nearby;
-      if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
+      const { nearby: i, place: place2, roof } = interfaceState.walker;
+      if (roof || place2 && roofOf(place2) && placeBuilt(runtime.sim.p.city, place2)) {
+        rideLift(interfaceState.walker);
+        visuals.angle = interfaceState.walker.angle + Math.PI;
+        visuals.reach = void 0;
+        drawStreet(runtime.sim);
+      } else if (place2) menu("city", void 0, void 0, "place-" + place2);
+      else if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
     };
   }
   var curb = 39.3;
@@ -10471,7 +11592,7 @@
     if (strollOpen(sim.p)) return stroll({ x: player.x, z: 40.8 });
     if (sim.time - told < 8) return;
     told = sim.time;
-    notify("The city streets open at city rank " + streetRank);
+    notify("Appoint your first caf\xE9 CEO to open the town");
   }
   function drawStreet(sim) {
     crossing(sim);
@@ -10482,12 +11603,17 @@
       streetRelease();
     }
     if (!on) return;
-    const w = interfaceState.walker, left = sim.p.city.leads.length - club(sim.p).seen.length;
-    text("streetTask", left > 0 ? "Districts to visit \xB7 " + left : "All districts visited today");
+    const w = interfaceState.walker, left = toVisit(sim.p).length;
+    text("streetTask", left ? "Places to visit \xB7 " + left : "All places visited today");
     $("#run").classList.toggle("hot", !!w.run);
     $("#run").setAttribute("aria-pressed", !!w.run);
-    $("#enter").hidden = !(w.nearby >= 0);
-    if (w.nearby >= 0) html("enter", icon("open") + "Enter " + districts[w.nearby].title);
+    const { place: place2, nearby: near3 } = w, open = place2 && placeBuilt(sim.p.city, place2);
+    $("#enter").hidden = !place2 && near3 < 0;
+    if (w.roof) html("enter", icon("next") + "Lift down");
+    else if (open && roofOf(place2)) html("enter", icon("open") + "Lift up to " + places[place2].title);
+    else if (place2)
+      html("enter", icon(open ? "open" : "plot") + (open ? "" : "Plot \xB7 ") + places[place2].title);
+    else if (near3 >= 0) html("enter", icon("open") + "Enter " + sightName(near3));
   }
 
   // src/ui/camera.js
@@ -10532,20 +11658,24 @@
     const k = 1 - Math.exp(-dt * 14);
     ct.x += (w.x - ct.x) * k;
     ct.y += (w.z - ct.y) * k;
+    if (Math.hypot(w.x - ct.x, w.z - ct.y) > 6) {
+      ct.x = w.x;
+      ct.y = w.z;
+    }
     const room = originOf(ct.x, ct.y);
     visuals.indoors = (visuals.indoors ?? Number(!!room)) + (Number(!!room) - (visuals.indoors ?? 0)) * (1 - Math.exp(-dt * 5));
     const look = visuals.angle, want = (camera.aspect < 0.8 ? 9.4 : 7.4) * (1 - 0.3 * visuals.indoors);
     visuals.pitch = Math.max(visuals.tilt, 0.62 * visuals.indoors);
-    const reach2 = clearDistance(w.walls, ct.x, ct.y, look, want * Math.cos(visuals.pitch));
+    const floor2 = w.y || 0, reach2 = clearDistance(floor2 ? [] : w.walls, ct.x, ct.y, look, want * Math.cos(visuals.pitch));
     const flat = Math.min(reach2, (visuals.reach ?? reach2) + dt * 9);
     visuals.reach = flat;
     visuals.radius = want;
     camera.position.set(
       ct.x + flat * Math.sin(look),
-      1.5 + flat * Math.tan(visuals.pitch),
+      floor2 + 1.5 + flat * Math.tan(visuals.pitch),
       ct.y + flat * Math.cos(look)
     );
-    camera.lookAt(ct.x, 1.55, ct.y);
+    camera.lookAt(ct.x, floor2 + 1.55, ct.y);
     camera.updateMatrixWorld();
   }
   function cameraStep(sim, dt) {
@@ -10580,9 +11710,9 @@
     const player = sim.player;
     const dest = survey ? v : dining ? spot(v, 0, 5) : wide ? interfaceState.pan : interfaceState.mode === "follow" ? player : interfaceState.tracked;
     const a = camera.aspect;
-    const at = (_a = interfaceState.tracked) == null ? void 0 : _a.site, pick = (whole, port2, airport, towers, other) => at === 2 ? port2 : cityScale * (at === -1 ? whole : at === 5 ? airport : at === 3 || at === 4 ? towers : other);
+    const at = (_a = interfaceState.tracked) == null ? void 0 : _a.site, pick = (whole, port2, airport, other) => at === 2 ? port2 : at === -1 ? whole : at === 5 ? airport : other;
     const width = {
-      city: pick(Math.min(63, 69 * a), 29, 49, 24, 17),
+      city: pick(Math.min(150, 165 * a), 29, 98, 40),
       shore: Math.min(72, 52 * a),
       resort: 17,
       survey: 27,
@@ -10595,7 +11725,7 @@
       follow: 14.4
     }[interfaceState.mode];
     const height = {
-      city: pick(54, 27, 33, 32, 18),
+      city: pick(128, 27, 66, 46),
       shore: 29,
       resort: 18,
       survey: 30,
@@ -10703,16 +11833,16 @@
     const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
     if (!pos || interfaceState.mode === "walk") return;
     if (interfaceState.mode === "city") {
-      const c = sim.p.city;
-      const i = pos.z > 95 && Math.abs(pos.x) < 39 ? 5 : districts.findIndex(
-        (d2) => Math.abs(d2.x - pos.x) < 9 * cityScale && Math.abs(d2.z - pos.z) < 8 * cityScale
+      const c = sim.p.city, open = (page) => menu("city", void 0, void 0, page);
+      const key2 = Math.hypot(pos.x - centre.x, pos.z - centre.z) < circus.ring ? "fountain" : Object.keys(grounds).find(
+        (k) => Math.abs(grounds[k].x - pos.x) < blockSize.w / 2 + 2 && Math.abs(grounds[k].z - pos.z) < blockSize.d / 2 + 2
       );
-      if (i === 2 && c.built > 2 || pos.x < -40 && pos.z < -9)
-        menu("city", void 0, void 0, portOpen(c) ? "trade" : void 0);
-      else if (i >= 0 && i < c.built && i >= c.leads.length) menu("city", void 0, void 0, 6 + i);
-      else if (i >= c.built) menu("city", void 0, void 0, "site-" + i);
-      else if (i >= 0 && i < c.built && i !== interfaceState.tracked.site)
-        target({ ...cityCentre(i), site: i }, "city");
+      const i = pos.z > 198 && Math.abs(pos.x) < 80 ? 5 : districts.findIndex((d2) => d2.ground && d2.ground === key2);
+      if (pos.x < -40 && pos.z < -9) open(portOpen(c) ? "trade" : c.built <= 2 ? "site-2" : void 0);
+      else if (key2 in places) open("place-" + key2);
+      else if (i >= c.built) open("site-" + i);
+      else if (i >= c.leads.length) open(6 + i);
+      else if (i >= 0 && i !== interfaceState.tracked.site) target({ ...cityCentre(i), site: i }, "city");
       else menu("city");
       return;
     }
@@ -10746,8 +11876,8 @@
     }
     const job = currentJob(sim);
     if (job) {
-      const { pad: pad2, at } = siteFor(job);
-      if (distance(pos, pad2) < 1.56 || distance(pos, at) < 1.2) {
+      const { pad: pad3, at } = siteFor(job);
+      if (distance(pos, pad3) < 1.56 || distance(pos, at) < 1.2) {
         walkToJob(job);
         return;
       }
@@ -10875,10 +12005,10 @@
       } else if (interfaceState.mode === "land" || interfaceState.mode === "city") {
         const f = visuals.radius * 0.83 / innerHeight, c = Math.cos(visuals.angle), s = Math.sin(visuals.angle);
         const dx = (prev.x - point.x) * f, dz = (prev.z - point.z) * f;
-        const city2 = interfaceState.mode === "city", pt = city2 ? interfaceState.tracked : interfaceState.pan;
-        pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city2 ? -108 : -38, city2 ? 104 : 38);
-        pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city2 ? -35 : -18, city2 ? 182 : 66);
-        if (city2) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
+        const city = interfaceState.mode === "city", pt = city ? interfaceState.tracked : interfaceState.pan;
+        pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -100 : -38, city ? 100 : 38);
+        pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 225 : 66);
+        if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
       } else {
         if (!["follow", "walk"].includes(interfaceState.mode)) follow2();
         const d = Math.max(36, distance(point, drag));
@@ -10951,6 +12081,13 @@
       );
       return;
     }
+    if (key2 === "place") {
+      store(runtime);
+      applaud(true);
+      burst(36);
+      notify(places[at].title + " is open \xB7 " + money(places[at].yield) + " every 30s");
+      return;
+    }
     if (key2 === "night" || key2 === "day") {
       notify(key2 === "night" ? "Night rush \xB7 More guests are coming" : "Good morning \xB7 Back to daytime");
       return;
@@ -10986,7 +12123,7 @@
     notify("Previous earnings and refit credit transferred to Tawa House");
     delete runtime.progress.imported;
   }
-  setup();
+  setup2();
   wireHUD();
   wireCamera();
   wireMinimap();
@@ -11021,7 +12158,7 @@
     if (suspended || document.hidden) return requestAnimationFrame(frame3);
     if (runtime.paused && canvasState.stale) {
       canvasState.stale = false;
-      draw(runtime.sim, 0);
+      draw2(runtime.sim, 0);
     }
     if (runtime.paused && !document.hidden && now >= hudAt) {
       updatePanel();
@@ -11033,15 +12170,15 @@
       const stick = axes(), walking2 = interfaceState.mode === "walk";
       sim.stick = walking2 ? [0, 0] : stick;
       sim.unlimited = runtime.unlimited;
-      const steps2 = Math.max(1, Math.ceil(dt / 0.032));
-      for (let i = 0; i < steps2; i++) tick(sim, dt / steps2);
+      const steps = Math.max(1, Math.ceil(dt / 0.032));
+      for (let i = 0; i < steps; i++) tick(sim, dt / steps);
       runtime.time = sim.time;
       if (walking2) {
         interfaceState.walker.fast = interfaceState.walker.run || !!interfaceState.keys.shift;
         strollStep(sim, interfaceState.walker, stick, dt);
-        const tip = interfaceState.walker.nearby >= 0 ? greet(sim.p, interfaceState.walker.nearby) : 0;
+        const { nearby: nearby2, place: place2 } = interfaceState.walker, sight = place2 ?? nearby2, tip = greet(sim.p, sight);
         if (tip) {
-          notify(districts[interfaceState.walker.nearby].title + " \xB7 Visit bonus " + money(tip));
+          notify(sightName(sight) + " \xB7 Visit bonus " + money(tip));
           burst(12);
         }
       }
@@ -11056,7 +12193,7 @@
         hudAt = now + 110;
       }
       canvasState.stale = false;
-      draw(sim, dt);
+      draw2(sim, dt);
       drawMarkers(sim);
       if (interfaceState.mode === "walk") drawMinimap(sim);
       if (now >= saveAt) {

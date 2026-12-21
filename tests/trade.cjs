@@ -35,6 +35,8 @@ assert.equal(p.till, 0);
 p.cash = 259;
 assert(!develop(p, 0));
 assert.equal(p.cash, 259);
+assert.match(buildLock(p), /Fountain/);
+p.city.places = { fountain: 1, corner: 1 };
 p.cash = 50000;
 for (let i = 0; i < 3; i++) {
   if (i) assert(appoint(p, i, 2));

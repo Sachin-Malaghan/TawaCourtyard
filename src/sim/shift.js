@@ -1,5 +1,5 @@
 import { skyTick } from '../core/clock.js';
-import { cityTick } from './city.js';
+import { cityTick, finishPlace } from './city.js';
 import { upkeep } from './upkeep.js';
 import { cookBatch } from './batches.js';
 import { resortTick } from './resort.js';
@@ -248,6 +248,8 @@ export function tick(sim, dt) {
   resortTick(sim.p, dt);
   const voyage = sim.p.city.voyage;
   cityTick(sim.p, dt);
+  const opened = finishPlace(sim.p, sim.now);
+  if (opened) sim.effect('place', opened);
   if (voyage && !sim.p.city.voyage) sim.effect('cargo', voyage, voyage.value);
   if (!sim.p.shops.length) return;
   if (skyTick(sim.p, dt)) sim.effect(sim.p.night ? 'night' : 'day', sim.player);

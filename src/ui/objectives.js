@@ -1,6 +1,6 @@
 import { lowStock, reorders, packPrice, packs, food } from '../core/pantry.js';
 import { districts, activeSite, portOpen } from '../content/districts.js';
-import { club } from '../core/engagement.js';
+import { toVisit } from '../core/engagement.js';
 import { ownsCard } from '../core/rewards.js';
 import { nextLesson } from './training.js';
 import { chores, cleanupJob, clearing, workLabel } from '../content/projects.js';
@@ -381,12 +381,10 @@ export function objective(sim, s) {
     );
   }
   if (ui.mode === 'walk') {
-    const left = p.city.leads.length - club(p).seen.length;
+    const left = toVisit(p).length;
     return instruction(
       'Street view',
-      left > 0
-        ? 'Visit ' + left + ' more district' + (left > 1 ? 's' : '')
-        : 'All districts visited today',
+      left > 0 ? 'Visit ' + left + ' more place' + (left > 1 ? 's' : '') : 'All places visited today',
       'Follow the gold dots on the map. Tap here to return to your café.',
       follow,
       null,
@@ -399,7 +397,7 @@ export function objective(sim, s) {
       'Beach & lodging',
       p.shops[0]?.beach
         ? 'See your bookings and build on the shore.'
-        : 'Grow six staffed cafés to level 3 to lease the beach.',
+        : 'Bring Tawa House to level 3 with a server to open the beach.',
       () => menu('shore', 0),
     );
   if (ui.mode === 'city') {

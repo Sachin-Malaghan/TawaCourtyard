@@ -9,7 +9,7 @@ export function advertise(p, s, free = false) {
 }
 export const campaignPrice = (s) => Math.min(155, 32 + 3 * cafeLevel(s));
 export const resortRates = {
-  terrace: { time: 16, income: 60, name: 'Beach dining' },
+  terrace: { time: 16, income: 60, name: 'Beach café' },
   pool: { time: 22, income: 88, name: 'Daybeds' },
   lodge: { time: 58, income: 360, name: 'Cottage stays' },
   kiosk: { time: 12, income: 45, name: 'Fresh juice' },
@@ -18,6 +18,9 @@ export const resortRates = {
   floating: { time: 26, income: 210, name: 'Bay dinners' },
   lighthouse: { time: 40, income: 270, name: 'Lighthouse tours' },
 };
+// The beach fills up as more cafés bring people to town.
+export const resortIncome = (p, key) =>
+  Math.round((resortRates[key].income * Math.min(6, p.shops.length)) / 6);
 export function resortTick(p, dt) {
   const s = p.shops[0];
   if (!s?.beach) return;
@@ -29,8 +32,9 @@ export function resortTick(p, dt) {
     if (booking.elapsed < rate.time) continue;
     booking.elapsed -= rate.time;
     booking.visits++;
-    booking.total += rate.income;
-    p.till += rate.income;
-    p.sales += rate.income;
+    const paid = resortIncome(p, key);
+    booking.total += paid;
+    p.till += paid;
+    p.sales += paid;
   }
 }

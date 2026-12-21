@@ -8,10 +8,11 @@ import { quote } from '../core/economy.js';
 import { stockFrom } from '../core/pantry.js';
 
 import { canPlace } from './items.js';
-import { club } from '../core/engagement.js';
+import { toVisit, sightName } from '../core/engagement.js';
 import { districts, cityCentre } from '../content/districts.js';
+import { places, placeKeys, placeBuilt, placeAt, placeMissing } from '../content/town.js';
 import { venues } from '../content/venues.js';
-import { upgradeNeeds, landNeeds, districtNeeds, missing } from '../core/requirements.js';
+import { upgradeNeeds, landNeeds, districtNeeds, placeNeeds, missing } from '../core/requirements.js';
 import { doorstep } from '../sim/stroll.js';
 import { compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
@@ -95,18 +96,31 @@ function saleSigns(sim) {
         () => menu('item', 0, null, { key }),
       );
     }
-  if (ui.mode === 'city')
-    districts.forEach((d, i) => {
-      if (i >= p.city.built)
-        sign(
-          'site-' + i,
-          d.title,
-          () => districtNeeds(p, i),
-          cityCentre(i),
-          i > p.city.built && districts[i - 1].title,
-          () => menu('city', undefined, undefined, 'site-' + i),
-        );
-    });
+  if (ui.mode !== 'city') return;
+  const c = p.city;
+  // Only the next plots are marked. The town opens outwards from the fountain.
+  // A plot opened from its page is marked too, however far out it is.
+  const viewed = ui.tracked?.site;
+  for (const i of new Set([c.built, viewed]))
+    if (districts[i] && i >= c.built)
+      sign(
+        'site-' + i,
+        districts[i].title,
+        () => districtNeeds(p, i),
+        cityCentre(i),
+        '',
+        () => menu('city', undefined, undefined, 'site-' + i),
+      );
+  for (const key of placeKeys)
+    if (!placeBuilt(c, key) && c.site?.key !== key && (key === viewed || !placeMissing(c, key).length))
+      sign(
+        'place-' + key,
+        places[key].title,
+        () => placeNeeds(p, key),
+        placeAt(key),
+        '',
+        () => menu('city', undefined, undefined, 'place-' + key),
+      );
 }
 export function drawMarkers(sim) {
   frame++;
@@ -121,10 +135,16 @@ export function drawMarkers(sim) {
       trip.type + ' · ' + durationText(trip.left),
     );
   }
-  if (ui.mode === 'walk')
-    for (let i = 0; i < sim.p.city.leads.length; i++)
-      if (!club(sim.p).seen.includes(i))
-        pin('door-' + i, 'work-clock visit', doorstep(i), 2.4, districts[i].title);
+  const site = sim.p.city.site;
+  if (site && ['city', 'walk'].includes(ui.mode))
+    pin('place-clock', 'work-clock', placeAt(site.key), 6, durationText(site.until - sim.now));
+  if (ui.mode === 'walk' && !ui.walker.roof)
+    for (const id of toVisit(sim.p)) {
+      const at = doorstep(id);
+      // Labels far down the street would only pile up on the horizon.
+      if (Math.hypot(at.x - ui.walker.x, at.z - ui.walker.z) < 70)
+        pin('door-' + id, 'work-clock visit', at, 2.4, sightName(id));
+    }
   for (const sh of sim.shifts) {
     if (['city', 'walk'].includes(ui.mode)) break;
     const { s, v } = sh,

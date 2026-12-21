@@ -1,7 +1,8 @@
 import { runtime } from './session.js';
 import { ranks, streetRank, goalsFrom, stampCard, stats, medals } from '../content/engagement.js';
 import { level, orderValue } from './revenue.js';
-import { portOpen } from '../content/districts.js';
+import { portOpen, districts } from '../content/districts.js';
+import { places, placeKeys, placeBuilt } from '../content/town.js';
 
 // Calendar days only pick the next set of goals. Closed time never pays, and a
 // missed day never removes a stamp.
@@ -10,7 +11,8 @@ export const today = (d = new Date()) =>
 export function club(p) {
   return (p.club ??= { day: '', tasks: [], stamps: 0, cards: 0, medals: {}, rounds: 0, seen: [] });
 }
-export const cityPoints = (p) => stats.cafes(p) + stats.ceos(p) + 2 * stats.districts(p);
+export const cityPoints = (p) =>
+  stats.cafes(p) + stats.ceos(p) + 2 * stats.districts(p) + stats.places(p);
 export const cityRank = (p) => ranks.filter(([, need]) => cityPoints(p) >= need).length;
 export function nextRank(p) {
   const next = ranks[cityRank(p)];
@@ -32,7 +34,7 @@ function choices(p) {
   if (open.some((s) => s.tables.some((r) => r < 4))) list.push(['build', 2]);
   if (lv >= 10) list.push(['parcels', 1]);
   if (portOpen(p.city)) list.push(['cargo', 2]);
-  if (streetOpen(p) && p.city.leads.length) list.push(['rounds', Math.min(3, p.city.leads.length)]);
+  if (streetOpen(p) && sights(p).length) list.push(['rounds', Math.min(3, sights(p).length)]);
   return list;
 }
 export const goalsOpen = (p) => p.orders >= goalsFrom && !!p.shops.length;
@@ -95,11 +97,17 @@ export function waiting(p) {
     medals.filter((m) => medalState(p, m).ready).length
   );
 }
-// One paid greeting per staffed district and day while exploring on foot.
-export function greet(p, index) {
+// Staffed districts and open town places can each be visited once a day.
+export const sights = (p) => [
+  ...p.city.leads.map((_, i) => i),
+  ...placeKeys.filter((key) => placeBuilt(p.city, key)),
+];
+export const toVisit = (p) => sights(p).filter((id) => !club(p).seen.includes(id));
+export const sightName = (id) => (typeof id === 'number' ? districts[id] : places[id]).title;
+export function greet(p, id) {
   const c = club(p);
-  if (!streetOpen(p) || index >= p.city.leads.length || c.seen.includes(index)) return 0;
-  c.seen.push(index);
+  if (!streetOpen(p) || !toVisit(p).includes(id)) return 0;
+  c.seen.push(id);
   c.rounds++;
   const paid = tidy(unit(p) * 1.5);
   p.cash += paid;

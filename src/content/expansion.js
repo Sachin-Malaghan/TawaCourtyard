@@ -1,12 +1,12 @@
 export const coast = {
-  beach: ['Beach lease', 'Secure the shoreline for your six cafés.', 5200, 0, -9.8, 0, -7.8],
-  terrace: ['Beach dining', 'Build shaded open-air tables and sun loungers.', 2900, 0, -15, 0, -11.9],
-  poolPlot: ['Poolside lot', 'Purchase the west lot on the beach.', 3700, -24, -13, -17.8, -12],
-  pool: ['Pool garden', 'Build a reflecting pool with a paid sun deck.', 4900, -25, -15, -19.5, -14],
+  beach: ['Beach lease', 'Open the sand in front of Tawa House.', 450, 0, -9.8, 0, -7.8],
+  terrace: ['Beach café', 'Serve at shaded open-air tables and sun loungers.', 800, 0, -15, 0, -11.9],
+  poolPlot: ['Poolside lot', 'Purchase the west lot on the beach.', 1300, -24, -13, -17.8, -12],
+  pool: ['Pool garden', 'Build a reflecting pool with a paid sun deck.', 2800, -25, -15, -19.5, -14],
   lodge: [
     'Beach cottages',
     'Build three cottages and take overnight bookings.',
-    6800,
+    5600,
     23,
     -15,
     23,
@@ -15,19 +15,19 @@ export const coast = {
   kiosk: [
     'Juice kiosk',
     'Sell fresh juice at the east end of the sand.',
-    3200,
+    1500,
     35.5,
     -16.4,
     35.5,
     -12.6,
   ],
-  pier: ['Timber pier', 'Build a walkway out over the water.', 5600, 11.8, -23, 11.8, -14.6],
-  boats: ['Boat rides', 'Add a jetty and rowing boats around the bay.', 6400, -14.5, -23, -14.5, -14],
-  floating: ['Floating restaurant', 'Serve dinner on a deck in the bay.', 9800, -1.4, -28, 11.8, -28],
+  pier: ['Timber pier', 'Build a walkway out over the water.', 3600, 11.8, -23, 11.8, -14.6],
+  boats: ['Boat rides', 'Add a jetty and rowing boats around the bay.', 7400, -14.5, -23, -14.5, -14],
+  floating: ['Floating restaurant', 'Serve dinner on a deck in the bay.', 14500, -1.4, -28, 11.8, -28],
   lighthouse: [
     'Lighthouse',
     'Raise a lighthouse on its own island. Its beam turns at night.',
-    8200,
+    10500,
     24.4,
     -31,
     11.8,
@@ -46,6 +46,20 @@ export const coastAfter = {
   floating: 'boats',
   lighthouse: 'pier',
 };
+// How many cafés at level 3 each beach place needs. The beach grows with them.
+export const coastCafes = {
+  beach: 1,
+  terrace: 1,
+  kiosk: 2,
+  poolPlot: 2,
+  pool: 3,
+  pier: 3,
+  lodge: 4,
+  boats: 4,
+  lighthouse: 5,
+  floating: 6,
+};
+export const readyCafes = (p) => p.shops.filter((x) => x.cooks && x.server && cafeLevel(x) >= 3).length;
 export const coastKeys = Object.keys(coast);
 export const extras = {
   restroom: [
@@ -99,8 +113,9 @@ export function expansionLock(p, s, key, r, i, refit) {
     return 'Manager and two tables';
   if (key in coast) {
     if (s.id !== 0) return 'Visit Tawa House';
-    if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
-      return '6 cafés at level 3 with servers';
+    const need = coastCafes[key];
+    if (readyCafes(p) < need)
+      return need + (need > 1 ? ' cafés' : ' café') + ' at level 3 with a server';
     const requires = coastAfter[key];
     if (requires && !s[requires]) return coast[requires][0] + ' first';
   }

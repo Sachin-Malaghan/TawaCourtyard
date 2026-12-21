@@ -174,7 +174,20 @@ async function panel(page, label, enter, known = new Set(), depth = 0) {
           depth + 1,
         );
 }
-const tap = (page, id) => page.locator('#' + id).tap({ timeout: 3000 });
+const tap = async (page, id) => {
+  const button = page.locator('#' + id),
+    leave = page.locator('#leave');
+  // An earlier button may have opened the street, which has its own screen. It
+  // appears with the next drawn frame, so the first try can come too early.
+  if (await leave.isVisible()) await leave.tap({ timeout: 3000 });
+  try {
+    await button.tap({ timeout: 1500 });
+  } catch (e) {
+    if (!(await leave.isVisible())) throw e;
+    await leave.tap({ timeout: 3000 });
+    await button.tap({ timeout: 3000 });
+  }
+};
 const openers = (page) => ({
   build: () => tap(page, 'build'),
   team: () => tap(page, 'team'),

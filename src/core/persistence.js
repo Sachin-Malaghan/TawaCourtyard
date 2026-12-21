@@ -34,6 +34,11 @@ export function migrate(old) {
 }
 export function normalize(saved) {
   saved.city ??= cityState();
+  // Cities from before the town plan already have what their districts need.
+  saved.city.places ??= {
+    ...(saved.city.built > 0 && { fountain: 1 }),
+    ...(saved.city.built > 1 && { corner: 1 }),
+  };
   const lv = level(saved);
   for (const s of saved.shops) {
     if (s.step === undefined) {

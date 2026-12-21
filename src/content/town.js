@@ -1,0 +1,334 @@
+// The town plan, in metres. Two boulevards cross at a fountain circus. Blocks,
+// streets and a ring road grow outwards from it. The drawings, the map, the
+// people, the traffic and the walls all read this one plan.
+export const centre = { x: 0, z: 96 };
+export const circus = { island: 12.5, ring: 24, lane: 18.3 };
+// The high street divides the property from the town.
+export const highRoad = { z: 47, half: 5, reach: 105 };
+export const limits = { x: 105.4, top: 52, bottom: 196.6 };
+export const boulevard = 8,
+  street = 5,
+  pavement = 5;
+export const columns = [-101, -52, 0, 52, 101],
+  rows = [centre.z, 145, 191];
+const across = [-76.5, -27.5, 27.5, 76.5],
+  down = [70, 122, 168];
+export const blockSize = { w: 39, d: 36 };
+const site = (col, row) => ({
+  x: across[col],
+  z: down[row],
+  inner: (col === 1 || col === 2) && row < 2,
+});
+export const blocks = across.flatMap((_, col) => down.map((_, row) => site(col, row)));
+
+// Footprints are local to the block: [x, z, width, depth] or [x, z, radius].
+// Houses are [x, z, style, floors] and towers are [x, z, style, height].
+export const house = { w: 8.9, d: 9.7 },
+  high = { w: 11.4, d: 10.6 };
+export const grounds = {
+  office: {
+    ...site(1, 0),
+    houses: [
+      [-9.6, -8.1, 1, 3],
+      [9.6, -8.1, 3, 3],
+    ],
+    towers: [[0, -7.9, 0, 9]],
+    office: [-5.6, 5.4],
+  },
+  homes: {
+    ...site(1, 1),
+    houses: [
+      [-9.6, 8.1, 2, 3],
+      [0, 8.1, 3, 4],
+      [9.6, 8.1, 4, 3],
+      [-9.6, -3.5, 0, 3],
+    ],
+  },
+  market: {
+    ...site(2, 1),
+    houses: [
+      [-9.6, 8.1, 1, 2],
+      [0, 8.1, 4, 3],
+      [9.6, 8.1, 5, 2],
+    ],
+    stalls: [0, 1, 2, 3, 4, 5].map((i) => [2.4 + (i % 3) * 4.6, i < 3 ? -8.4 : -2]),
+  },
+  bank: { ...site(1, 2), solids: [[0, 1.2, 25.6, 19.6]] },
+  rail: { ...site(2, 2), solids: [[0, 1, 26, 18]] },
+  corner: {
+    ...site(2, 0),
+    houses: [
+      [-9.6, -8.1, 5, 3],
+      [0, -8.1, 2, 4],
+      [9.6, -8.1, 0, 3],
+      [9.6, 3, 3, 4],
+    ],
+    round: [-4, 3, 5],
+    tables: [
+      [-10.4, 1.2],
+      [-10.8, -2.2],
+      [-2.4, 10.4],
+      [1.6, 11.4],
+    ],
+  },
+  park: {
+    ...site(0, 0),
+    solids: [
+      [6, -3, 5.2],
+      [-6.5, -2, 1.1],
+      [-7, 8.4, 3.4, 2.6],
+    ],
+  },
+  rooftop: {
+    ...site(3, 0),
+    solids: [[0, -2, 24, 16]],
+    roof: { x: 0, z: -2, w: 24, d: 16, y: 14.2, floors: 4 },
+  },
+  maidan: { ...site(0, 1), solids: [[0, -10.4, 14, 3.4]] },
+  cinema: { ...site(3, 1), solids: [[0, -1.5, 26, 17]] },
+  trucks: {
+    ...site(0, 2),
+    solids: [
+      [-8.6, -7.6, 6.2, 2.8],
+      [0, -7.6, 6.2, 2.8],
+      [8.6, -7.6, 6.2, 2.8],
+      [-10.8, 2.4, 2.8, 6.2],
+    ],
+    tables: [
+      [-3.4, 0],
+      [1.6, 0],
+      [6.6, 0],
+      [-3.4, 5.4],
+      [1.6, 5.4],
+      [6.6, 5.4],
+    ],
+  },
+  hotel: {
+    ...site(3, 2),
+    solids: [[0, -1, 26, 16]],
+    roof: { x: 0, z: -1, w: 26, d: 16, y: 26.6, floors: 8 },
+  },
+};
+// Places the player opens one by one. Each needs its neighbour first, so the
+// town spreads from the fountain. A number in "after" is a city district.
+export const places = {
+  fountain: {
+    title: 'Fountain Square',
+    cost: 300,
+    seconds: 60,
+    yield: 10,
+    cafes: 1,
+    after: [],
+    detail: 'Build the great fountain where the two boulevards meet. The town grows from here.',
+  },
+  corner: {
+    title: 'Corner Café',
+    cost: 700,
+    seconds: 120,
+    yield: 30,
+    cafes: 1,
+    after: ['fountain'],
+    cafe: true,
+    detail: 'A round café on the best corner plot, with tables facing the fountain.',
+  },
+  park: {
+    title: 'Banyan Park',
+    cost: 1200,
+    seconds: 180,
+    yield: 25,
+    cafes: 2,
+    after: ['fountain', 0],
+    detail: 'Shade, a lotus pond and a tea stall for the first residents.',
+  },
+  rooftop: {
+    title: 'Rooftop Café',
+    cost: 2100,
+    seconds: 240,
+    yield: 55,
+    cafes: 2,
+    after: ['corner'],
+    cafe: true,
+    detail: 'Coffee under string lights on top of a four-storey building. Take the lift up.',
+  },
+  maidan: {
+    title: 'Cricket Maidan',
+    cost: 3200,
+    seconds: 300,
+    yield: 45,
+    cafes: 3,
+    after: ['park'],
+    detail: 'Open ground for evening matches, with a small pavilion.',
+  },
+  cinema: {
+    title: 'Starlight Cinema',
+    cost: 5400,
+    seconds: 480,
+    yield: 90,
+    cafes: 3,
+    after: ['rooftop', 1],
+    detail: 'Two screens and a popcorn counter next to Market Row.',
+  },
+  trucks: {
+    title: 'Food Truck Yard',
+    cost: 7800,
+    seconds: 600,
+    yield: 110,
+    cafes: 4,
+    after: ['maidan'],
+    cafe: true,
+    detail: 'Four trucks, long tables and lights. Busy after every match.',
+  },
+  hotel: {
+    title: 'Grand Hotel',
+    cost: 14500,
+    seconds: 900,
+    yield: 220,
+    cafes: 5,
+    after: ['cinema'],
+    cafe: true,
+    detail: 'Eight floors of rooms with a sky lounge café on the roof.',
+  },
+};
+export const placeKeys = Object.keys(places);
+export const placeAt = (key) => (key === 'fountain' ? centre : grounds[key]);
+// Where the player stands to look at a place or to go in.
+export const placeDoor = (key) =>
+  key === 'fountain' ? { x: 0, z: centre.z + 9.6 } : { x: grounds[key].x, z: grounds[key].z + 14.4 };
+export const roofOf = (key) => {
+  const g = grounds[key],
+    r = g?.roof;
+  return r && { x: g.x + r.x, z: g.z + r.z, w: r.w, d: r.d, y: r.y };
+};
+export function solidsOf(key) {
+  const g = grounds[key],
+    at = (list, w, d) => (list || []).map(([x, z]) => [x, z, w, d]);
+  return [
+    ...at(g.houses, house.w, house.d),
+    ...at(g.towers, high.w, high.d),
+    ...(g.stalls || []).map(([x, z]) => [x, z + 3.6, 3.9, 1.4]),
+    ...(g.tables || []).map(([x, z]) => [x, z, 0.75]),
+    ...(g.round ? [g.round] : []),
+    ...(g.solids || []),
+  ].map((b) =>
+    b.length === 3
+      ? [g.x + b[0], g.z + b[1], b[2]]
+      : [g.x + b[0] - b[2] / 2, g.z + b[1] - b[3] / 2, g.x + b[0] + b[2] / 2, g.z + b[1] + b[3] / 2],
+  );
+}
+// The edge of a block, moved inwards. Blocks beside the circus have one corner
+// cut by its ring. Points are in world metres, in order around the block.
+export function outline(b, inset = 0) {
+  const w = blockSize.w / 2 - inset,
+    d = blockSize.d / 2 - inset,
+    sx = -Math.sign(b.x),
+    sz = Math.sign(centre.z - b.z),
+    points = [];
+  for (const [u, t] of [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1],
+  ]) {
+    if (!b.inner || u !== sx || t !== sz) {
+      points.push([b.x + u * w, b.z + t * d]);
+      continue;
+    }
+    const r = circus.ring + inset,
+      x0 = boulevard + inset,
+      from = Math.asin(x0 / r),
+      arc = [];
+    for (let i = 0; i <= 6; i++) {
+      const a = from + ((Math.PI / 2 - 2 * from) * i) / 6;
+      arc.push([centre.x - sx * r * Math.cos(a), centre.z - sz * r * Math.sin(a)]);
+    }
+    // Follow the direction the corner is walked in.
+    const last = points.at(-1),
+      next = arc.at(-1);
+    if (
+      last &&
+      Math.hypot(last[0] - next[0], last[1] - next[1]) <
+        Math.hypot(last[0] - arc[0][0], last[1] - arc[0][1])
+    )
+      arc.reverse();
+    if (!last && arc[0][1] < arc.at(-1)[1]) arc.reverse();
+    points.push(...arc);
+  }
+  return points;
+}
+// A path of points that can be read by distance, for people and traffic.
+export function track(points, closed = true) {
+  const list = closed ? [...points, points[0]] : points,
+    ends = [0];
+  for (let i = 1; i < list.length; i++)
+    ends.push(ends[i - 1] + Math.hypot(list[i][0] - list[i - 1][0], list[i][1] - list[i - 1][1]));
+  const length = ends.at(-1);
+  return {
+    length,
+    at(s) {
+      s = ((s % length) + length) % length;
+      let i = 1;
+      while (ends[i] < s) i++;
+      const [a, b] = [list[i - 1], list[i]],
+        span = ends[i] - ends[i - 1] || 1,
+        k = (s - ends[i - 1]) / span;
+      return {
+        x: a[0] + (b[0] - a[0]) * k,
+        z: a[1] + (b[1] - a[1]) * k,
+        hx: (b[0] - a[0]) / span,
+        hz: (b[1] - a[1]) / span,
+      };
+    },
+  };
+}
+const round = (points, r) =>
+  points.flatMap((p, i) => {
+    const a = points[(i + points.length - 1) % points.length],
+      b = points[(i + 1) % points.length];
+    if (p[2]) return [[p[0], p[1]]];
+    const step = (q) => {
+      const l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      return [p[0] + ((q[0] - p[0]) * r) / l, p[1] + ((q[1] - p[1]) * r) / l];
+    };
+    const u = step(a),
+      v = step(b);
+    return [0, 0.25, 0.5, 0.75, 1].map((t) => [
+      (1 - t) ** 2 * u[0] + 2 * t * (1 - t) * p[0] + t * t * v[0],
+      (1 - t) ** 2 * u[1] + 2 * t * (1 - t) * p[1] + t * t * v[1],
+    ]);
+  });
+const arc = (from, to, n = 12) =>
+  Array.from({ length: n + 1 }, (_, i) => {
+    const a = from + ((to - from) * i) / n;
+    return [centre.x + circus.lane * Math.cos(a), centre.z + circus.lane * Math.sin(a), 1];
+  });
+// Traffic keeps left. Two loops and one through road meet at the circus and
+// share its directions, so no two routes ever cross.
+export const routes = [
+  round(
+    [...arc(Math.PI / 2 + 0.24, Math.PI - 0.24), [-98.6, centre.z + 4.3], [-98.6, 188.5], [-4.3, 188.5]],
+    4,
+  ),
+  round([...arc(0.24, Math.PI / 2 - 0.24), [4.3, 188.5], [98.6, 188.5], [98.6, centre.z + 4.3]], 4),
+  [
+    [-106, centre.z - 4.3],
+    ...arc(-Math.PI + 0.24, -0.24, 16).map(([x, z]) => [x, z]),
+    [106, centre.z - 4.3],
+  ],
+].map((points, i) => track(points, i < 2));
+// Metro columns stand in the middle of the street behind the first blocks.
+export const metroLine = { z: 145, x: 24, gap: 16 };
+const staffed = (p) => p.shops.filter((s) => s.ceo).length;
+export const placeBuilt = (city, key) => !!city.places?.[key];
+export const placeMissing = (city, key) =>
+  places[key].after.filter((k) => (typeof k === 'number' ? city.built <= k : !placeBuilt(city, k)));
+export function placeLock(p, key) {
+  const c = p.city,
+    d = places[key];
+  if (placeBuilt(c, key)) return 'Open';
+  if (c.site) return c.site.key === key ? 'Building' : 'Crew busy at ' + places[c.site.key].title;
+  if (placeMissing(c, key).length) return 'Opens after its neighbour';
+  if (staffed(p) < d.cafes) return 'Café CEOs · ' + staffed(p) + ' / ' + d.cafes;
+  return '';
+}
+export const placeIncome = (city) =>
+  placeKeys.reduce((n, key) => n + (placeBuilt(city, key) ? places[key].yield : 0), 0);

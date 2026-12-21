@@ -26,7 +26,8 @@ const p = sample(30, true),
   sim = initialize(p);
 assert.match(quote(p, s, 'pool').lock, /lot/);
 const last = p.shops.pop();
-assert.match(quote(p, s, 'beach').lock, /6/);
+assert.match(quote(p, s, 'floating').lock, /6/);
+assert.equal(quote(p, s, 'beach').lock, '', 'one good café opens the beach');
 p.shops.push(last);
 sim.unlimited = true;
 for (const k of ['marketing', 'restroom', ...coastKeys]) {

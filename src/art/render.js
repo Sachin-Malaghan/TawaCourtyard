@@ -114,7 +114,8 @@ function character(kind, id, x, z, v, rank, angle) {
   return o;
 }
 function walking(a, v, s, dt, load) {
-  if (!inView(a.x, a.z)) return;
+  // The owner can stand on a roof, high above the usual check.
+  if (!a.y && !inView(a.x, a.z)) return;
   if (simple() && a.kind !== 'owner')
     return distant(a.kind, a.id, a.x, a.z, a.angle, v, runtime.time, a, load.length);
   const o = character(
@@ -134,6 +135,7 @@ function walking(a, v, s, dt, load) {
     o.position.y = a.sitting ? -0.18 : 0;
     return;
   }
+  if (a.y) o.position.y = a.y;
   if (o.bound !== a) {
     o.bound = a;
     o.lower = a.sitting ? 1 : 0;
@@ -480,9 +482,10 @@ export function draw(sim, dt) {
   drawNightlife(visuals.world, p, dt);
   drawCity(visuals.world, sim, dt);
   const x = visuals.cameraTarget.x,
-    z = visuals.cameraTarget.y;
-  sun.position.set(x - 10, 26, z + 13);
-  sun.target.position.set(x, 0, z);
+    z = visuals.cameraTarget.y,
+    floor = (street && ui.walker.y) || 0;
+  sun.position.set(x - 10, floor + 26, z + 13);
+  sun.target.position.set(x, floor, z);
   const urban = ui.mode === 'city' && visuals.radius < 130;
   const span = urban ? Math.min(70, Math.max(20, visuals.radius * 0.59)) : 19;
   const sc = sun.shadow.camera;

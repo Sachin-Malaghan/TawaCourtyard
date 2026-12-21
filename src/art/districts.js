@@ -1,52 +1,34 @@
-import { box, bake, group, cyl, oval, dispose, sign, steel, shadow, wood } from './engine.js';
-import { tree, white, navy, blue, mint, sun, red, headquarters, block, tower, bazaar } from './urban.js';
+import { T, box, bake, group, cyl, oval, dispose, sign } from './engine.js';
+import { tree, white, navy, blue, tower, headquarters } from './urban.js';
 import { buildPort } from './port.js';
 import { metro, terminal } from './transit.js';
 import { vehicle } from './vehicles.js';
-import { cafeCount, districts, cityScale, cityLine, cityZ } from '../content/districts.js';
+import { cafeCount, districts } from '../content/districts.js';
+import {
+  blocks,
+  centre,
+  grounds,
+  highRoad,
+  metroLine,
+  outline,
+  placeBuilt,
+  placeKeys,
+  places,
+  placeMissing,
+  routes,
+  track,
+} from '../content/town.js';
 import { visuals, interfaceState as ui } from '../core/session.js';
 import { person } from './people.js';
-import { club } from '../core/engagement.js';
+import { toVisit } from '../core/engagement.js';
 import { doorstep, yieldTraffic } from '../sim/stroll.js';
-import { T } from './engine.js';
-const road = 0x394559,
-  grass = 0x8bdc4f;
-function streets(p) {
-  box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
-  for (let i = -2; i <= 2; i++) {
-    const x = i * 21;
-    for (const z of [55, 73, 91]) {
-      for (let j = -3; j <= 3; j++) box(p, white, x + 2.31 * j, -0.054, z, 1.14, 0.025, 0.09);
-      if (i === 2) continue;
-      for (let k = -3; k <= 3; k++) {
-        box(p, white, x + 7.83, -0.047, z + k * 0.54, 0.83, 0.017, 0.26);
-        box(p, white, x + 10.5 + k * 0.54, -0.047, z + 2.59, 0.26, 0.017, 0.83);
-      }
-    }
-    if (i !== 2)
-      for (const z of [64, 82])
-        for (let j = -2; j <= 2; j++) box(p, white, x + 10.5, -0.054, z + 2.37 * j, 0.097, 0.021, 1.18);
-  }
-}
+import { draw, fountain, ground, guest, pad, people, streets, vacant, water, works } from './town.js';
+const road = 0x394559;
 // The harbour road joins the port to the high street at the size of both.
 function harbourRoad(p) {
-  box(p, road, -52, -0.16, 24, 7, 0.26, 62);
-  for (let j = -2; j <= 20; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
-  for (const side of [-1, 1]) box(p, 0xbcc5bd, -52 + side * 4.9, -0.1, 24, 2.8, 0.24, 41);
-}
-function plaza(g) {
-  box(g, grass, 0, 0.035, 0, 15.6, 0.058, 11.85);
-  for (const i of [-1, 1]) box(g, 0xffd5a0, 0, 0.079, 0, 16, 0.04, 0.94).rotation.y = i * 0.61;
-  cyl(g, white, 0, 0.25, 0, 2.47, 0.48);
-  cyl(g, 0x23c6e8, 0, 0.51, 0, 2.23, 0.07);
-  cyl(g, white, 0, 1.02, 0, 0.27, 1.1);
-  cyl(g, blue, 0, 1.55, 0, 1.13, 0.29, 1.16);
-  oval(g, 0x56e0ef, 0, 1.88, 0, 0.29, 0.54);
-  for (const side of [-1, 1])
-    for (let i = -1; i <= 1; i++) {
-      tree(g, side * 5.62, i * 2.26, 2 + i);
-      box(g, wood, side * 3.62, 0.36, i * 2.26, 0.53, 0.39, 1.29);
-    }
+  box(p, road, -52, -0.16, 17.8, 7, 0.26, 49.6);
+  for (let j = -2; j <= 16; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
+  for (const side of [-1, 1]) box(p, 0xbcc5bd, -52 + side * 4.9, -0.1, 21.5, 2.8, 0.24, 36);
 }
 function station(g) {
   tower(g, -3.83, -0.86, 0, 8);
@@ -64,136 +46,216 @@ function bank(g) {
   box(g, white, 0, 3.43, 2.66, 12.57, 0.41, 5.6);
   sign(g, 'CITY BANK', 0, 3.8, 5.46, 6, 1.24);
 }
-function residences(g, i) {
-  for (let j = -1; j <= 1; j++) block(g, j * 4.91, -2.06, i + j, 3 + ((j + i) % 3));
-  for (let j = -1; j <= 1; j++) {
-    tree(g, j * 4.92, 3.77, j + 1);
-    box(g, mint, j * 4.92, 0.21, 3.77, 2.18, 0.37, 1.61);
-    box(g, grass, j * 4.92, 0.43, 3.77, 2.06, 0.08, 1.46);
-  }
+const landmarks = { bank, rail: station };
+// What stands on a block now: a district, a place, a building site or a meadow.
+function occupant(p, key) {
+  const c = p.city,
+    i = districts.findIndex((d) => d.ground === key);
+  if (key === 'office') return cafeCount(p) ? 'open' : 'empty';
+  if (i >= 0) return c.built > i ? 'open' : c.built === i ? 'sale' : 'empty';
+  if (placeBuilt(c, key)) return 'open';
+  if (c.site?.key === key) return 'works';
+  return placeMissing(c, key).length ? 'empty' : 'sale';
 }
-function campus(root, phase, staff) {
-  const town = group(root, 0, 0, cityLine * (1 - cityScale));
-  town.scale.setScalar(cityScale);
-  const p = group(town),
-    moving = group(town),
-    // People and cars keep their own size.
-    street = group(root),
-    steps = [];
-  streets(p);
-  const link = group(root);
-  harbourRoad(link);
-  bake(link);
-  for (const i of [-2, -1, 0, 1, 2])
-    for (const z of [64, 82]) {
-      const g = group(p, i * 21, 0, z);
-      box(g, 0xd3dadb, 0, -0.082, 0, 16.77, 0.158, 13.76);
-      for (const side of [-1, 1]) {
-        tree(g, side * 7.45, 5.76, 1 + side);
-        cyl(g, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
-        box(g, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
-      }
-      if (i === 0 && z === 82 && staff) {
-        // The open office stands in front of its own tower.
-        const office = group(town, 0, 0.02, z + 2.4);
-        office.scale.setScalar(1 / cityScale);
-        headquarters(office, staff);
-        tower(g, 0, -3.4, 0, 9);
-        for (const side of [-1, 1]) block(g, side * 5.2, -3.4, side + 2, 3);
-      } else if (i === -1 && z === 82 && phase >= 1) residences(g, 2);
-      else if (i === 1 && z === 82 && phase >= 2) bazaar(g);
-      else if (i === 0 && z === 64 && phase >= 4) bank(g);
-      else if (i === 1 && z === 64 && phase >= 5) station(g);
-      else if (i === -1 && z === 64 && phase >= 6) {
-        tower(g, 0, -1, 1, 12);
-        for (const side of [-1, 1]) tower(g, side * 5.31, 1.3, 0, 6);
-      } else if (Math.abs(i) === 2 && phase >= (i < 0 ? 1 : 2) + (z === 64 ? 2 : 0))
-        residences(g, z === 64 ? 4 : 1);
-      else plaza(g);
-    }
-  if (phase >= 5) steps.push(metro(p, moving));
-  if (phase >= 6) steps.push(terminal(p, moving));
-  for (let i = 0; i < 15; i++) {
-    const x = -63 + 9 * i;
-    for (const side of [-1, 1]) {
-      const z = side > 0 ? 132 : 39;
-      if (side > 0 || Math.abs(x) > 54)
-        oval(p, i % 2 ? 0x6ea85b : 0x6f9e76, x, -3, z + Math.sin(i) * 3, 15, 8 + (i % 6), 10);
-    }
-    if (phase < 6) for (let j = 0; j < 3; j++) tree(p, x + Math.sin(i + j) * 3, 97 + j * 6 + (i % 4), i);
+// Each block is its own model. Building one never touches the others, and
+// blocks outside the view cost nothing.
+function drawBlock(p, b, key, state) {
+  const g = group(town, b.x, 0, b.z),
+    flat = group(g, -b.x, 0, -b.z),
+    open = state === 'open';
+  const free = pad(flat, b, open ? (ground[key] ?? 0xe4ddcb) : 0x8bdc4f);
+  if (open && landmarks[key]) {
+    const twice = group(g);
+    twice.scale.setScalar(2);
+    landmarks[key](twice);
+  } else if (open) draw[key](g);
+  else if (state === 'works') works(g);
+  else
+    vacant(
+      g,
+      state === 'sale' && (places[key]?.title || districts.find((d) => d.ground === key)?.title),
+    );
+  bake(g);
+  free();
+  const extra = group(g);
+  if (open && key === 'office') {
+    const [x, z] = grounds.office.office;
+    headquarters(group(extra, x, 0.02, z), cafeCount(p));
   }
-  bake(p);
-  // Residents keep to the kerbs of the two avenues.
-  for (let j = 0; j < 16; j++) {
-    const g = person(street, j + 2),
+  if (open) people[key]?.forEach((at, i) => guest(extra, at, i));
+  return { g, extra, b };
+}
+const keyed = blocks.map((b) => [
+  b,
+  Object.keys(grounds).find((k) => grounds[k].x === b.x && grounds[k].z === b.z),
+]);
+const near = (x, z, far) =>
+  Math.hypot(x - visuals.cameraTarget.x, z - visuals.cameraTarget.y) <
+  (ui.mode === 'walk' ? far : visuals.radius * 1.3 + 10);
+let town, movers, transit, port, rings;
+const lots = new Map();
+function setup(world) {
+  town = group(world);
+  const plain = group(town);
+  streets(plain);
+  // Hills close the horizon beyond the ring road.
+  for (let i = 0; i < 26; i++) {
+    const a = (i / 25) * Math.PI * 1.2 - Math.PI * 0.1,
+      r = 172 + (i % 3) * 14;
+    oval(
+      plain,
+      i % 2 ? 0x6ea85b : 0x7cb06a,
+      Math.cos(a) * r,
+      -5,
+      116 + Math.sin(a) * r,
+      30,
+      15 + (i % 5) * 4,
+      24,
+    );
+  }
+  harbourRoad(plain);
+  bake(plain);
+  const splash = water(town);
+  movers = [
+    ...walkers(town),
+    ...cars(town),
+    (t, dt, c) => splash(t, placeBuilt(c, 'fountain') && near(centre.x, centre.z, 80)),
+  ];
+}
+function walkers(root) {
+  // Residents stroll around their block. Paths stay on the pavement.
+  const paths = blocks.map((b) => track(outline(b, 2.7)));
+  paths.push(
+    track(
+      Array.from({ length: 28 }, (_, i) => {
+        const a = (i * Math.PI) / 14;
+        return [9.8 * Math.cos(a), centre.z + 9.8 * Math.sin(a)];
+      }),
+    ),
+  );
+  return Array.from({ length: 30 }, (_, j) => {
+    const g = person(root, j + 2),
+      path = paths[(j * 5 + (j > 12 ? 2 : 0)) % paths.length],
       dir = j % 2 ? 1 : -1,
-      z = cityZ([57.6, 70.3, 75.6, 88.4][j % 4]);
-    g.rotation.y = (dir * Math.PI) / 2;
-    steps.push((t, dt) => {
-      const x = dir * (((t * 1.4 + j * 12.4) % 200) - 100);
-      g.visible = visuals.radius < 60;
+      start = j * 17.3;
+    return (t, dt) => {
+      const at = path.at(start + dir * t * 1.4);
+      g.visible = visuals.radius < 60 && near(at.x, at.z, 62);
       if (!g.visible) return;
-      g.position.set(x, 0, z);
+      g.position.set(at.x, 0, at.z);
+      g.rotation.y = Math.atan2(dir * at.hx, dir * at.hz);
       g.gait = 0.86;
       g.phase = (t * 1.4 * 2 * Math.PI) / 1.52 + j;
       g.pose(dt, false);
-    });
-  }
-  const cars = [];
-  for (let j = 0; j < 20; j++) {
-    const { g, axles, radius, coach } = vehicle(street, j % 8);
-    const dir = j % 2 ? 1 : -1,
-      speed = 7 + (j % 2) * 0.8;
-    g.rotation.y = dir === 1 ? 0 : Math.PI;
-    const car = { dir, speed, delay: 0, half: coach ? 3.9 : 2.2, x: 99, z: 0 };
-    cars.push(car);
-    steps.push((t) => {
+    };
+  });
+}
+function cars(root) {
+  const list = [];
+  const steps = Array.from({ length: 20 }, (_, j) => {
+    const { g, axles, radius, coach } = vehicle(root, j % 8),
+      route = j % 3,
+      lap = routes[route].length,
+      speed = 7.4,
+      start = (Math.floor(j / 3) * lap) / 7 + route * 9;
+    const car = { route, lap, speed, delay: 0, half: coach ? 3.9 : 2.2, s: 0, x: 0, z: 0 };
+    list.push(car);
+    return (t) => {
       const run = t * speed - car.delay;
-      car.x = dir * (((((run + Math.floor(j / 4) * 43.2 + (j % 4) * 16) % 216) + 216) % 216) - 108);
-      car.z = cityZ(j % 4 < 2 ? 73 : 55) + dir * 2.2;
-      g.position.set(car.x, -0.15, car.z);
+      car.s = (((run + start) % lap) + lap) % lap;
+      Object.assign(car, routes[route].at(car.s));
+      g.visible = near(car.x, car.z, 130);
+      if (!g.visible) return;
+      g.position.set(car.x, -0.075, car.z);
+      g.rotation.y = Math.atan2(-car.hz, car.hx);
       for (const a of axles) a.rotation.z = -run / radius;
-    });
-  }
-  steps.push((t, dt) => yieldTraffic(cars, ui.mode === 'walk' && ui.walker, dt));
+    };
+  });
+  steps.push((t, dt) => yieldTraffic(list, ui.mode === 'walk' && ui.walker, dt));
   return steps;
 }
-let stamp, city, port, steps, rings;
+function drawTransit(p) {
+  const n = Number(p.city.built >= 5) + Number(p.city.built >= 6);
+  if (n === transit?.n) return;
+  if (transit) dispose(transit.root);
+  const root = group(town),
+    fixed = group(root),
+    live = group(root),
+    steps = [];
+  const at = (parent, x, z) => {
+    const g = group(parent, x, 0, z);
+    g.scale.setScalar(2);
+    return g;
+  };
+  const line = metroLine.z - 182;
+  if (n > 0) steps.push(metro(at(fixed, metroLine.x, line), at(live, metroLine.x, line)));
+  if (n > 1) steps.push(terminal(at(fixed, 0, 10), at(live, 0, 10)));
+  else for (let i = 0; i < 26; i++) tree(at(fixed, -100 + i * 8, 204 + ((i * 7) % 5) * 5), 0, 0, i);
+  bake(fixed);
+  transit = { n, root, steps };
+}
+// One block is rebuilt per frame, so opening a place never stops the game.
+function drawBlocks(p) {
+  let budget = 1;
+  const update = (key, stamp, make) => {
+    const old = lots.get(key);
+    if (old?.stamp === stamp || !budget) return;
+    budget--;
+    if (old) dispose(old.g);
+    lots.set(key, Object.assign(make(), { stamp }));
+  };
+  const c = p.city,
+    square = placeBuilt(c, 'fountain') ? 'open' : c.site?.key === 'fountain' ? 'works' : 'sale';
+  update('fountain', square, () => {
+    const g = group(town, centre.x, 0, centre.z);
+    fountain(g, square);
+    return { g: bake(g), b: centre };
+  });
+  for (const [b, key] of keyed) {
+    const state = occupant(p, key),
+      stamp = state + (key === 'office' ? Math.min(6, cafeCount(p)) : '');
+    update(key, stamp, () => drawBlock(p, b, key, state));
+  }
+  // Guests are only specks when the whole town is in view.
+  const small = ui.mode !== 'walk' && visuals.radius > 110;
+  for (const [key, { extra, b }] of lots)
+    if (extra) extra.visible = near(b.x, b.z, 75) && (!small || key === 'office');
+}
 function visits(world, p, t) {
-  rings ??= districts.map(() => {
-    const m = new T.Mesh(
-      new T.RingGeometry(1.5, 2, 36),
-      new T.MeshBasicMaterial({ color: 0xffc628, side: T.DoubleSide }),
-    );
-    m.rotation.x = -Math.PI / 2;
-    world.add(m);
-    return m;
-  });
-  rings.forEach((m, i) => {
-    m.visible = ui.mode === 'walk' && i < p.city.leads.length && !club(p).seen.includes(i);
-    if (!m.visible) return;
-    const at = doorstep(i);
-    m.position.set(at.x, 0.09, at.z);
-    m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
-  });
+  if (!rings) {
+    rings = new Map();
+    const shape = new T.RingGeometry(1.5, 2, 36),
+      paint = new T.MeshBasicMaterial({ color: 0xffc628, side: T.DoubleSide });
+    for (const id of [...districts.keys(), ...placeKeys]) {
+      const m = new T.Mesh(shape, paint),
+        at = doorstep(id);
+      m.rotation.x = -Math.PI / 2;
+      m.position.set(at.x, 0.09, at.z);
+      world.add(m);
+      rings.set(id, m);
+    }
+  }
+  const left = ui.mode === 'walk' ? toVisit(p) : [];
+  for (const [id, m] of rings) {
+    m.visible = left.includes(id);
+    if (m.visible) m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
+  }
 }
 export function drawCity(world, sim, dt) {
   const p = sim.p,
-    c = p.city,
-    staff = cafeCount(p),
-    key = c.built + ':' + staff;
-  if (stamp !== key) {
-    if (city) dispose(city);
-    city = group(world);
-    steps = campus(city, c.built, staff);
-    stamp = key;
-  }
+    c = p.city;
+  if (!town) setup(world);
   const { x, y: z } = visuals.cameraTarget;
   // The low street camera looks along the ground, far past its target.
   const range = ui.mode === 'walk' ? 260 : visuals.radius * 1.35;
   visits(world, p, sim.time);
-  city.visible = z + range > 48 || x - range < -46;
-  if (city.visible) for (const step of steps) step(sim.time, dt);
+  town.visible = z + range > highRoad.z || x - range < -46;
+  if (town.visible) {
+    drawBlocks(p);
+    drawTransit(p);
+    for (const step of movers) step(sim.time, dt, c);
+    for (const step of transit.steps) step(sim.time, dt);
+  }
   if (c.built >= 3 && !port) port = buildPort(world);
   if (port) {
     port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;

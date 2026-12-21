@@ -17,9 +17,17 @@ import { release, axes, cameraStep, wireCamera } from './ui/camera.js';
 import { notify, money, burst } from './ui/components.js';
 import { drawMinimap, wireMinimap } from './ui/minimap.js';
 import { drawStreet, wireStreet } from './ui/street.js';
-import { club, refreshGoals, cityRank, goalsOpen, streetOpen, greet } from './core/engagement.js';
+import {
+  club,
+  refreshGoals,
+  cityRank,
+  goalsOpen,
+  streetOpen,
+  greet,
+  sightName,
+} from './core/engagement.js';
 import { ranks } from './content/engagement.js';
-import { districts } from './content/districts.js';
+import { places } from './content/town.js';
 import { strollStep } from './sim/stroll.js';
 
 function effect(key, at, value) {
@@ -55,6 +63,13 @@ function effect(key, at, value) {
         ? 'Export complete · ' + money(value) + ' in the till'
         : 'West Port · ' + value + ' spice sacks received',
     );
+    return;
+  }
+  if (key === 'place') {
+    store(state);
+    applaud(true);
+    burst(36);
+    notify(places[at].title + ' is open · ' + money(places[at].yield) + ' every 30s');
     return;
   }
   if (key === 'night' || key === 'day') {
@@ -152,9 +167,11 @@ function frame(now) {
     if (walking) {
       ui.walker.fast = ui.walker.run || !!ui.keys.shift;
       strollStep(sim, ui.walker, stick, dt);
-      const tip = ui.walker.nearby >= 0 ? greet(sim.p, ui.walker.nearby) : 0;
+      const { nearby, place } = ui.walker,
+        sight = place ?? nearby,
+        tip = greet(sim.p, sight);
       if (tip) {
-        notify(districts[ui.walker.nearby].title + ' · Visit bonus ' + money(tip));
+        notify(sightName(sight) + ' · Visit bonus ' + money(tip));
         burst(12);
       }
     }

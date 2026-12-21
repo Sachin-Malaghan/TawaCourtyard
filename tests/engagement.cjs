@@ -48,13 +48,19 @@ assert.equal(g.claimMedal(m, 'unknown'), 0);
 
 // The street view opens with the city rank.
 const c = g.sample(30, true);
-assert.equal(g.streetOpen(c), false);
+{
+  const first = g.sample(6);
+  first.shops.length = 1;
+  assert.equal(g.streetOpen(first), false, 'one café is not a town yet');
+}
+assert.equal(g.streetOpen(c), true);
 c.shops.forEach((s) => (s.ceo = 1));
 Object.assign(c.city, { built: 1, leads: [1] });
 assert.equal(g.streetOpen(c), g.cityRank(c) >= g.streetRank);
 Object.assign(c.city, { built: 6, leads: [1, 2, 1, 2, 1, 2] });
 assert.equal(g.cityRank(c), g.ranks.length);
 assert.equal(g.nextRank(c), null);
+// Today's districts alone reach the top, so an older save is never demoted.
 assert.ok(g.greet(c, 0) > 0);
 assert.equal(g.greet(c, 0), 0, 'one greeting per district and day');
 

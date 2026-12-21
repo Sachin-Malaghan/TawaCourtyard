@@ -14,12 +14,15 @@ import {
   extras,
   coast,
   coastAfter,
+  coastCafes,
+  readyCafes,
   cafeLevel,
   refinable,
   nextRefit,
 } from '../content/expansion.js';
 import { isOpen, openingPlan, plotInProgress, helperOrders } from '../content/opening.js';
-import { districts, cafeCount } from '../content/districts.js';
+import { places, placeBuilt } from '../content/town.js';
+import { districts, cafeCount, districtAfter } from '../content/districts.js';
 import { goals, dispatchOpen } from './economy.js';
 import { ownsCard } from './rewards.js';
 
@@ -115,6 +118,36 @@ export function landNeeds(p, id) {
   }
   return rows;
 }
+const leaders = (p, need) => {
+  const id = p.shops.findIndex((s) => !s.ceo);
+  return row('Cafés with a CEO', cafeCount(p), need, 'Appoint CEOs for your cafés in City operations.', {
+    to: id >= 0 ? 'ceo' : 'land',
+    id: id >= 0 ? id : p.shops.length,
+  });
+};
+const neighbour = (c, k) =>
+  typeof k === 'number'
+    ? row('Build ' + districts[k].title, c.built > k, 1, 'It stands next to this plot.', {
+        to: 'city',
+        page: 'site-' + Math.max(k, c.built),
+      })
+    : row('Build ' + places[k].title, placeBuilt(c, k), 1, 'It stands next to this plot.', {
+        to: 'city',
+        page: 'place-' + k,
+      });
+export function placeNeeds(p, key) {
+  const c = p.city,
+    d = places[key],
+    rows = d.after.map((k) => neighbour(c, k));
+  if (c.site && c.site.key !== key)
+    rows.push(
+      row('Finish ' + places[c.site.key].title, 0, 1, 'The crew builds one place at a time.', {
+        to: 'city',
+        page: 'place-' + c.site.key,
+      }),
+    );
+  return [...rows, leaders(p, d.cafes)];
+}
 export function districtNeeds(p, i) {
   const c = p.city,
     d = districts[i],
@@ -134,12 +167,8 @@ export function districtNeeds(p, i) {
       }),
     );
   }
-  rows.push(
-    row('Cafés with a CEO', cafeCount(p), d.cafes, 'Appoint CEOs for your cafés in City operations.', {
-      to: p.shops.some((s) => !s.ceo) ? 'ceo' : 'land',
-      id: p.shops.findIndex((s) => !s.ceo) >= 0 ? p.shops.findIndex((s) => !s.ceo) : p.shops.length,
-    }),
-  );
+  if (districtAfter[i]) rows.push(neighbour(c, districtAfter[i]));
+  rows.push(leaders(p, d.cafes));
   if (d.trades)
     rows.push(
       row('Exports shipped', c.exports, d.trades, 'Send exports from West Port.', {
@@ -201,11 +230,14 @@ export function upgradeNeeds(p, s, key, index) {
   }
   if (key in coast) {
     if (id) add('Start from Tawa House', 0, 1, 'The beach belongs to your first café.', { to: 'shore' });
-    const ready = p.shops.filter((x) => x.cooks && x.server && cafeLevel(x) >= 3).length;
-    add('Cafés at level 3 with a server', ready, 6, 'Open all six cafés and keep serving.', {
-      to: 'land',
-      id: p.shops.length,
-    });
+    const need = coastCafes[key];
+    add(
+      'Cafés at level 3 with a server',
+      readyCafes(p),
+      need,
+      'Keep serving, or open another café.',
+      p.shops.length < need ? { to: 'land', id: p.shops.length } : visit,
+    );
     const before = coastAfter[key];
     if (before)
       add(coast[before][0], !!s[before], 1, 'Build this first.', {

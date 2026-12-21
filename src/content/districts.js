@@ -1,18 +1,12 @@
+import { centre, grounds, places, placeBuilt, placeIncome } from './town.js';
 // Project order is also the stable index used by the operations ledger.
-// The city is drawn on a plan and then built at this scale, so that a person
-// in street view sees full-size roads, pavements and floors. Plan positions
-// start at the city line, just past the high street.
-export const cityScale = 2,
-  cityLine = 52.5;
-export const cityX = (x) => x * cityScale;
-export const cityZ = (z) => cityLine + (z - cityLine) * cityScale;
-export const onStreet = (d) => ({ ...d, x: cityX(d.x), z: cityZ(d.z) });
-export const office = onStreet({ title: 'Founder’s office', x: 0, z: 82 });
+export const office = { title: 'Founder’s office', x: grounds.office.x, z: grounds.office.z };
 export const districts = [
   {
     title: 'Harbour Homes',
-    x: -21,
-    z: 82,
+    ground: 'homes',
+    x: grounds.homes.x,
+    z: grounds.homes.z,
     cost: 260,
     cafes: 1,
     trades: 0,
@@ -21,8 +15,9 @@ export const districts = [
   },
   {
     title: 'Market Row',
-    x: 21,
-    z: 82,
+    ground: 'market',
+    x: grounds.market.x,
+    z: grounds.market.z,
     cost: 850,
     cafes: 2,
     trades: 0,
@@ -41,8 +36,9 @@ export const districts = [
   },
   {
     title: 'City Bank',
-    x: 0,
-    z: 64,
+    ground: 'bank',
+    x: grounds.bank.x,
+    z: grounds.bank.z,
     cost: 4900,
     cafes: 4,
     trades: 1,
@@ -51,8 +47,9 @@ export const districts = [
   },
   {
     title: 'Skyline Rail',
-    x: 21,
-    z: 64,
+    ground: 'rail',
+    x: grounds.rail.x,
+    z: grounds.rail.z,
     cost: 9200,
     cafes: 5,
     trades: 3,
@@ -61,15 +58,17 @@ export const districts = [
   },
   {
     title: 'Bay Airport',
-    x: -21,
-    z: 64,
+    x: 0,
+    z: 220,
     cost: 16500,
     cafes: 6,
     trades: 6,
     yield: 380,
     detail: 'Open the international terminal. Earn another ₹550 on every export.',
   },
-].map((d, i) => (i === 2 ? d : onStreet(d)));
+];
+// These two districts also wait for the place beside them.
+export const districtAfter = { 0: 'fountain', 1: 'corner' };
 export const executives = [
   ['Neha', 'Arun'],
   ['Meera', 'Yash'],
@@ -89,6 +88,7 @@ export const cafeCount = (p) => p.shops.filter((s) => s.ceo).length;
 export function cityState() {
   return {
     built: 0,
+    places: {},
     leads: [],
     crates: 0,
     packed: 0,
@@ -101,6 +101,7 @@ export function cityState() {
   };
 }
 export const cityIncome = (city) =>
+  placeIncome(city) +
   city.leads.reduce((n, lead, i) => n + Math.round(districts[i].yield * (lead === 1 ? 1.25 : 1)), 0);
 export const cityPeriod = 30;
 export const portOpen = (city) => city.leads.length >= 3;
@@ -111,12 +112,15 @@ export function buildLock(p) {
     d = districts[c.built];
   if (c.leads.length < c.built) return 'Appoint a CEO for ' + districts[c.built - 1].title;
   if (!d) return 'All districts built';
+  const near = districtAfter[c.built];
+  if (near && !placeBuilt(c, near)) return 'Build ' + places[near].title + ' first';
   if (cafeCount(p) < d.cafes) return 'Café CEOs · ' + cafeCount(p) + ' / ' + d.cafes;
   if (c.exports < d.trades) return 'Exports · ' + c.exports + ' / ' + d.trades;
   return '';
 }
 export const activeSite = (c) => (c.built > c.leads.length ? c.built - 1 : c.built);
-export function cityCentre(index) {
-  if (index === 5) return onStreet({ x: 0, z: 105 });
-  return districts[index] || office;
+// A district by number, a town place by key, or the whole town for -1.
+export function cityCentre(id) {
+  if (typeof id === 'string') return id === 'fountain' ? centre : grounds[id];
+  return districts[id] || (id === -1 ? { x: 0, z: 124 } : office);
 }

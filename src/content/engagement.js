@@ -1,3 +1,4 @@
+import { placeKeys, placeBuilt } from './town.js';
 // Goals, medals and city ranks. Every figure reads a counter the save already
 // keeps, so older saves join in with their real history.
 export const ranks = [
@@ -11,7 +12,7 @@ export const ranks = [
 ];
 // The street-level third-person view opens at this rank. Change the number to
 // move the point where the game switches from tycoon to exploration.
-export const streetRank = 5;
+export const streetRank = 2;
 export const goalsFrom = 9;
 export const stampCard = 7;
 
@@ -37,6 +38,7 @@ export const stats = {
   cafes: (p) => p.shops.filter((s) => s.server !== false && s.cooks).length,
   ceos: (p) => p.shops.filter((s) => s.ceo).length,
   districts: (p) => p.city.leads.length,
+  places: (p) => placeKeys.filter((key) => placeBuilt(p.city, key)).length,
   rounds: (p) => p.club?.rounds || 0,
 };
 // key, icon, short title, tiers
@@ -47,6 +49,7 @@ export const medals = [
   ['cafes', 'open', 'Cafés open', [2, 4, 6]],
   ['ceos', 'hr', 'CEOs appointed', [1, 3, 6]],
   ['districts', 'plot', 'City districts', [1, 3, 6]],
+  ['places', 'open', 'Town places opened', [2, 5, 8]],
   ['cargo', 'chart', 'Voyages completed', [2, 8, 20]],
   ['parcels', 'next', 'Courier parcels', [5, 20, 60]],
   ['rounds', 'walk', 'Street visits', [3, 12, 30]],

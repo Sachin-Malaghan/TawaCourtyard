@@ -1,5 +1,6 @@
 import { coastAfter } from '../content/expansion.js';
-import { districts, portOpen, cityCentre, cityScale } from '../content/districts.js';
+import { districts, portOpen, cityCentre } from '../content/districts.js';
+import { blockSize, centre, circus, grounds, places } from '../content/town.js';
 import { pickFixture, coastAt } from './items.js';
 import { clearing } from '../content/projects.js';
 import { isOpen, openingStep } from '../content/opening.js';
@@ -66,22 +67,28 @@ function streetCamera(sim, dt) {
   ct.x += (w.x - ct.x) * k;
   ct.y += (w.z - ct.y) * k;
   // Inside a café the camera moves in and up, over the counters and awnings.
+  if (Math.hypot(w.x - ct.x, w.z - ct.y) > 6) {
+    ct.x = w.x;
+    ct.y = w.z;
+  }
   const room = originOf(ct.x, ct.y);
   view.indoors =
     (view.indoors ?? Number(!!room)) + (Number(!!room) - (view.indoors ?? 0)) * (1 - Math.exp(-dt * 5));
   const look = view.angle,
     want = (camera.aspect < 0.8 ? 9.4 : 7.4) * (1 - 0.3 * view.indoors);
   view.pitch = Math.max(view.tilt, 0.62 * view.indoors);
-  const reach = clearDistance(w.walls, ct.x, ct.y, look, want * Math.cos(view.pitch));
+  // On a roof the camera rises with the owner, above every wall.
+  const floor = w.y || 0,
+    reach = clearDistance(floor ? [] : w.walls, ct.x, ct.y, look, want * Math.cos(view.pitch));
   const flat = Math.min(reach, (view.reach ?? reach) + dt * 9);
   view.reach = flat;
   view.radius = want;
   camera.position.set(
     ct.x + flat * Math.sin(look),
-    1.5 + flat * Math.tan(view.pitch),
+    floor + 1.5 + flat * Math.tan(view.pitch),
     ct.y + flat * Math.cos(look),
   );
-  camera.lookAt(ct.x, 1.55, ct.y);
+  camera.lookAt(ct.x, floor + 1.55, ct.y);
   camera.updateMatrixWorld();
 }
 export function cameraStep(sim, dt) {
@@ -133,14 +140,11 @@ export function cameraStep(sim, dt) {
           ? player
           : ui.tracked;
   const a = camera.aspect;
-  // City views are framed on the plan and then scaled with the city.
   const at = ui.tracked?.site,
-    pick = (whole, port, airport, towers, other) =>
-      at === 2
-        ? port
-        : cityScale * (at === -1 ? whole : at === 5 ? airport : at === 3 || at === 4 ? towers : other);
+    pick = (whole, port, airport, other) =>
+      at === 2 ? port : at === -1 ? whole : at === 5 ? airport : other;
   const width = {
-    city: pick(Math.min(63, 69 * a), 29, 49, 24, 17),
+    city: pick(Math.min(150, 165 * a), 29, 98, 40),
     shore: Math.min(72, 52 * a),
     resort: 17,
     survey: 27,
@@ -153,7 +157,7 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
-    city: pick(54, 27, 33, 32, 18),
+    city: pick(128, 27, 66, 46),
     shore: 29,
     resort: 18,
     survey: 30,
@@ -289,19 +293,23 @@ function tap(x, y) {
   const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
   if (!pos || ui.mode === 'walk') return;
   if (ui.mode === 'city') {
-    const c = sim.p.city;
-    const i =
-      pos.z > 95 && Math.abs(pos.x) < 39
-        ? 5
-        : districts.findIndex(
-            (d) => Math.abs(d.x - pos.x) < 9 * cityScale && Math.abs(d.z - pos.z) < 8 * cityScale,
+    const c = sim.p.city,
+      open = (page) => menu('city', undefined, undefined, page);
+    const key =
+      Math.hypot(pos.x - centre.x, pos.z - centre.z) < circus.ring
+        ? 'fountain'
+        : Object.keys(grounds).find(
+            (k) =>
+              Math.abs(grounds[k].x - pos.x) < blockSize.w / 2 + 2 &&
+              Math.abs(grounds[k].z - pos.z) < blockSize.d / 2 + 2,
           );
-    if ((i === 2 && c.built > 2) || (pos.x < -40 && pos.z < -9))
-      menu('city', undefined, undefined, portOpen(c) ? 'trade' : undefined);
-    else if (i >= 0 && i < c.built && i >= c.leads.length) menu('city', undefined, undefined, 6 + i);
-    else if (i >= c.built) menu('city', undefined, undefined, 'site-' + i);
-    else if (i >= 0 && i < c.built && i !== ui.tracked.site)
-      target({ ...cityCentre(i), site: i }, 'city');
+    const i =
+      pos.z > 198 && Math.abs(pos.x) < 80 ? 5 : districts.findIndex((d) => d.ground && d.ground === key);
+    if (pos.x < -40 && pos.z < -9) open(portOpen(c) ? 'trade' : c.built <= 2 ? 'site-2' : undefined);
+    else if (key in places) open('place-' + key);
+    else if (i >= c.built) open('site-' + i);
+    else if (i >= c.leads.length) open(6 + i);
+    else if (i >= 0 && i !== ui.tracked.site) target({ ...cityCentre(i), site: i }, 'city');
     else menu('city');
     return;
   }
@@ -474,8 +482,8 @@ export function wireCamera() {
         dz = (prev.z - point.z) * f;
       const city = ui.mode === 'city',
         pt = city ? ui.tracked : ui.pan;
-      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -108 : -38, city ? 104 : 38);
-      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 182 : 66);
+      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -100 : -38, city ? 100 : 38);
+      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 225 : 66);
       if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
     } else {
       if (!['follow', 'walk'].includes(ui.mode)) follow();

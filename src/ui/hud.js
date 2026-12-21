@@ -101,7 +101,8 @@ export function hud(sim) {
       'stage',
       (state.sandbox ? 'Test · ' : '') + (p.shops[0]?.beach ? 'Beach & lodging' : 'Coastal preview'),
     );
-  if (ui.mode === 'city') text('stage', p.city.leads.length + ' / 6 DISTRICTS');
+  if (ui.mode === 'city')
+    text('stage', p.city.leads.length + Object.keys(p.city.places || {}).length + ' / 14 PLACES OPEN');
   text(
     'location',
     ui.mode === 'walk'

@@ -1,14 +1,18 @@
-import { coast, coastKeys, cafeLevel, restoring } from '../content/expansion.js';
+import { coast, coastKeys, coastCafes, readyCafes, restoring } from '../content/expansion.js';
 import { secondsFor, durationText } from '../content/projects.js';
 import { level, quote, project } from '../core/economy.js';
 import { balanceDue } from '../content/opening.js';
 import { missing, upgradeNeeds } from '../core/requirements.js';
-import { resortRates } from '../sim/resort.js';
+import { resortRates, resortIncome } from '../sim/resort.js';
 import { element, copy, card, button, money } from './components.js';
 export function shorePanel(m) {
   const { s, p, host } = m;
-  const ready = p.shops.filter((x) => x.server && x.cooks && cafeLevel(x) >= 3).length;
-  element(host, 'small', '', ready + ' / 6 cafés at level 3 with servers');
+  element(
+    host,
+    'small',
+    '',
+    readyCafes(p) + ' cafés at level 3 with servers · Each one opens more of the beach',
+  );
   if (s.beach) button(host, 'Walk on the beach', m.beachWalk, 'wide hot').id = 'walkBeach';
   button(host, 'View the beach', () => m.watch('beach'), s.beach ? '' : 'wide hot');
   button(host, 'View the lighthouse bay', () => m.watch({ x: 18, z: -28, view: 'shore' }));
@@ -20,7 +24,7 @@ export function shorePanel(m) {
   for (const key of coastKeys) {
     const [title, info, , x, z] = coast[key],
       rate = resortRates[key];
-    const earning = rate ? ' · ' + money(rate.income) + ' every ' + rate.time + 's' : '';
+    const earning = rate ? ' · ' + money(resortIncome(p, key)) + ' every ' + rate.time + 's' : '';
     if (s[key]) {
       const visits = s.bookings?.[key]?.visits || 0;
       card(
