@@ -1,3 +1,4 @@
+import { lowStock, reorders, packPrice, packs, food } from '../core/pantry.js';
 import { districts, activeSite, portOpen } from '../content/districts.js';
 import { club } from '../core/engagement.js';
 import { ownsCard } from '../core/rewards.js';
@@ -233,7 +234,7 @@ function growth(sim, s) {
   const prev = p.shops[next.id - 1],
     v = venues[prev.id];
   const label = 'Unlock plot 0' + (next.id + 1);
-  if (prev.work)
+  if (prev.work && !isOpen(prev))
     return instruction(v.name, 'Work in progress', 'Tap to view this restaurant.', () => {
       ui.focus = prev.id;
       target(v, 'restaurant');
@@ -421,8 +422,8 @@ export function objective(sim, s) {
   if (ui.mode === 'land')
     return instruction(
       'Property view',
-      'Tap an owned plot to inspect it',
-      'Drag to pan. Tap Expand to check the next plot.',
+      'Tap any plot to view or unlock it',
+      'Signs show what each locked plot still needs.',
       () => menu('expand'),
       'expand',
     );
@@ -433,8 +434,7 @@ export function objective(sim, s) {
     !s.manager &&
     p.orders >= 5 &&
     !ownsCard(p, 'manager') &&
-    !s.lesson &&
-    !s.work
+    !s.lesson
   )
     return instruction(
       'Free gift',
@@ -495,6 +495,18 @@ export function objective(sim, s) {
       'Tap here to walk over and drop off the food.',
       go(sim, firstAt(other, 'counter', -1.26)),
     );
+  }
+  if (lowStock(p, s) && !reorders(s)) {
+    if (runtime.unlimited || p.cash >= packPrice(p, s, packs[0]))
+      return instruction(
+        food(s) ? 'Stock is low · ' + food(s) + ' left' : 'Pantry empty · Slow cooking',
+        'Buy ingredients for ' + v.name,
+        'Tap here to order. Every meal uses one portion.',
+        () => menu('build', s.id, 'Stock'),
+        'build',
+        'Order',
+      );
+    if (p.till) return takeSales(sim);
   }
   for (const key of ['manager', 'cook', 'hr']) {
     const hire = project(p, s, key);

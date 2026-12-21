@@ -1,3 +1,4 @@
+import { venues } from './content/venues.js';
 import { drawMarkers } from './ui/markers.js';
 import { updatePanel } from './ui/menus.js';
 
@@ -26,7 +27,21 @@ function effect(key, at, value) {
   }
   if (key === 'fund' || key === 'built') {
     store(state);
-    if (key === 'built') enqueueCompletion(state.sim, at, value);
+    // Managers report briefly, and only from the café the player is looking at.
+    if (key === 'built' && at.auto) {
+      if (ui.focus === at.id) notify(venues[at.id].name + ' · ' + at.name + ' is ready');
+    } else if (key === 'built') enqueueCompletion(state.sim, at, value);
+    return;
+  }
+  if (key === 'keeper') {
+    store(state);
+    notify(at.manager + ' now runs ' + at.name + ' · Small upgrades happen automatically');
+    applaud();
+    return;
+  }
+  if (key === 'upkeep') {
+    store(state);
+    if (ui.focus === at.id) notify(venues[at.id].manager + ' started ' + at.name + ' · ' + money(value));
     return;
   }
   if (key === 'cargo') {
@@ -37,6 +52,10 @@ function effect(key, at, value) {
         ? 'Export complete · ' + money(value) + ' in the till'
         : 'West Port · ' + value + ' spice sacks received',
     );
+    return;
+  }
+  if (key === 'night' || key === 'day') {
+    notify(key === 'night' ? 'Night rush · More guests are coming' : 'Good morning · Back to daytime');
     return;
   }
   if (key === 'level') {

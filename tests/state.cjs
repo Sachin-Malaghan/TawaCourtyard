@@ -25,6 +25,10 @@ const code = buildSync({
       'content/venues',
       'content/layouts',
       'core/economy',
+      'core/clock',
+      'core/pantry',
+      'core/requirements',
+      'sim/upkeep',
       'core/persistence',
     ]
       .map((f) => "export * from './" + f + ".js'")

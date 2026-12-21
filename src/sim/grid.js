@@ -1,4 +1,4 @@
-import { wcZ } from '../content/expansion.js';
+import { wcZ, works } from '../content/expansion.js';
 import { clearing } from '../content/projects.js';
 import { siteFor } from '../content/opening.js';
 import { fixturesAt, seatAt, tableWidth } from '../content/layouts.js';
@@ -32,8 +32,8 @@ export function fixtures(p, s) {
     }
     rect(x, z - 0.9, rank >= 3 ? rank * 0.79 : rank === 2 ? 1.55 : 1.32, 0.72);
   });
-  const job = s.work?.job;
-  if (job && ['kitchen', 'counter', 'table', 'wash'].includes(job.key)) {
+  for (const { job } of works(s)) {
+    if (!['kitchen', 'counter', 'table', 'wash'].includes(job.key)) continue;
     const v = venues[s.id],
       at = siteFor(job).at;
     rect(at.x - v.x, at.z - v.z, job.key === 'table' ? 1.8 : job.key === 'wash' ? 1.52 : 3.5, 1.22);

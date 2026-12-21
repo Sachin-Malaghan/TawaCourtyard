@@ -1,5 +1,6 @@
 import { plotInProgress, siteFor } from '../content/opening.js';
 import { remaining, cleanupJob, cleanBonus } from '../content/projects.js';
+import { works } from '../content/expansion.js';
 import { contribute, finishWork } from '../core/economy.js';
 import { distance } from './grid.js';
 
@@ -13,16 +14,20 @@ export function currentJob(sim) {
 export const onSite = (sim, job) => distance(sim.player, siteFor(job).pad) <= 1.05;
 export function finishDue(sim) {
   let changed = false;
-  for (const s of sim.p.shops) {
-    if (!s.work || (!sim.unlimited && remaining(s.work, sim.now) > 0)) continue;
-    const job = s.work.job;
+  const due = sim.p.shops.flatMap((s) =>
+    works(s)
+      .filter((w) => sim.unlimited || remaining(w, sim.now) <= 0)
+      .map((work) => [s, work]),
+  );
+  for (const [s, work] of due) {
+    const job = work.job;
     if (job.key === 'land') sim.cleaning = null;
     if (job.key === 'land' && !sim.selected) {
       sim.dwell = null;
       const task = cleanupJob(s);
       if (task && sim.goal && distance(sim.goal, siteFor(task).pad) < 0.5) sim.goal = null;
     }
-    const opened = finishWork(s);
+    const opened = finishWork(s, work);
     sim.effect('built', job, opened);
     changed = true;
   }

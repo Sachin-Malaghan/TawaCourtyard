@@ -4,13 +4,18 @@ import { isOpen, balanceDue, openingStep } from '../content/opening.js';
 import { venues, rank, fixtureInfo, maxRank } from '../content/venues.js';
 import { firstAt, seatAt, tableWidth, fixturesAt, materialName } from '../content/layouts.js';
 import { durationText, secondsFor, clearing } from '../content/projects.js';
+import { upgradeNeeds } from '../core/requirements.js';
+import { checklist } from './needs.js';
+import { extras, restoring, refitting } from '../content/expansion.js';
+import { skillCourses } from '../content/venues.js';
 import { project, quote, level, orderValue, dispatchOpen } from '../core/economy.js';
 import { reputation } from '../core/revenue.js';
 import { element, button, card, copy, money } from './components.js';
 
 export function canPlace(s, i) {
-  if (!s || s.work || s.tables[i]) return false;
+  if (!s || s.tables[i] || restoring(s, 'table', i)) return false;
   if (isOpen(s)) return true;
+  if (s.work) return false;
   const job = openingStep(s);
   return job.key === 'table' && (!s.payments[job.token] || job.index === i);
 }
@@ -36,6 +41,12 @@ export function pickFixture(p, s, x, z) {
   return null;
 }
 
+// The beach project under a tap: the next one to build in that part of the sand.
+export function coastAt(s, x) {
+  if (!s?.beach) return 'beach';
+  if (x < -18) return s.poolPlot ? 'pool' : 'poolPlot';
+  return x > 13 ? 'lodge' : 'terrace';
+}
 export function itemPanel(m, item) {
   const { p, s, host, free } = m,
     { key, index } = item,
@@ -48,8 +59,27 @@ export function itemPanel(m, item) {
   const r = rank(s, key, index),
     table = key === 'table',
     lot = key === 'style';
-  const name = table ? 'Table ' + (index + 1) : lot ? v.name : fixtureInfo[key][0];
-  element(host, 'small', '', r ? 'Level ' + r + ' of ' + maxRank(key) : 'Empty position');
+  const course = key === 'skill',
+    person = ['cook', 'server', 'manager', 'hr', 'hire', 'training', 'skill', 'marketing'].includes(key);
+  const name = table
+    ? 'Table ' + (index + 1)
+    : lot
+      ? v.name
+      : course
+        ? skillCourses[p.skill]?.[0] || 'Company skill'
+        : fixtureInfo[key][0];
+  const top = course ? skillCourses.length : maxRank(key),
+    at = course ? p.skill : r;
+  element(
+    host,
+    'small',
+    '',
+    at
+      ? 'Level ' + Math.min(at, top) + ' of ' + top
+      : person || key in extras
+        ? 'Not started'
+        : 'Empty position',
+  );
   element(host, 'h2', '', name);
   if (lot) {
     copy(
@@ -79,8 +109,9 @@ export function itemPanel(m, item) {
     );
   if (lot)
     copy(host, 'Café level ' + cafeLevel(s) + ' · Earn levels with orders, staff and facilities.');
-  if (r >= maxRank(key) && !refinable(key)) {
-    copy(host, 'In service.');
+  const needs = upgradeNeeds(p, s, key, index);
+  if (!needs) {
+    copy(host, 'Complete. Nothing left to buy here.');
     button(host, 'Back to game', m.close);
     return;
   }
@@ -91,7 +122,28 @@ export function itemPanel(m, item) {
   const seconds = free ? 0 : secondsFor(job || { id: s.id, key, index }, level(p));
   const next = job?.refit
     ? 'Refit ' + (1 + refinements(s, key, index)) + ' · +3% base earnings'
-    : materialName(v, key, r + 1) || name;
+    : (!person && materialName(v, key, r + 1)) || name;
+  // What the next step brings, shown whether or not it is unlocked yet.
+  const gain = job?.refit
+    ? 'Café improvement'
+    : table
+      ? r
+        ? r + 1 + ' seats · +18% per order'
+        : 'Seats one more guest'
+      : course
+        ? 'Improves movement, sales and cooking across the property.'
+        : fixtureInfo[key][1];
+  if (q.lock && isOpen(s)) {
+    card(
+      host,
+      (at ? 'Next · ' : '') + next,
+      gain,
+      q.cost ? (free ? 'Free' : money(q.cost)) : '',
+      null,
+      'lock',
+    );
+    checklist(m, needs, q.cost);
+  }
   if (can || (!q.lock && (isOpen(s) || r))) {
     const label = job?.refit
       ? 'Premium refit'
@@ -103,26 +155,18 @@ export function itemPanel(m, item) {
           ? 'Upgrade interior'
           : r
             ? 'Upgrade ' + name.toLowerCase()
-            : 'Build ' + name.toLowerCase();
+            : (person ? 'Hire ' : 'Build ') + name.toLowerCase();
     card(
       host,
       next,
-      (job?.refit
-        ? 'Café improvement'
-        : table
-          ? r
-            ? r + 1 + ' seats · +18% per order'
-            : 'Seats one more guest'
-          : fixtureInfo[key][1]) +
-        ' · ' +
-        durationText(seconds),
+      gain + ' · ' + durationText(seconds),
       free ? 'Free' : money(amount),
       null,
       table ? 'table' : 'build',
       can,
     );
+    if (can && !free && amount > p.cash && isOpen(s)) checklist(m, needs, amount);
     if (can && !free && amount > p.cash && !s.manager && isOpen(s)) {
-      copy(host, 'Earn or collect ' + money(amount - p.cash) + ' more. Serve guests to fill the till.');
       if (p.till) button(host, 'Collect ' + money(p.till), m.collect, 'wide hot');
     } else if (can) {
       copy(
@@ -135,21 +179,19 @@ export function itemPanel(m, item) {
         'confirmJob';
     }
   }
-  if (!can)
-    copy(
+  // Courses and training are bought right here, without a walk.
+  if (!q.lock && ['skill', 'training'].includes(key)) {
+    const b = button(
       host,
-      s.work
-        ? 'Finish the current work here first.'
-        : isOpen(s)
-          ? q.lock
-          : 'Finish opening this restaurant to upgrade it.',
+      'Start training · ' + (free ? 'Free' : money(q.cost)),
+      () => m.pay(key, index),
+      'wide hot',
     );
-  if (
-    isOpen(s) &&
-    !s.work?.job.refit &&
-    s.work?.job.key !== 'style' &&
-    ['kitchen', 'counter'].includes(key)
-  )
+    b.disabled = !free && p.cash < q.cost;
+    checklist(m, needs, q.cost);
+  }
+  if (!can && !isOpen(s)) checklist(m, needs);
+  if (isOpen(s) && !refitting(s, key) && !restoring(s, 'style') && ['kitchen', 'counter'].includes(key))
     button(host, key === 'kitchen' ? 'Pick up food' : 'Stock the counter', () =>
       m.route(firstAt(v, key, key === 'kitchen' ? 1.26 : -1.26)),
     );

@@ -2,11 +2,16 @@ import { T, camera, $ } from '../art/engine.js';
 import { interfaceState as ui } from '../core/session.js';
 import { isOpen, siteFor, learningService } from '../content/opening.js';
 import { cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
-import { seatAt } from '../content/layouts.js';
+import { restoring, works } from '../content/expansion.js';
+import { seatAt, plan } from '../content/layouts.js';
+import { quote } from '../core/economy.js';
+import { stockFrom } from '../core/pantry.js';
 
 import { canPlace } from './items.js';
 import { club } from '../core/engagement.js';
-import { districts } from '../content/districts.js';
+import { districts, cityCentre } from '../content/districts.js';
+import { venues } from '../content/venues.js';
+import { landNeeds, districtNeeds, missing } from '../core/requirements.js';
 import { doorstep } from '../sim/stroll.js';
 import { compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
@@ -40,8 +45,58 @@ function pin(id, css, point, height, label, action, aria = label) {
     Math.round(((1 - vec.y) * innerHeight) / 2) +
     'px,0) translate(-50%,-50%)';
 }
+// Locks change slowly, so each one is worked out about twice a second.
+const locks = new Map();
+function locked(p, s, key, index) {
+  const id = s.id + key + index;
+  if (frame % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key, index).lock);
+  return isOpen(s) && locks.get(id);
+}
+// Signs over land and city sites that are not owned yet, with what is missing.
+function saleSigns(sim) {
+  const p = sim.p,
+    left = (id, needs) => {
+      if (frame % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
+      return locks.get(id);
+    };
+  const sign = (id, name, needs, point, before, open) => {
+    const n = left(id, needs);
+    pin(
+      id,
+      'sale-pin' + (n ? ' locked' : ''),
+      point,
+      1.2,
+      n ? '🔒 ' + name + '\n' + (before ? 'After ' + before : n + ' to do') : name + '\nReady to buy',
+      open,
+      name + (n ? ', locked, ' + n + ' steps left' : ', ready to buy'),
+    );
+  };
+  if (ui.mode === 'land' && p.shops.length)
+    for (const v of venues.slice(p.shops.length))
+      sign(
+        'plot-' + v.id,
+        'Plot ' + (v.id + 1),
+        () => landNeeds(p, v.id),
+        v,
+        v.id > p.shops.length && 'plot ' + v.id,
+        () => menu('expand', undefined, undefined, v.id),
+      );
+  if (ui.mode === 'city')
+    districts.forEach((d, i) => {
+      if (i >= p.city.built)
+        sign(
+          'site-' + i,
+          d.title,
+          () => districtNeeds(p, i),
+          cityCentre(i),
+          i > p.city.built && districts[i - 1].title,
+          () => menu('city', undefined, undefined, 'site-' + i),
+        );
+    });
+}
 export function drawMarkers(sim) {
   frame++;
+  if (['land', 'city'].includes(ui.mode) && !sim.highlight) saleSigns(sim);
   if (ui.mode === 'city' && sim.p.city.voyage) {
     const trip = sim.p.city.voyage;
     pin(
@@ -59,13 +114,13 @@ export function drawMarkers(sim) {
   for (const sh of sim.shifts) {
     if (['city', 'walk'].includes(ui.mode)) break;
     const { s, v } = sh,
-      w = s.work;
-    if (w) {
+      list = works(s);
+    for (const [n, w] of list.entries()) {
       const land = clearing(s),
         at = siteFor(w.job).at;
       const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
       pin(
-        'work-' + s.id,
+        'work-' + s.id + (n ? '-' + n : ''),
         'work-clock',
         atTimer,
         land ? 1.87 : 2.52,
@@ -90,7 +145,7 @@ export function drawMarkers(sim) {
         'supply-clock',
         { x: v.x, z: v.z - 6.54 },
         2.61,
-        'Restock ' + Math.ceil(s.refill) + 's',
+        'Prep ' + Math.ceil(s.refill) + 's',
       );
     if (sim.highlight) continue;
     if (s.id === ui.focus && ui.mode === 'follow' && sim.guide?.point && !sim.goal)
@@ -98,7 +153,7 @@ export function drawMarkers(sim) {
     if (
       s.id === ui.focus &&
       !sim.selected &&
-      !s.work &&
+      (isOpen(s) || !s.work) &&
       !(learningService(s) && ui.mode === 'follow') &&
       ['follow', 'dining', 'restaurant'].includes(ui.mode)
     ) {
@@ -114,7 +169,9 @@ export function drawMarkers(sim) {
           continue;
         pin(
           'add-' + s.id + '-' + i,
-          !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? 'add-pin suggest' : 'add-pin',
+          !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0
+            ? 'add-pin suggest'
+            : 'add-pin' + (locked(sim.p, s, 'table', i) ? ' locked' : ''),
           at,
           0.23,
           '',
@@ -122,9 +179,25 @@ export function drawMarkers(sim) {
           'Add table ' + (i + 1),
         );
       }
+      // The next stove and counter have a spot of their own to tap.
+      if (isOpen(s) && s.server !== false && sim.p.orders >= stockFrom)
+        for (const key of ['kitchen', 'counter']) {
+          const next = plan(v)[key][s[key]];
+          if (!next || restoring(s, key)) continue;
+          pin(
+            'next-' + key + s.id,
+            'add-pin station' + (locked(sim.p, s, key) ? ' locked' : ''),
+            { x: v.x + next[0], z: v.z + next[1] },
+            0.23,
+            '',
+            () => menu('item', s.id, null, { key }),
+            key === 'kitchen' ? 'Next stove' : 'Next billing counter',
+          );
+        }
     }
     if (
-      !['style', 'counter'].includes(w?.job.key) &&
+      !restoring(s, 'style') &&
+      !restoring(s, 'counter') &&
       s.counter &&
       sim.p.till &&
       ui.mode !== 'land' &&

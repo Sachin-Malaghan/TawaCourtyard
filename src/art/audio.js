@@ -8,7 +8,7 @@ const places = {
   court: { chatter: 0.42, waves: 0.2, traffic: 0.08, crickets: 0 },
   shore: { chatter: 0.1, waves: 0.62, traffic: 0, crickets: 0 },
   city: { chatter: 0.22, waves: 0.04, traffic: 0.42, crickets: 0 },
-  night: { chatter: 0.26, waves: 0.26, traffic: 0.06, crickets: 0.2 },
+  night: { chatter: 0.52, waves: 0.18, traffic: 0.14, crickets: 0.12 },
 };
 // Cheers come first, so an early achievement already has its crowd.
 const makers = {

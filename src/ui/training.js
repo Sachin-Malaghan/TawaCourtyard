@@ -2,6 +2,7 @@ import { balanceDue, openingStep, recruiting, openingPlan } from '../content/ope
 import { venues } from '../content/venues.js';
 import { workLabel, secondsFor, cleanupJob } from '../content/projects.js';
 import { level } from '../core/economy.js';
+import { works } from '../content/expansion.js';
 import { bar, button, card, element, icon, copy, money } from './components.js';
 
 export function nextLesson(s) {
@@ -73,10 +74,9 @@ export function lesson(m, id) {
 export function workList(m) {
   const { p, host } = m;
   for (const s of p.shops) {
-    const w = s.work;
-    if (!w) continue;
     const task = cleanupJob(s);
-    card(host, venues[s.id].name, workLabel(w), 'View site', () => m.visit(s.id), 'build', true);
+    for (const w of works(s))
+      card(host, venues[s.id].name, workLabel(w), 'View site', () => m.visit(s.id), 'build', true);
     if (task)
       button(host, task.starter ? task.name : 'Help clear · −25s', () => m.walk(task), 'wide hot');
   }

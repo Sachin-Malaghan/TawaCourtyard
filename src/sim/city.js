@@ -10,7 +10,7 @@ import {
 import { goals } from '../core/economy.js';
 import { isOpen } from '../content/opening.js';
 export function handoffLock(p, s) {
-  if (!isOpen(s) || s.work) return 'Finish construction';
+  if (!isOpen(s)) return 'Finish construction';
   const missing = goals(p, s.id + 1).find(([, n, need]) => n < need);
   return missing ? missing[0] + ' · ' + missing[1] + ' / ' + missing[2] : '';
 }

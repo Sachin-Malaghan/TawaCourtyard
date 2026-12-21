@@ -218,6 +218,21 @@ nav button:active svg{transform:translateY(-3px) scale(1.12)}
 @media(min-width:650px) and (min-height:611px){#zoom{top:max(34%,170px)}}
 @media(min-width:650px) and (max-height:610px){#minimap{top:8px;right:72px;width:96px;height:96px}}
 @media(min-width:650px) and (max-height:535px){#extras{left:380px;top:9px}#completion{right:190px}}
+/* What a locked purchase still needs. */
+.needs{border:2px solid #ffd45e8c;border-radius:16px;padding:12px;margin:12px 0;background:#ffd45e12}
+.needs.open{border-color:#3fe0b4a6;background:#3fe0b414}
+.needs-title{display:flex;align-items:center;gap:8px;font-size:15px}
+.needs-title svg{width:20px;height:20px;color:#ffd45e}.needs.open .needs-title svg{color:#3fe0b4}
+.card.need{background:#0000002b;margin:7px 0}.card.need em{color:#ffd45e}
+.needs-done{font-size:12px;color:#8ff0cf;margin:8px 0 0}
+.panel button.locked[disabled]{background:#22384199;border:2px dashed #c9d3d680;color:#dfe8ea;opacity:1}
+#markers .sale-pin{width:max-content;max-width:132px;min-height:40px;padding:5px 10px;border-radius:12px;font:800 11px/1.25 system-ui;text-align:center;white-space:pre-line;background:linear-gradient(#ffe777,#ff9f2e);color:#4a2300;border:2px solid #fff0a8;box-shadow:0 3px 9px #0e241e66}
+#markers .sale-pin.locked{background:#0b3944e6;color:#fff6e1;border-color:#ffd45e}
+.needs-note{color:#ffd45e;font-weight:700}
+.card.locked>svg{color:#ffd45e}.card.locked em{white-space:normal;max-width:84px;text-align:center}
+#markers .add-pin.station:before{clip-path:polygon(40% 0,60% 0,60% 40%,100% 40%,100% 60%,60% 60%,60% 100%,40% 100%,40% 60%,0 60%,0 40%,40% 40%);width:20px;height:20px}
+#markers .add-pin.locked{border-color:#c9d3d6b3;background:#22384199;opacity:.86}
+#markers .add-pin.locked:before{content:'🔒';clip-path:none;background:none;width:auto;height:auto;font-size:16px;line-height:1}
 /* The way back to the player from any other view. It is a button and a joystick. */
 #guide{position:relative}
 #return{position:absolute;left:0;bottom:100%;margin-bottom:9px;min-height:58px;padding:5px 18px 5px 6px;gap:11px;border-radius:32px;text-align:left;touch-action:none;background:linear-gradient(#ffe777,#ff9f2e);border:2px solid #fff0a8;color:#4a2300;box-shadow:0 5px 14px #0e241e66}

@@ -1,4 +1,5 @@
 import { T, box, cyl, oval, group, steel, cream, gold, wood, bake } from './engine.js';
+import { works } from '../content/expansion.js';
 import { siteFor } from '../content/opening.js';
 import { remaining, clearedFraction, debris } from '../content/projects.js';
 const sites = [];
@@ -143,9 +144,7 @@ function create(world) {
 }
 export function drawWork(world, sim) {
   let count = 0;
-  for (const s of sim.p.shops) {
-    const w = s.work;
-    if (!w) continue;
+  for (const [s, w] of sim.p.shops.flatMap((s) => works(s).map((w) => [s, w]))) {
     const fx = (sites[count] ??= create(world));
     count++;
     const { at } = siteFor(w.job),
@@ -154,7 +153,7 @@ export function drawWork(world, sim) {
     fx.base.position.set(at.x, 0, at.z);
     fx.clear.visible = land;
     fx.build.visible = !land;
-    const t = sim.time + s.id,
+    const t = sim.time + count,
       r = land ? clearedFraction(sim, s) : 1 - remaining(w, sim.now) / w.seconds;
     if (land) fx.sweep(t, r, w);
     else fx.fit(t, r, w);

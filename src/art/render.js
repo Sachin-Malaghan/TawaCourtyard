@@ -2,7 +2,7 @@ import { drawCity } from './districts.js';
 import { burner, flicker } from './burner.js';
 import { canCook } from '../sim/batches.js';
 import { setupBeach, drawBeach } from './shore.js';
-import { restoring, wcSide } from '../content/expansion.js';
+import { restoring, refitting, works, wcSide } from '../content/expansion.js';
 import { drawOvergrowth } from './overgrowth.js';
 import { startCrowd, endCrowd, distant } from './crowd.js';
 import { drawWork } from './work.js';
@@ -32,6 +32,7 @@ import {
 import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 import { building, grounds } from './estate.js';
 import { person } from './people.js';
+import { drawNightlife } from './nightlife.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
 import { meal } from './kitchen.js';
 import { level, hasLead, hasHR } from '../core/economy.js';
@@ -238,7 +239,7 @@ function chef(sh, i, dt) {
 function stock(sh, dt) {
   const { v, s } = sh;
   if (restoring(s, 'style')) return;
-  const closed = (k) => s.work?.job.refit && restoring(s, k);
+  const closed = (k) => refitting(s, k);
   if (!closed('kitchen')) for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
   if (s.counter && !closed('counter') && runtime.progress.till && inView(v.x + 8, v.z - 2.85)) {
     const count = Math.min(5, Math.ceil(runtime.progress.till / 120));
@@ -405,8 +406,7 @@ export function draw(sim, dt) {
     const stamp = s
       ? [
           s.style,
-          s.work?.job.key,
-          s.work?.job.index,
+          works(s).map(({ job }) => job.key + job.index),
           s.restroom,
           s.refits,
           s.marketing,
@@ -430,7 +430,7 @@ export function draw(sim, dt) {
       plots[v.id] = building(visuals.world, p, v);
       panes[v.id] = stamp;
     }
-    if (plots[v.id].lights) plots[v.id].lights.visible = !!p.night;
+    if (plots[v.id].lights) plots[v.id].lights.visible = !!visuals.lit;
   }
   matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
   frustum.setFromProjectionMatrix(matrix);
@@ -464,6 +464,7 @@ export function draw(sim, dt) {
   icons[0].visible = p.shops.length > 0 && !street;
   traffic(dt);
   drawBeach(sim, dt);
+  drawNightlife(visuals.world, p, dt);
   drawCity(visuals.world, sim, dt);
   const x = visuals.cameraTarget.x,
     z = visuals.cameraTarget.y;

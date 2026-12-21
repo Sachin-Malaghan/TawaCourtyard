@@ -1,5 +1,5 @@
 import { districts, portOpen, cityCentre } from '../content/districts.js';
-import { pickFixture } from './items.js';
+import { pickFixture, coastAt } from './items.js';
 import { clearing } from '../content/projects.js';
 import { isOpen, openingStep } from '../content/opening.js';
 import { completionFrame, dismissCompletion } from './completions.js';
@@ -271,7 +271,23 @@ export function axes() {
   const d = Math.max(1, Math.hypot(x, z));
   return [(x * c + z * s) / d, (z * c - x * s) / d];
 }
+// A panel can open under the finger. The click that ends the same tap must not
+// press a button in it, so that one click is dropped.
+let opened = null;
+addEventListener(
+  'click',
+  (e) => {
+    const t = opened;
+    opened = null;
+    if (!t || e.timeStamp - t.at > 700 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) return;
+    if (!e.target.closest?.('#veil')) return;
+    e.stopPropagation();
+    e.preventDefault();
+  },
+  true,
+);
 function tap(x, y) {
+  opened = { x, y, at: performance.now() };
   const sim = state.sim,
     ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
@@ -283,9 +299,10 @@ function tap(x, y) {
       pos.z > 95 && Math.abs(pos.x) < 39
         ? 5
         : districts.findIndex((d) => Math.abs(d.x - pos.x) < 9 && Math.abs(d.z - pos.z) < 8);
-    if (i === 2 || (pos.x < -40 && pos.z < -9))
+    if ((i === 2 && c.built > 2) || (pos.x < -40 && pos.z < -9))
       menu('city', undefined, undefined, portOpen(c) ? 'trade' : undefined);
     else if (i >= 0 && i < c.built && i >= c.leads.length) menu('city', undefined, undefined, 6 + i);
+    else if (i >= c.built) menu('city', undefined, undefined, 'site-' + i);
     else if (i >= 0 && i < c.built && i !== ui.tracked.site)
       target({ ...cityCentre(i), site: i }, 'city');
     else menu('city');
@@ -296,13 +313,14 @@ function tap(x, y) {
     return;
   }
   if (pos.z < -9 && (ui.mode === 'land' || ui.mode === 'shore' || !sim.p.shops[0]?.beach)) {
-    menu('shore', 0);
+    const key = coastAt(sim.p.shops[0], pos.x);
+    if (sim.p.shops[0] && !sim.p.shops[0][key]) menu('item', 0, null, { key });
+    else menu('shore', 0);
     return;
   }
   const v = originOf(pos.x, pos.z);
   if (v && !sim.shifts[v.id]) {
-    if (v.id > sim.shifts.length) notify('Unlock the previous plot first');
-    menu('expand');
+    menu('expand', undefined, undefined, v.id);
     return;
   }
   if (ui.mode === 'land') {

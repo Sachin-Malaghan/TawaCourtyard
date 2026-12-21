@@ -133,7 +133,7 @@ export function help(m) {
   element(host, 'small', '', 'Beach & lodging');
   copy(
     host,
-    'Raise each café to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game.',
+    'Raise each café to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Day lasts four minutes and night two. Nights bring more guests. Pause lets you skip ahead. Each meal uses one portion of stock. Buy more in Build, under Stock, or let a manager reorder. Timers stop when you leave the game.',
   );
   button(host, 'Back to game', m.close);
 }

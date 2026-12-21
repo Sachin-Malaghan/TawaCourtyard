@@ -11,6 +11,8 @@ import {
   portOpen,
 } from '../content/districts.js';
 import { appoint, dispatch, develop, tradeLock, handoffLock } from '../sim/city.js';
+import { districtNeeds } from '../core/requirements.js';
+import { checklist } from './needs.js';
 import { goals } from '../core/economy.js';
 import { venues } from '../content/venues.js';
 import { durationText } from '../content/projects.js';
@@ -126,6 +128,31 @@ function shipping(m) {
       ' seconds per run. Export proceeds enter the shared till.',
   );
 }
+function site(m, i) {
+  const { host, p, free } = m,
+    d = districts[i],
+    needs = districtNeeds(p, i),
+    lock = p.city.built !== i || buildLock(p);
+  text('heading', d.title);
+  button(host, '‹ Operations', () => m.go('city'));
+  copy(host, d.detail + ' Earns ' + money(d.yield) + ' every 30s under a CEO.');
+  const b = button(
+    host,
+    lock ? 'District locked' : 'Build ' + d.title + ' · ' + (free ? 'Free' : money(d.cost)),
+    () => {
+      if (develop(p, i, free)) visitSite(m, i);
+      else
+        notify(
+          p.till ? 'Collect your till or earn more Stars' : 'Need ' + money(d.cost - p.cash) + ' more',
+        );
+    },
+    'wide hot',
+  );
+  b.disabled = !!lock;
+  if (lock) b.className = 'wide locked';
+  checklist(m, needs, d.cost);
+  button(host, 'View the site', () => visitSite(m, i));
+}
 export function operations(m, page) {
   const { p, host, free } = m,
     c = p.city,
@@ -134,6 +161,8 @@ export function operations(m, page) {
   text('subtitle', 'Founder · ' + (free ? 'Test' : money(p.cash)) + '  /  Till ' + money(p.till));
   if (Number.isInteger(page)) return contract(m, page);
   if (page === 'trade' && portOpen(c)) return shipping(m);
+  const plot = /^site-(\d)$/.exec(page || '');
+  if (plot && +plot[1] >= c.built) return site(m, +plot[1]);
   const managed = cafeCount(p);
   text('heading', 'City operations');
   const open = (i) => m.go('city', undefined, undefined, i);
@@ -172,6 +201,7 @@ export function operations(m, page) {
     );
     b.disabled = !!lock;
     b.id = 'buildDistrict';
+    if (lock) checklist(m, districtNeeds(p, k), next.cost);
   } else
     copy(host, 'All six districts are operating. Continue shipping goods and improving your cafés.');
   if (portOpen(c))
@@ -213,9 +243,9 @@ export function operations(m, page) {
             (d.trades ? ' · ' + d.trades + ' exports' : '') +
             ' · ' +
             money(d.cost),
-      leader ? 'Visit' : i < c.built ? 'Choose' : 'Site',
-      () => (i < c.built && !leader ? open(i + 6) : visitSite(m, i)),
-      leader ? 'check' : 'plot',
+      leader ? 'Visit' : i < c.built ? 'Choose' : i === c.built && !buildLock(p) ? 'Ready' : 'Locked',
+      () => (leader ? visitSite(m, i) : i < c.built ? open(i + 6) : open('site-' + i)),
+      leader ? 'check' : i < c.built ? 'plot' : 'lock',
     );
   });
   for (const s of p.shops.filter((s) => s.ceo))

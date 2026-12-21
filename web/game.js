@@ -1,5 +1,305 @@
 // Built with npm run build. Edit the separate modules in src/.
 (() => {
+  // src/content/expansion.js
+  var coast = {
+    beach: ["Beach lease", "Secure the shoreline for your six caf\xE9s.", 5200, 0, -9.8, 0, -7.8],
+    terrace: ["Beach dining", "Build shaded open-air tables and sun loungers.", 2900, 0, -15, 0, -11.9],
+    poolPlot: ["Poolside lot", "Purchase the west lot on the beach.", 3700, -24, -13, -17.8, -12],
+    pool: ["Pool garden", "Build a reflecting pool with a paid sun deck.", 4900, -25, -15, -19.5, -14],
+    lodge: [
+      "Beach cottages",
+      "Build three cottages and take overnight bookings.",
+      6800,
+      23,
+      -15,
+      23,
+      -11.75
+    ]
+  };
+  var coastKeys = Object.keys(coast);
+  var extras = {
+    restroom: [
+      "Paid washroom",
+      "Build a private washroom near the exit. The fee grows with caf\xE9 level.",
+      145
+    ],
+    marketing: ["Hire promoters", "Send a team to the promenade to hand out flyers.", 180],
+    ...coast
+  };
+  var capacity = (r) => Math.min(4, r || 0);
+  var chairSide = (r, k) => r === 4 && k >= 2 ? 1 : -1;
+  var chairOffset = (r, k = 0) => r === 4 ? (k % 2 - 0.5) * 1.03 : (k - (capacity(r) - 1) / 2) * 0.79;
+  var wcZ = (s) => s.id < 3 ? -9.66 : 11.6;
+  var works = (s) => s.work ? [s.work, ...s.more || []] : [];
+  var restoring2 = (s, key2, i) => works(s).some(({ job }) => job.key === key2 && (i === void 0 || job.index === i));
+  var refitting = (s, key2) => works(s).some(({ job }) => job.refit && job.key === key2);
+  var busy = (s, key2, i) => restoring2(s, key2, key2 === "table" ? i : void 0);
+  var cafeLevel = (s) => 1 + Math.floor((s.orders || 0) / 18) + Number(s.tables.filter(Boolean).length >= 3) + Number(s.cooks >= 2) + Number(s.style >= 2);
+  var finishKey = (k, i) => k === "table" ? "table" + i : k;
+  var refinable = (k) => ["table", "style", "counter", "wash", "kitchen", "delivery"].includes(k);
+  var refinements = (s, k, i) => {
+    var _a;
+    return ((_a = s.finish) == null ? void 0 : _a[finishKey(k, i)]) || 0;
+  };
+  var nextRefit = (s, k, i) => 5 + 2 * refinements(s, k, i);
+  var wcSide = (s) => s.id < 3 ? -1 : 1;
+  var fee = (s) => 6 + Math.min(12, cafeLevel(s) - 1);
+  function expansionLock(p, s, key2, r, i, refit) {
+    const local = cafeLevel(s);
+    if (busy(s, key2, i)) return "Already in progress";
+    if (refit) {
+      if (local < nextRefit(s, key2, i)) return "Caf\xE9 level " + nextRefit(s, key2, i);
+      if (s.style < 3 && key2 !== "style") return "Renovate interior to rank 3";
+      if (!s.hr) return "Hire HR";
+    }
+    if (key2 === "table" && r >= 3 && (s.style < 2 || s.cooks < 2 || s.counter < 2 || local < 4))
+      return "Caf\xE9 4 \xB7 Interior 2 \xB7 2 cooks and counters";
+    if (key2 === "style" && r >= 2 && (s.tables.filter(Boolean).length < 3 || !s.manager))
+      return "3 tables and a manager";
+    if (key2 === "marketing" && (!s.hr || s.tables.filter((t) => t >= 2).length < 2))
+      return "HR and two upgraded tables";
+    if (key2 === "restroom" && (!s.manager || s.tables.filter(Boolean).length < 2))
+      return "Manager and two tables";
+    if (key2 in coast) {
+      if (s.id !== 0) return "Visit Tawa House";
+      if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
+        return "6 caf\xE9s at level 3 with servers";
+      const requires = { terrace: "beach", poolPlot: "terrace", pool: "poolPlot", lodge: "terrace" }[key2];
+      if (requires && !s[requires]) return coast[requires][0] + " first";
+    }
+    return "";
+  }
+  function names(k, r, i, refit = false) {
+    var _a;
+    const noun = {
+      table: "Table " + (i + 1),
+      counter: "Billing counter",
+      kitchen: "Cooking station",
+      wash: "Dishwashing sink",
+      style: "Caf\xE9 interior",
+      delivery: "Courier desk"
+    }[k];
+    if (refit) return "Refit " + noun.toLowerCase();
+    if (k === "table")
+      return r ? "Table " + (i + 1) + " \xB7 " + (r + 1) + " seats" : "Build table " + (i + 1);
+    if (k === "counter" || k === "kitchen") return noun + " " + (r + 1);
+    if (noun) return "Upgrade " + noun.toLowerCase();
+    return (_a = extras[k]) == null ? void 0 : _a[0];
+  }
+
+  // src/content/venues.js
+  var venues = [
+    ["Tawa House", "Street kitchen", "Vada pav", 0, 3, 1, 0, 0, 0, 616028, 14644550, 24, "Asha", 0, 0],
+    [
+      "Marigold",
+      "Tea room",
+      "Masala chai & snacks",
+      26,
+      3,
+      5,
+      1,
+      320,
+      210,
+      1459003,
+      13210705,
+      36,
+      "Rohan",
+      1,
+      0
+    ],
+    [
+      "Palm & Rice",
+      "Dosa caf\xE9",
+      "Masala dosa",
+      -26,
+      3,
+      9,
+      2,
+      1250,
+      720,
+      2445177,
+      8172737,
+      52,
+      "Lina",
+      0,
+      2
+    ],
+    [
+      "Butterfold",
+      "Bakehouse",
+      "Butter bun",
+      0,
+      29,
+      14,
+      3,
+      3800,
+      1800,
+      8728398,
+      15767939,
+      68,
+      "Kabir",
+      4,
+      0
+    ],
+    [
+      "Copper Pot",
+      "Supper club",
+      "Pav bhaji",
+      26,
+      29,
+      19,
+      4,
+      9100,
+      3800,
+      4798821,
+      12290392,
+      88,
+      "Ira",
+      2,
+      0
+    ],
+    [
+      "Honey Spiral",
+      "Dessert bar",
+      "Jalebi",
+      -26,
+      29,
+      24,
+      5,
+      18e3,
+      6800,
+      2248781,
+      14784297,
+      116,
+      "Neel",
+      3,
+      1
+    ]
+  ].map(
+    ([name, type, dish, x, z, level3, skill, sales, cost, ink, accent, price, manager, food2, style], id) => ({
+      name,
+      type,
+      dish,
+      x,
+      z,
+      level: level3,
+      skill,
+      sales,
+      cost,
+      ink,
+      accent,
+      price,
+      manager,
+      food: food2,
+      style,
+      id
+    })
+  );
+  var spot = (v, x, z) => ({ x: v.x + x, z: v.z + z });
+  var originOf = (x, z) => venues.find((v) => Math.abs(v.x - x) < 11.6 && Math.abs(v.z - z) < 10);
+  var levelOrders = [
+    0,
+    2,
+    5,
+    9,
+    14,
+    20,
+    28,
+    37,
+    48,
+    61,
+    76,
+    94,
+    114,
+    137,
+    163,
+    192,
+    225,
+    262,
+    304,
+    351,
+    403,
+    461,
+    525,
+    596,
+    674,
+    760,
+    854,
+    957,
+    1070,
+    1194
+  ];
+  var skillCourses = [
+    ["Service basics", 2, 55],
+    ["Kitchen flow", 6, 260],
+    ["Shift planning", 10, 700],
+    ["Guest relations", 15, 1400],
+    ["Multi-site operations", 20, 2900],
+    ["Master hospitality", 25, 5200]
+  ];
+  var managerLevel = 3;
+  var hrLevel = 4;
+  var deliveryLevel = 9;
+  var crew = [
+    "Mina",
+    "Dev",
+    "Zia",
+    "Kai",
+    "Uma",
+    "Adi",
+    "Mira",
+    "Manu",
+    "Diya",
+    "Ishan",
+    "Noah",
+    "Riya",
+    "Maya",
+    "Nia",
+    "Arya",
+    "Joy",
+    "Sam",
+    "Ari",
+    "Tej",
+    "Tara",
+    "Amal",
+    "Anu",
+    "Dara",
+    "Roy",
+    "Noor",
+    "Anil",
+    "Lila",
+    "Suraj",
+    "Jai",
+    "Zoya"
+  ];
+  var fixtureInfo = {
+    ...extras,
+    kitchen: ["Kitchen", "Build another stove. Hire its cook separately to increase output.", 100],
+    counter: ["Billing counter", "Add a counter for plating orders and collecting payments.", 85],
+    table: ["Table", "New seating or higher tips and upgraded furniture.", 50],
+    wash: ["Wash station", "Faster cleanup and a larger return station.", 65],
+    style: ["Interior", "Renovate floors, lights, walls and uniforms. +15% on orders.", 145],
+    training: ["Crew training", "Faster movement and service for this team.", 110],
+    server: ["Server", "Deliver meals from the counter and clear used plates.", 36],
+    hire: ["Floor worker", "Recruit a worker at the staff desk.", 65],
+    manager: [
+      "Manager",
+      "Delegate stocking, service and clearing. From caf\xE9 level 4 the manager also makes small upgrades for you.",
+      85
+    ],
+    hr: ["HR officer", "Open local training and additional recruitment.", 65],
+    cook: ["Kitchen cook", "Staff the next cooking station to increase output.", 45],
+    delivery: ["Courier desk", "Increase parcel value and shorten pickup intervals.", 130]
+  };
+  function rank(shop, key2, index) {
+    if (key2 === "table") return shop.tables[index];
+    if (key2 === "hire") return shop.hires;
+    if (key2 === "cook") return shop.cooks;
+    if (key2 === "manager" || key2 === "hr" || key2 === "server") return Number(!!shop[key2]);
+    return shop[key2] ?? 0;
+  }
+  var maxRank = (key2) => key2 in extras ? 1 : key2 === "table" || key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
+
   // src/art/engine.js
   var T = THREE;
   var $ = (q) => document.querySelector(q);
@@ -191,93 +491,6 @@
     goal: null
   };
 
-  // src/content/expansion.js
-  var coast = {
-    beach: ["Beach lease", "Secure the shoreline for your six caf\xE9s.", 5200, 0, -9.8, 0, -7.8],
-    terrace: ["Beach dining", "Build shaded open-air tables and sun loungers.", 2900, 0, -15, 0, -11.9],
-    poolPlot: ["Poolside lot", "Purchase the west lot on the beach.", 3700, -24, -13, -17.8, -12],
-    pool: ["Pool garden", "Build a reflecting pool with a paid sun deck.", 4900, -25, -15, -19.5, -14],
-    lodge: [
-      "Beach cottages",
-      "Build three cottages and take overnight bookings.",
-      6800,
-      23,
-      -15,
-      23,
-      -11.75
-    ]
-  };
-  var coastKeys = Object.keys(coast);
-  var extras = {
-    restroom: [
-      "Paid washroom",
-      "Build a private washroom near the exit. The fee grows with caf\xE9 level.",
-      145
-    ],
-    marketing: ["Hire promoters", "Send a team to the promenade to hand out flyers.", 180],
-    ...coast
-  };
-  var capacity = (r) => Math.min(4, r || 0);
-  var chairSide = (r, k) => r === 4 && k >= 2 ? 1 : -1;
-  var chairOffset = (r, k = 0) => r === 4 ? (k % 2 - 0.5) * 1.03 : (k - (capacity(r) - 1) / 2) * 0.79;
-  var wcZ = (s) => s.id < 3 ? -9.66 : 11.6;
-  var restoring = (s, key2, i) => {
-    var _a;
-    return ((_a = s.work) == null ? void 0 : _a.job.key) === key2 && (i === void 0 || s.work.job.index === i);
-  };
-  var cafeLevel = (s) => 1 + Math.floor((s.orders || 0) / 18) + Number(s.tables.filter(Boolean).length >= 3) + Number(s.cooks >= 2) + Number(s.style >= 2);
-  var finishKey = (k, i) => k === "table" ? "table" + i : k;
-  var refinable = (k) => ["table", "style", "counter", "wash", "kitchen", "delivery"].includes(k);
-  var refinements = (s, k, i) => {
-    var _a;
-    return ((_a = s.finish) == null ? void 0 : _a[finishKey(k, i)]) || 0;
-  };
-  var nextRefit = (s, k, i) => 5 + 2 * refinements(s, k, i);
-  var wcSide = (s) => s.id < 3 ? -1 : 1;
-  var fee = (s) => 6 + Math.min(12, cafeLevel(s) - 1);
-  function expansionLock(p, s, key2, r, i, refit) {
-    const local = cafeLevel(s);
-    if (s.work) return "Finish current work";
-    if (refit) {
-      if (local < nextRefit(s, key2, i)) return "Caf\xE9 level " + nextRefit(s, key2, i);
-      if (s.style < 3 && key2 !== "style") return "Renovate interior to rank 3";
-      if (!s.hr) return "Hire HR";
-    }
-    if (key2 === "table" && r >= 3 && (s.style < 2 || s.cooks < 2 || s.counter < 2 || local < 4))
-      return "Caf\xE9 4 \xB7 Interior 2 \xB7 2 cooks and counters";
-    if (key2 === "style" && r >= 2 && (s.tables.filter(Boolean).length < 3 || !s.manager))
-      return "3 tables and a manager";
-    if (key2 === "marketing" && (!s.hr || s.tables.filter((t) => t >= 2).length < 2))
-      return "HR and two upgraded tables";
-    if (key2 === "restroom" && (!s.manager || s.tables.filter(Boolean).length < 2))
-      return "Manager and two tables";
-    if (key2 in coast) {
-      if (s.id !== 0) return "Visit Tawa House";
-      if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
-        return "6 caf\xE9s at level 3 with servers";
-      const requires = { terrace: "beach", poolPlot: "terrace", pool: "poolPlot", lodge: "terrace" }[key2];
-      if (requires && !s[requires]) return coast[requires][0] + " first";
-    }
-    return "";
-  }
-  function names(k, r, i, refit = false) {
-    var _a;
-    const noun = {
-      table: "Table " + (i + 1),
-      counter: "Billing counter",
-      kitchen: "Cooking station",
-      wash: "Dishwashing sink",
-      style: "Caf\xE9 interior",
-      delivery: "Courier desk"
-    }[k];
-    if (refit) return "Refit " + noun.toLowerCase();
-    if (k === "table")
-      return r ? "Table " + (i + 1) + " \xB7 " + (r + 1) + " seats" : "Build table " + (i + 1);
-    if (k === "counter" || k === "kitchen") return noun + " " + (r + 1);
-    if (noun) return "Upgrade " + noun.toLowerCase();
-    return (_a = extras[k]) == null ? void 0 : _a[0];
-  }
-
   // src/content/layouts.js
   var plans = [
     {
@@ -436,7 +649,7 @@
   function aisle(v, i, side = -1) {
     const z = seatAt(v, i)[1];
     const next = Math.min(
-      ...plan(v).tables.map(([, row]) => (row - z) * side).filter((d) => d > 0)
+      ...plan(v).tables.map(([, row2]) => (row2 - z) * side).filter((d) => d > 0)
     );
     return z + side * Math.min(side === 1 ? 1.74 : 2.1, next / 2);
   }
@@ -468,215 +681,6 @@
     return { x: v.x + x - 0.349, z: v.z + z - 1.085 };
   }
   var officePosition = (v, index) => ({ x: v.x - 8.43 + index * 0.892, z: v.z - 6.574 });
-
-  // src/content/venues.js
-  var venues = [
-    ["Tawa House", "Street kitchen", "Vada pav", 0, 3, 1, 0, 0, 0, 616028, 14644550, 24, "Asha", 0, 0],
-    [
-      "Marigold",
-      "Tea room",
-      "Masala chai & snacks",
-      26,
-      3,
-      5,
-      1,
-      320,
-      210,
-      1459003,
-      13210705,
-      36,
-      "Rohan",
-      1,
-      0
-    ],
-    [
-      "Palm & Rice",
-      "Dosa caf\xE9",
-      "Masala dosa",
-      -26,
-      3,
-      9,
-      2,
-      1250,
-      720,
-      2445177,
-      8172737,
-      52,
-      "Lina",
-      0,
-      2
-    ],
-    [
-      "Butterfold",
-      "Bakehouse",
-      "Butter bun",
-      0,
-      29,
-      14,
-      3,
-      3800,
-      1800,
-      8728398,
-      15767939,
-      68,
-      "Kabir",
-      4,
-      0
-    ],
-    [
-      "Copper Pot",
-      "Supper club",
-      "Pav bhaji",
-      26,
-      29,
-      19,
-      4,
-      9100,
-      3800,
-      4798821,
-      12290392,
-      88,
-      "Ira",
-      2,
-      0
-    ],
-    [
-      "Honey Spiral",
-      "Dessert bar",
-      "Jalebi",
-      -26,
-      29,
-      24,
-      5,
-      18e3,
-      6800,
-      2248781,
-      14784297,
-      116,
-      "Neel",
-      3,
-      1
-    ]
-  ].map(
-    ([name, type, dish, x, z, level3, skill, sales, cost, ink, accent, price, manager, food, style], id) => ({
-      name,
-      type,
-      dish,
-      x,
-      z,
-      level: level3,
-      skill,
-      sales,
-      cost,
-      ink,
-      accent,
-      price,
-      manager,
-      food,
-      style,
-      id
-    })
-  );
-  var spot = (v, x, z) => ({ x: v.x + x, z: v.z + z });
-  var originOf = (x, z) => venues.find((v) => Math.abs(v.x - x) < 11.6 && Math.abs(v.z - z) < 10);
-  var levelOrders = [
-    0,
-    2,
-    5,
-    9,
-    14,
-    20,
-    28,
-    37,
-    48,
-    61,
-    76,
-    94,
-    114,
-    137,
-    163,
-    192,
-    225,
-    262,
-    304,
-    351,
-    403,
-    461,
-    525,
-    596,
-    674,
-    760,
-    854,
-    957,
-    1070,
-    1194
-  ];
-  var skillCourses = [
-    ["Service basics", 2, 55],
-    ["Kitchen flow", 6, 260],
-    ["Shift planning", 10, 700],
-    ["Guest relations", 15, 1400],
-    ["Multi-site operations", 20, 2900],
-    ["Master hospitality", 25, 5200]
-  ];
-  var managerLevel = 3;
-  var hrLevel = 4;
-  var deliveryLevel = 9;
-  var crew = [
-    "Mina",
-    "Dev",
-    "Zia",
-    "Kai",
-    "Uma",
-    "Adi",
-    "Mira",
-    "Manu",
-    "Diya",
-    "Ishan",
-    "Noah",
-    "Riya",
-    "Maya",
-    "Nia",
-    "Arya",
-    "Joy",
-    "Sam",
-    "Ari",
-    "Tej",
-    "Tara",
-    "Amal",
-    "Anu",
-    "Dara",
-    "Roy",
-    "Noor",
-    "Anil",
-    "Lila",
-    "Suraj",
-    "Jai",
-    "Zoya"
-  ];
-  var fixtureInfo = {
-    ...extras,
-    kitchen: ["Kitchen", "Build another stove. Hire its cook separately to increase output.", 100],
-    counter: ["Billing counter", "Add a counter for plating orders and collecting payments.", 85],
-    table: ["Table", "New seating or higher tips and upgraded furniture.", 50],
-    wash: ["Wash station", "Faster cleanup and a larger return station.", 65],
-    style: ["Interior", "Renovate floors, lights, walls and uniforms. +15% on orders.", 145],
-    training: ["Crew training", "Faster movement and service for this team.", 110],
-    server: ["Server", "Deliver meals from the counter and clear used plates.", 36],
-    hire: ["Floor worker", "Recruit a worker at the staff desk.", 65],
-    manager: ["Manager", "Delegate stocking, service and clearing to the shift manager.", 85],
-    hr: ["HR officer", "Open local training and additional recruitment.", 65],
-    cook: ["Kitchen cook", "Staff the next cooking station to increase output.", 45],
-    delivery: ["Courier desk", "Increase parcel value and shorten pickup intervals.", 130]
-  };
-  function rank(shop, key2, index) {
-    if (key2 === "table") return shop.tables[index];
-    if (key2 === "hire") return shop.hires;
-    if (key2 === "cook") return shop.cooks;
-    if (key2 === "manager" || key2 === "hr" || key2 === "server") return Number(!!shop[key2]);
-    return shop[key2] ?? 0;
-  }
-  var maxRank = (key2) => key2 in extras ? 1 : key2 === "table" || key2 === "hire" || key2 === "training" ? 4 : ["hr", "manager", "server"].includes(key2) ? 1 : 3;
 
   // src/content/opening.js
   var originalSteps = [
@@ -821,7 +825,9 @@
     return (lv < 8 ? 14 : 30) + 5 * tier + (["kitchen", "counter", "style"].includes(job.key) ? 10 : 0);
   }
   function beginWork(s, job, now, seconds) {
-    s.work = { job, seconds, until: now + seconds, helped: 0 };
+    const work = { job, seconds, until: now + seconds, helped: 0 };
+    if (s.work) (s.more ??= []).push(work);
+    else s.work = work;
   }
   var clearing = (s) => {
     var _a;
@@ -966,7 +972,7 @@
   // src/core/rewards.js
   var rewards = [
     ["manager", 5, "Manager", "Unlock local managers for automatic staffing."],
-    ["chef", 14, "Spice master", "Restock all kitchens 25% faster."],
+    ["chef", 14, "Spice master", "Prepare every kitchen batch 25% faster."],
     ["host", 28, "Festival host", "Earn 10% more on VIP meals."]
   ];
   function ownsCard(p, key2) {
@@ -1001,6 +1007,43 @@
     return Math.round(regular * (g2.vip ? g2.rate ?? vipRate(p, s) : 1) * (personal ? 1.12 : 1));
   }
 
+  // src/core/pantry.js
+  var stockFrom = 9;
+  var packs = [20, 50];
+  var lowAt = 15;
+  var share = 0.12;
+  var larder = (s) => 40 + 30 * Math.max(1, s.kitchen);
+  var food = (s) => Math.min(larder(s), s.food ?? larder(s));
+  var stocking = (p, s) => p.orders >= stockFrom && isOpen(s);
+  var lowStock = (p, s) => stocking(p, s) && food(s) <= lowAt;
+  var packPrice = (p, s, n) => Math.max(1, Math.round(orderValue(p, s) * share * n * (n >= 50 ? 0.9 : 1)));
+  function buyStock(p, s, n, free = false) {
+    const amount = Math.min(n, larder(s) - food(s));
+    if (!stocking(p, s) || amount < 1) return 0;
+    const price = free ? 0 : packPrice(p, s, amount);
+    if (p.cash < price) return 0;
+    p.cash -= price;
+    s.food = food(s) + amount;
+    s.stockSpend = (s.stockSpend || 0) + price;
+    return amount;
+  }
+  var canReorder = (s) => !!(s.manager || s.ceo);
+  var reorders = (s) => canReorder(s) && (s.reorder ?? !!s.ceo);
+  function usePortion(p, s) {
+    if (!stocking(p, s)) return;
+    s.food = Math.max(0, food(s) - 1);
+    if (s.food <= lowAt && reorders(s)) buyStock(p, s, packs[1]);
+  }
+  var cookPace = (p, s) => stocking(p, s) && !food(s) ? 0.5 : 1;
+  var topUpCost = (p) => p.shops.reduce(
+    (n, s) => n + (stocking(p, s) && food(s) < larder(s) ? packPrice(p, s, larder(s) - food(s)) : 0),
+    0
+  );
+  function topUp(p, free = false) {
+    if (!free && p.cash < topUpCost(p)) return 0;
+    return p.shops.reduce((n, s) => n + buyStock(p, s, larder(s), free), 0);
+  }
+
   // src/sim/batches.js
   var batchSize = (s) => s.cooks * Math.min(4, 2 + s.kitchen);
   var servingsLeft = (s) => Math.max(0, batchSize(s) - (s.batchUsed || 0));
@@ -1014,10 +1057,11 @@
       return;
     }
     if (!canCook(s)) return;
-    sh.production += dt * s.cooks * (1 + 0.06 * p.skill) / 2.9;
+    sh.production += dt * cookPace(p, s) * s.cooks * (1 + 0.06 * p.skill) / 2.9;
     if (sh.production >= 1) {
       s.ready++;
       sh.production--;
+      usePortion(p, s);
       s.batchUsed = (s.batchUsed || 0) + 1;
       if (!servingsLeft(s)) s.refill = (ownsCard(p, "chef") ? 0.75 : 1) * (10 - 2 * s.kitchen);
     }
@@ -1060,7 +1104,7 @@
   var scale = (cost, lv) => Math.round(cost * (1 + 0.065 * (lv - 1)));
   function fixturePrice(s, key2, rank2, lv) {
     const base2 = fixtureInfo[key2][2];
-    const count = s.tables.filter(Boolean).length;
+    const count = s.tables.filter((t, i) => t || restoring2(s, "table", i)).length;
     const multiplier = key2 === "table" && !rank2 ? 1 + 0.35 * count : 1 + 0.82 * rank2;
     const plot = 1 + 0.52 * s.id;
     return scale(base2 * multiplier * plot, lv);
@@ -1102,7 +1146,6 @@
   function gate(p, id) {
     const v = venues[id];
     if (!v || p.shops.length !== id || plotInProgress(p)) return "Finish the current plot first";
-    if (id && p.shops[id - 1].work) return "Finish the current construction";
     const goal = goals(p, id).find(([, n, max]) => n < max);
     if (goal) return goal[0] + " \xB7 " + goal[1] + " / " + goal[2] + " at " + venues[id - 1].name;
     if (id && !p.shops[id - 1].ceo) return "Appoint a CEO for " + venues[id - 1].name;
@@ -1149,10 +1192,8 @@
     const refit = r >= maxRank(key2) && refinable(key2);
     let lock = expansionLock(p, s, key2, r, index, refit);
     if (!Number.isInteger(r) || r >= maxRank(key2) && !refit) lock = "In service";
-    else if (lock) return { label: info[0], cost: 0, lock };
-    else if (key2 in extras) lock = "";
-    else if (s.work && !recruiting(key2) && key2 !== "training") lock = "Work in progress";
-    else if (lv < min) lock = ordersLeft(p, min) + " orders left";
+    else if (lock || key2 in extras) {
+    } else if (lv < min) lock = ordersLeft(p, min) + " orders left";
     else if (key2 === "server" && s.selfServed < helperOrders)
       lock = "Serve " + (helperOrders - s.selfServed) + " more here";
     else if (key2 === "manager" && s.server === false) lock = "Hire a server first";
@@ -1175,11 +1216,11 @@
     const budget = key2 === "land" ? landPrice(p, venues[index]).open : 0;
     if (!free) p.cash -= q.cost;
     if (key2 === "land") {
-      const site = beginSite(index);
-      site.fitOut = budget;
-      p.shops.push(site);
+      const site2 = beginSite(index);
+      site2.fitOut = budget;
+      p.shops.push(site2);
       const job = { key: "land", id: index, name: "Land", index: 0 };
-      if (!free) beginWork(site, job, now, secondsFor(job, level(p)));
+      if (!free) beginWork(site2, job, now, secondsFor(job, level(p)));
     } else if (key2 === "skill") p.skill++;
     else s.training++;
     return true;
@@ -1228,6 +1269,7 @@
     const s = p.shops[job.id], latest = project(p, s, job.key, job.index);
     if (!latest || latest.token !== job.token || !Number.isInteger(amount) || amount < 1) return null;
     if (((_a = s.prices) == null ? void 0 : _a[latest.token]) === job.cost) latest.cost = job.cost;
+    if (job.auto) latest.auto = true;
     const due = balanceDue(s, latest);
     const paid = free ? due : Math.min(amount, p.cash, due);
     if (!paid) return null;
@@ -1277,10 +1319,14 @@
     }
     return setup2 && isOpen(s);
   }
-  function finishWork(s) {
-    const { job } = s.work;
-    delete s.work;
-    return install(s, job);
+  function finishWork(s, work = s.work) {
+    var _a, _b;
+    if (work === s.work) {
+      s.work = (_a = s.more) == null ? void 0 : _a.shift();
+      if (!s.work) delete s.work;
+    } else s.more = s.more.filter((w) => w !== work);
+    if (!((_b = s.more) == null ? void 0 : _b.length)) delete s.more;
+    return install(s, work.job);
   }
   function credit(p, s, amount, delivery2 = false) {
     if (s.ceo) {
@@ -1335,6 +1381,211 @@
     return p;
   }
 
+  // src/core/requirements.js
+  var row = (title2, n, need, how, go2, money2 = false) => ({
+    title: title2,
+    n: Number(n),
+    need: Number(need),
+    done: Number(n) >= Number(need),
+    how,
+    go: go2,
+    money: money2
+  });
+  var orders = (p, lv) => row(
+    "Orders served in total",
+    p.orders,
+    levelOrders[lv - 1] || 0,
+    "Serve " + Math.max(0, (levelOrders[lv - 1] || 0) - p.orders) + " more guests at any caf\xE9.",
+    { to: "visit" }
+  );
+  var filled = (s) => s.tables.filter(Boolean).length;
+  function landNeeds(p, id) {
+    const v = venues[id], prev = venues[id - 1], s = p.shops[id - 1], rows = [];
+    if (id > p.shops.length)
+      rows.push(
+        row(
+          "Restaurants before this one",
+          p.shops.length,
+          id,
+          "Plots open in order. Plot " + (p.shops.length + 1) + " is next.",
+          {
+            to: "land",
+            id: p.shops.length
+          }
+        )
+      );
+    if (s) {
+      if (!isOpen(s) || plotInProgress(p))
+        rows.push(
+          row(
+            "Open " + prev.name,
+            s.step,
+            openingPlan(s).length + Number(!!s.work),
+            "Finish its opening steps.",
+            { to: "visit", id: id - 1 }
+          )
+        );
+      for (const [title2, n, need, section] of goals(p, id))
+        rows.push(
+          row(
+            title2 + " at " + prev.name,
+            n,
+            need,
+            section === "hr" ? "Recruit in HR & skills." : section ? "Build it in the " + section + " tab." : "Keep serving guests there.",
+            section === "hr" ? { to: "hr", id: id - 1 } : section ? { to: "build", id: id - 1, tab: section } : { to: "visit", id: id - 1 }
+          )
+        );
+      rows.push(
+        row("CEO for " + prev.name, !!s.ceo, 1, "Appoint a CEO once the goals above are done.", {
+          to: "ceo",
+          id: id - 1
+        })
+      );
+    }
+    if (id) {
+      rows.push(orders(p, v.level));
+      if (v.skill)
+        rows.push(
+          row("Company skill", p.skill, v.skill, "Take the next course in HR & skills.", {
+            to: "item",
+            item: { key: "skill" }
+          })
+        );
+      if (v.sales)
+        rows.push(
+          row("Lifetime sales", p.sales, v.sales, "Every meal you sell counts.", { to: "visit" }, true)
+        );
+    }
+    return rows;
+  }
+  function districtNeeds(p, i) {
+    const c = p.city, d = districts[i], rows = [];
+    if (i > 0) {
+      const prev = districts[i - 1].title;
+      rows.push(
+        row("Build " + prev, c.built, i, "Districts open in order.", {
+          to: "city",
+          page: "site-" + Math.min(i - 1, c.built)
+        })
+      );
+      rows.push(
+        row("CEO for " + prev, c.leads.length, i, "Appoint a CEO after building it.", {
+          to: "city",
+          page: c.built === i ? 5 + i : void 0
+        })
+      );
+    }
+    rows.push(
+      row("Caf\xE9s with a CEO", cafeCount(p), d.cafes, "Appoint CEOs for your caf\xE9s in City operations.", {
+        to: "city"
+      })
+    );
+    if (d.trades)
+      rows.push(
+        row("Exports shipped", c.exports, d.trades, "Send exports from West Port.", {
+          to: "city",
+          page: "trade"
+        })
+      );
+    return rows;
+  }
+  function upgradeNeeds(p, s, key2, index) {
+    const id = s.id, here = (tab2) => ({ to: "build", id, tab: tab2 }), hr2 = { to: "hr", id }, visit2 = { to: "visit", id };
+    if (!isOpen(s))
+      return [
+        row("Opening steps", s.step, openingPlan(s).length, "Finish opening this caf\xE9 first.", visit2)
+      ];
+    if (key2 === "skill") {
+      const next = skillCourses[p.skill];
+      return next ? [orders(p, next[1])] : null;
+    }
+    if (!fixtureInfo[key2]) return null;
+    const r = rank(s, key2, index), refit = r >= maxRank(key2) && refinable(key2), local = cafeLevel(s);
+    if (!Number.isInteger(r) || r >= maxRank(key2) && !refit) return null;
+    const rows = [], add2 = (...a) => rows.push(row(...a));
+    const level3 = (need) => add2("Caf\xE9 level", local, need, "Serve 18 orders here for each level.", visit2), count = (title2, n, need, tab2) => add2(title2, n, need, "Build it in the " + tab2 + " tab.", here(tab2)), manager = () => add2("Manager", !!s.manager, 1, "Recruit in HR & skills.", hr2), officer = () => add2("HR officer", !!s.hr, 1, "Recruit in HR & skills.", hr2);
+    if (busy(s, key2, index))
+      add2("Current work on this item", 0, 1, "The crew finishes this on its own.", visit2);
+    if (refit) {
+      level3(nextRefit(s, key2, index));
+      if (key2 !== "style") count("Interior rank", s.style, 3, "Interior");
+      officer();
+    }
+    if (key2 === "table" && r >= 3) {
+      level3(4);
+      count("Interior rank", s.style, 2, "Interior");
+      count("Cooks", s.cooks, 2, "Kitchen");
+      count("Counters", s.counter, 2, "Kitchen");
+    }
+    if (key2 === "style" && r >= 2) {
+      count("Tables", filled(s), 3, "Dining");
+      manager();
+    }
+    if (key2 === "marketing") {
+      officer();
+      count("Tables at rank 2", s.tables.filter((t) => t >= 2).length, 2, "Dining");
+    }
+    if (key2 === "restroom") {
+      manager();
+      count("Tables", filled(s), 2, "Dining");
+    }
+    if (key2 in coast) {
+      if (id) add2("Start from Tawa House", 0, 1, "The beach belongs to your first caf\xE9.", { to: "shore" });
+      const ready = p.shops.filter((x) => x.cooks && x.server && cafeLevel(x) >= 3).length;
+      add2("Caf\xE9s at level 3 with a server", ready, 6, "Open all six caf\xE9s and keep serving.", {
+        to: "land",
+        id: p.shops.length
+      });
+      const before = { terrace: "beach", poolPlot: "terrace", pool: "poolPlot", lodge: "terrace" }[key2];
+      if (before)
+        add2(coast[before][0], !!s[before], 1, "Build this first.", {
+          to: "item",
+          id,
+          item: { key: before }
+        });
+    }
+    if (key2 in extras) return merge(rows);
+    rows.push(
+      orders(
+        p,
+        {
+          kitchen: 2 + r * 2,
+          counter: r * 2 + 1,
+          table: r === 0 ? 2 : r * 3,
+          wash: 2 + r,
+          style: r * 5,
+          training: hrLevel + r * 3,
+          hire: [3, 4, 8, 10][r],
+          manager: managerLevel,
+          hr: hrLevel,
+          server: 1,
+          cook: 1,
+          delivery: deliveryLevel + r * 3
+        }[key2]
+      )
+    );
+    if (key2 === "server")
+      add2("Orders you served here", s.selfServed, helperOrders, "Bring meals to guests yourself.", visit2);
+    if (key2 === "manager") {
+      add2("Server", s.server !== false, 1, "Hire a server first.", hr2);
+      add2("Manager gift", ownsCard(p, "manager"), 1, "Open the free gift in HR & skills.", hr2);
+    }
+    if (key2 === "delivery")
+      add2("Courier service", dispatchOpen(p, s), 1, "Only Tawa House sends parcels.", visit2);
+    if (key2 === "cook") count("Stoves for this cook", s.kitchen, s.cooks + 1, "Kitchen");
+    if (key2 === "kitchen")
+      add2("Cooks for your stoves", s.cooks, s.kitchen, "Hire a cook in HR & skills.", hr2);
+    if (["hire", "hr", "training"].includes(key2)) manager();
+    if (key2 === "training" || key2 === "hire" && s.hires > 0) officer();
+    return merge(rows);
+  }
+  function merge(rows) {
+    return rows.filter(
+      (a, i) => !rows.some((b, j) => b.title === a.title && (b.need > a.need || b.need === a.need && j < i))
+    );
+  }
+  var missing = (rows) => rows.filter((r) => !r.done).length;
+
   // src/ui/components.js
   var paths = {
     pause: "M8 5v14m8-14v14M9 5v14m8-14v14",
@@ -1354,6 +1605,8 @@
     next: "M5 12h14m-6-6 6 6-6 6",
     goals: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z",
     walk: "M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M12 8v6l3 7M12 14l-4 7M7 12l5-4 4 4h2",
+    stock: "M3 8l9-5 9 5v9l-9 5-9-5zM3 8l9 5 9-5M12 13v9",
+    lock: "M6 11h12v9H6zM8 11V8a4 4 0 0 1 8 0v3M12 14v3",
     check: "M4 12l5 6L21 5"
   };
   var icon = (id) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[id] + '"/></svg>';
@@ -1432,10 +1685,72 @@
     sel.onchange = () => fn(Number(sel.value));
   }
 
+  // src/ui/needs.js
+  function travel(m, go2) {
+    var _a;
+    const id = go2.id ?? ((_a = m.s) == null ? void 0 : _a.id) ?? 0;
+    if (go2.to === "till") m.collect();
+    else if (go2.to === "land") m.go("expand", void 0, void 0, go2.id);
+    else if (go2.to === "ceo") m.go("city", void 0, void 0, id);
+    else if (go2.to === "city") m.go("city", void 0, void 0, go2.page);
+    else if (go2.to === "item") m.go("item", id, null, go2.item);
+    else if (go2.to === "shore") m.go("shore", 0);
+    else if (go2.to === "hr") m.go("hr", id);
+    else if (go2.to === "build") m.go("build", id, go2.tab);
+    else m.visit(id);
+  }
+  function checklist(m, needs, cost = 0) {
+    const { host, p, free } = m, rows = [...needs];
+    if (cost && !free)
+      rows.push({
+        title: "Stars in your wallet",
+        n: Math.min(p.cash, cost),
+        need: cost,
+        done: p.cash >= cost,
+        money: true,
+        how: p.till ? "Collect " + money(p.till) + " waiting in the till." : "Serve guests to earn " + money(cost - p.cash) + " more.",
+        go: { to: p.till ? "till" : "visit" }
+      });
+    if (!rows.length) return true;
+    const left = missing(rows);
+    const box3 = element(host, "section", "needs" + (left ? "" : " open"), "");
+    element(
+      box3,
+      "b",
+      "needs-title",
+      left ? icon("lock") + "To unlock \xB7 " + (rows.length - left) + " of " + rows.length + " done" : icon("check") + "Ready \xB7 All " + rows.length + " done"
+    );
+    element(
+      box3,
+      "div",
+      "bar",
+      '<i style="width:' + 100 * (rows.length - left) / rows.length + '%"></i>'
+    );
+    const show = (r, n) => r.money ? money(n) : n.toLocaleString("en-US");
+    for (const r of rows)
+      if (!r.done)
+        card(
+          box3,
+          r.title,
+          r.how,
+          r.need > 1 ? show(r, r.n) + " / " + show(r, r.need) : "To do",
+          r.go ? () => travel(m, r.go) : null,
+          "next"
+        ).className += " need";
+    const done = rows.filter((r) => r.done);
+    if (done.length)
+      copy(
+        box3,
+        done.map((r) => "\u2713 " + r.title + (r.need > 1 ? " " + show(r, r.need) : "")).join(" &nbsp; ")
+      ).className = "needs-done";
+    return !left;
+  }
+
   // src/ui/items.js
   function canPlace(s, i) {
-    if (!s || s.work || s.tables[i]) return false;
+    if (!s || s.tables[i] || restoring2(s, "table", i)) return false;
     if (isOpen(s)) return true;
+    if (s.work) return false;
     const job = openingStep(s);
     return job.key === "table" && (!s.payments[job.token] || job.index === i);
   }
@@ -1458,8 +1773,13 @@
     if (s.counter && Math.abs(u - 8) < 0.97 && Math.abs(t + 2.85) < 0.86) return { key: "till" };
     return null;
   }
+  function coastAt(s, x) {
+    if (!(s == null ? void 0 : s.beach)) return "beach";
+    if (x < -18) return s.poolPlot ? "pool" : "poolPlot";
+    return x > 13 ? "lodge" : "terrace";
+  }
   function itemPanel(m, item) {
-    var _a, _b;
+    var _a;
     const { p, s, host, free } = m, { key: key2, index } = item, v = venues[s.id];
     if (key2 === "till") {
       card(host, "Shared till", "Sales from all restaurants", money(p.till), null, "cash");
@@ -1467,8 +1787,15 @@
       return;
     }
     const r = rank(s, key2, index), table2 = key2 === "table", lot = key2 === "style";
-    const name = table2 ? "Table " + (index + 1) : lot ? v.name : fixtureInfo[key2][0];
-    element(host, "small", "", r ? "Level " + r + " of " + maxRank(key2) : "Empty position");
+    const course = key2 === "skill", person2 = ["cook", "server", "manager", "hr", "hire", "training", "skill", "marketing"].includes(key2);
+    const name = table2 ? "Table " + (index + 1) : lot ? v.name : course ? ((_a = skillCourses[p.skill]) == null ? void 0 : _a[0]) || "Company skill" : fixtureInfo[key2][0];
+    const top = course ? skillCourses.length : maxRank(key2), at = course ? p.skill : r;
+    element(
+      host,
+      "small",
+      "",
+      at ? "Level " + Math.min(at, top) + " of " + top : person2 || key2 in extras ? "Not started" : "Empty position"
+    );
     element(host, "h2", "", name);
     if (lot) {
       copy(
@@ -1486,8 +1813,9 @@
       );
     if (lot)
       copy(host, "Caf\xE9 level " + cafeLevel(s) + " \xB7 Earn levels with orders, staff and facilities.");
-    if (r >= maxRank(key2) && !refinable(key2)) {
-      copy(host, "In service.");
+    const needs = upgradeNeeds(p, s, key2, index);
+    if (!needs) {
+      copy(host, "Complete. Nothing left to buy here.");
       button(host, "Back to game", m.close);
       return;
     }
@@ -1496,20 +1824,32 @@
     const can = !!job && (!table2 || r || canPlace(s, index));
     const amount = job ? balanceDue(s, job) : q.cost;
     const seconds = free ? 0 : secondsFor(job || { id: s.id, key: key2, index }, level(p));
-    const next = (job == null ? void 0 : job.refit) ? "Refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings" : materialName(v, key2, r + 1) || name;
+    const next = (job == null ? void 0 : job.refit) ? "Refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings" : !person2 && materialName(v, key2, r + 1) || name;
+    const gain = (job == null ? void 0 : job.refit) ? "Caf\xE9 improvement" : table2 ? r ? r + 1 + " seats \xB7 +18% per order" : "Seats one more guest" : course ? "Improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
+    if (q.lock && isOpen(s)) {
+      card(
+        host,
+        (at ? "Next \xB7 " : "") + next,
+        gain,
+        q.cost ? free ? "Free" : money(q.cost) : "",
+        null,
+        "lock"
+      );
+      checklist(m, needs, q.cost);
+    }
     if (can || !q.lock && (isOpen(s) || r)) {
-      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : "Build " + name.toLowerCase();
+      const label = (job == null ? void 0 : job.refit) ? "Premium refit" : table2 ? r ? "Upgrade table" : "Build table" : lot ? "Upgrade interior" : r ? "Upgrade " + name.toLowerCase() : (person2 ? "Hire " : "Build ") + name.toLowerCase();
       card(
         host,
         next,
-        ((job == null ? void 0 : job.refit) ? "Caf\xE9 improvement" : table2 ? r ? r + 1 + " seats \xB7 +18% per order" : "Seats one more guest" : fixtureInfo[key2][1]) + " \xB7 " + durationText(seconds),
+        gain + " \xB7 " + durationText(seconds),
         free ? "Free" : money(amount),
         null,
         table2 ? "table" : "build",
         can
       );
+      if (can && !free && amount > p.cash && isOpen(s)) checklist(m, needs, amount);
       if (can && !free && amount > p.cash && !s.manager && isOpen(s)) {
-        copy(host, "Earn or collect " + money(amount - p.cash) + " more. Serve guests to fill the till.");
         if (p.till) button(host, "Collect " + money(p.till), m.collect, "wide hot");
       } else if (can) {
         copy(
@@ -1519,12 +1859,18 @@
         button(host, label + " \xB7 " + (free ? "Free" : money(amount)), () => m.walk(job), "wide hot").id = "confirmJob";
       }
     }
-    if (!can)
-      copy(
+    if (!q.lock && ["skill", "training"].includes(key2)) {
+      const b = button(
         host,
-        s.work ? "Finish the current work here first." : isOpen(s) ? q.lock : "Finish opening this restaurant to upgrade it."
+        "Start training \xB7 " + (free ? "Free" : money(q.cost)),
+        () => m.pay(key2, index),
+        "wide hot"
       );
-    if (isOpen(s) && !((_a = s.work) == null ? void 0 : _a.job.refit) && ((_b = s.work) == null ? void 0 : _b.job.key) !== "style" && ["kitchen", "counter"].includes(key2))
+      b.disabled = !free && p.cash < q.cost;
+      checklist(m, needs, q.cost);
+    }
+    if (!can && !isOpen(s)) checklist(m, needs);
+    if (isOpen(s) && !refitting(s, key2) && !restoring2(s, "style") && ["kitchen", "counter"].includes(key2))
       button(
         host,
         key2 === "kitchen" ? "Pick up food" : "Stock the counter",
@@ -1640,9 +1986,9 @@
   }
   var medalReward = (p, tier) => tidy(unit(p) * 5 * (tier + 1));
   function claimMedal(p, key2) {
-    const row = medals.find((m) => m[0] === key2);
-    if (!row) return 0;
-    const { tier, ready } = medalState(p, row);
+    const row2 = medals.find((m) => m[0] === key2);
+    if (!row2) return 0;
+    const { tier, ready } = medalState(p, row2);
     if (!ready) return 0;
     const paid = medalReward(p, tier);
     club(p).medals[key2] = tier + 1;
@@ -1667,7 +2013,6 @@
   var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
   var gap = 0.71;
   function fixtures(p, s) {
-    var _a;
     const blocks = [];
     function rect2(x, z, w, d) {
       blocks.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
@@ -1691,8 +2036,8 @@
       }
       rect2(x, z - 0.9, rank2 >= 3 ? rank2 * 0.79 : rank2 === 2 ? 1.55 : 1.32, 0.72);
     });
-    const job = (_a = s.work) == null ? void 0 : _a.job;
-    if (job && ["kitchen", "counter", "table", "wash"].includes(job.key)) {
+    for (const { job } of works(s)) {
+      if (!["kitchen", "counter", "table", "wash"].includes(job.key)) continue;
       const v = venues[s.id], at = siteFor(job).at;
       rect2(at.x - v.x, at.z - v.z, job.key === "table" ? 1.8 : job.key === "wash" ? 1.52 : 3.5, 1.22);
     }
@@ -1913,14 +2258,22 @@
       g2.path.shift();
       return !g2.path.length;
     }
+    if (g2.blocked > 4 && g2.stage !== "queue") g2.squeeze = sim.time + 1.3;
+    if (g2.squeeze > sim.time) people2 = people2.filter((o) => o === g2 || o.kind !== "guest");
     if (g2.stage === "leave" && (g2.path.length === 4 || g2.path.length === 3)) {
       const joinsRow = g2.path.length === 4;
       const stopAt = joinsRow ? 0.727 : 1.28;
       if (d >= stopAt && d - len2 < stopAt) {
+        const after = (o) => joinsRow && o.stage === "leave" && o.path.length === 4 && o.id > g2.id && Math.abs(o.path[0].z - a.z) < 0.01 && distance(o, o.path[0]) >= stopAt;
         const conflict = people2.some(
-          (o) => o !== g2 && o.kind === "guest" && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
+          (o) => o !== g2 && o.kind === "guest" && !after(o) && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
         );
-        if (conflict) {
+        const twin = !joinsRow && people2.some((o) => {
+          if (o === g2 || o.stage !== "leave" || o.path.length !== 3) return false;
+          const b = o.path[0], apart = Math.abs(b.z - a.z);
+          return apart > 0.01 && apart < 1.85 && Math.abs(b.x - a.x) < 0.01 && distance(o, b) < stopAt;
+        });
+        if (conflict || twin) {
           g2.blocked += dt;
           return false;
         }
@@ -1932,10 +2285,10 @@
       if (other === g2 || other.stage !== "leave") continue;
       const n = other.path.length;
       if (n !== 3 && n !== 4) continue;
-      const merge = other.path[0];
-      if (distance(other, merge) >= (n === 4 ? 0.727 : 1.28)) continue;
-      const crossing = n === 3 ? Math.abs(g2.x - merge.x) < 0.01 : Math.abs(g2.z - merge.z) < 0.01;
-      if (crossing && distance({ x, z }, merge) < 0.8 && distance(g2, merge) > distance({ x, z }, merge)) {
+      const merge2 = other.path[0];
+      if (distance(other, merge2) >= (n === 4 ? 0.727 : 1.28)) continue;
+      const crossing = n === 3 ? Math.abs(g2.x - merge2.x) < 0.01 : Math.abs(g2.z - merge2.z) < 0.01;
+      if (crossing && distance({ x, z }, merge2) < 0.8 && distance(g2, merge2) > distance({ x, z }, merge2)) {
         g2.blocked += dt;
         return false;
       }
@@ -2082,11 +2435,31 @@
     return want;
   }
 
+  // src/core/clock.js
+  var dayLength = 240;
+  var nightLength = 120;
+  var nightsFrom = 9;
+  var nightRush = 0.6;
+  var cycling = (p) => !!p.night || p.orders >= nightsFrom;
+  var phaseLength = (p) => p.night ? nightLength : dayLength;
+  var phaseLeft = (p) => Math.max(0, phaseLength(p) - (p.skyTime || 0));
+  function turnSky(p) {
+    p.night = !p.night;
+    p.skyTime = 0;
+  }
+  function skyTick(p, dt) {
+    if (!cycling(p)) return false;
+    p.skyTime = (p.skyTime || 0) + dt;
+    if (p.skyTime < phaseLength(p)) return false;
+    turnSky(p);
+    return true;
+  }
+
   // src/sim/city.js
   function handoffLock(p, s) {
-    if (!isOpen(s) || s.work) return "Finish construction";
-    const missing = goals(p, s.id + 1).find(([, n, need]) => n < need);
-    return missing ? missing[0] + " \xB7 " + missing[1] + " / " + missing[2] : "";
+    if (!isOpen(s)) return "Finish construction";
+    const missing2 = goals(p, s.id + 1).find(([, n, need]) => n < need);
+    return missing2 ? missing2[0] + " \xB7 " + missing2[1] + " / " + missing2[2] : "";
   }
   function appoint(p, index, profile) {
     if (![1, 2].includes(profile)) return false;
@@ -2102,9 +2475,9 @@
     return true;
   }
   function develop(p, index, free = false) {
-    const c = p.city, site = districts[index];
-    if (!site || index !== c.built || buildLock(p) || !free && p.cash < site.cost) return false;
-    if (!free) p.cash -= site.cost;
+    const c = p.city, site2 = districts[index];
+    if (!site2 || index !== c.built || buildLock(p) || !free && p.cash < site2.cost) return false;
+    if (!free) p.cash -= site2.cost;
     c.built++;
     return true;
   }
@@ -2162,10 +2535,43 @@
     c.voyage = null;
   }
 
+  // src/sim/upkeep.js
+  var keeperLevel = 4;
+  var keeperShare = 0.25;
+  var pause = 40;
+  var keeps = (s) => isOpen(s) && !!s.manager && cafeLevel(s) >= keeperLevel;
+  var upkeepOn = (s) => keeps(s) && s.upkeep !== false;
+  function nextUpkeep(p, s, selected = null) {
+    if (!upkeepOn(s) || works(s).length) return null;
+    const wanted2 = [...s.tables.map((_, i) => ["table", i]), ["cook"], ["kitchen"], ["counter"], ["wash"]];
+    const jobs = wanted2.filter(([key2, i]) => rank(s, key2, i) < maxRank(key2)).map(([key2, i]) => project(p, s, key2, i)).filter((job) => job && !s.payments[job.token] && (selected == null ? void 0 : selected.token) !== job.token);
+    return jobs.find((job) => job.key === "cook") || jobs.sort((a, b) => balanceDue(s, a) - balanceDue(s, b))[0];
+  }
+  function upkeep(sim, sh, dt) {
+    var _a;
+    const { p } = sim, { s } = sh;
+    if (sim.unlimited || !upkeepOn(s)) return false;
+    if (!s.keeper) {
+      s.keeper = true;
+      sim.effect("keeper", sh.v, s);
+    }
+    sh.upkeep = (sh.upkeep ?? 10) - dt;
+    if (sh.upkeep > 0) return false;
+    sh.upkeep = 5;
+    const job = nextUpkeep(p, s, ((_a = sim.selected) == null ? void 0 : _a.id) === s.id ? sim.selected : null);
+    if (!job || job.cost > p.cash * keeperShare) return false;
+    job.auto = true;
+    const result = contribute(p, job, job.cost, false, sim.now);
+    if (!(result == null ? void 0 : result.done)) return false;
+    sh.upkeep = pause;
+    s.keeperSpend = (s.keeperSpend || 0) + result.paid;
+    sim.effect("upkeep", job, result.paid);
+    return true;
+  }
+
   // src/sim/resort.js
   function advertise(p, s, free = false) {
-    var _a;
-    if (!s.marketing || s.campaign > 0 || ((_a = s.work) == null ? void 0 : _a.job.key) === "style") return false;
+    if (!s.marketing || s.campaign > 0 || restoring2(s, "style")) return false;
     const price = campaignPrice(s);
     if (!free && p.cash < price) return false;
     if (!free) p.cash -= price;
@@ -2198,23 +2604,25 @@
   // src/sim/construction.js
   function currentJob(sim) {
     if (sim.selected) return sim.selected;
-    const site = plotInProgress(sim.p);
-    return site ? cleanupJob(site) : null;
+    const site2 = plotInProgress(sim.p);
+    return site2 ? cleanupJob(site2) : null;
   }
   var onSite = (sim, job) => distance(sim.player, siteFor(job).pad) <= 1.05;
   function finishDue(sim) {
     let changed = false;
-    for (const s of sim.p.shops) {
-      if (!s.work || !sim.unlimited && remaining(s.work, sim.now) > 0) continue;
-      const job = s.work.job;
+    const due = sim.p.shops.flatMap(
+      (s) => works(s).filter((w) => sim.unlimited || remaining(w, sim.now) <= 0).map((work) => [s, work])
+    );
+    for (const [s, work] of due) {
+      const job = work.job;
       if (job.key === "land") sim.cleaning = null;
       if (job.key === "land" && !sim.selected) {
         sim.dwell = null;
         const task = cleanupJob(s);
         if (task && sim.goal && distance(sim.goal, siteFor(task).pad) < 0.5) sim.goal = null;
       }
-      const opened = finishWork(s);
-      sim.effect("built", job, opened);
+      const opened2 = finishWork(s, work);
+      sim.effect("built", job, opened2);
       changed = true;
     }
     return changed;
@@ -2261,19 +2669,19 @@
   }
   function demandFactor(p, s) {
     const pressure = Math.min(0.42, Math.max(0, Math.log2(1 + p.cash / 4500) * 0.075));
-    return (1 + pressure) * (s.campaign > 0 ? 0.53 : 1);
+    return Math.max(0.42, (1 + pressure) * (s.campaign > 0 ? 0.53 : 1) * (p.night ? nightRush : 1));
   }
   function demand(p, s) {
     const count = tables(s), lv = level(p);
     return {
-      line: Math.min(3, 1 + Math.floor(count / 3) + Number(lv >= 4)),
+      line: Math.min(p.night ? 4 : 3, 1 + Math.floor(count / 3) + Number(lv >= 4) + Number(!!p.night)),
       interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv) * demandFactor(p, s),
       vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
     };
   }
   function arrivals(sim, sh, people2, dt) {
     const { v, s, guests } = sh, side = v.z < 10 ? -1 : 1, edge = 11.55 * side;
-    if (restoring(s, "style")) return;
+    if (restoring2(s, "style")) return;
     sh.spawn -= dt;
     const line = guests.filter((g2) => g2.stage === "queue");
     const settings = demand(sim.p, s);
@@ -2317,7 +2725,7 @@
       if (g2 !== (priority || line[0]) || sim.time < (sh.admitAt || 0)) continue;
       for (let k = 0; k < 6; k++) {
         const i = (sh.cursor + k) % 6;
-        if (!s.tables[i] || s.dirty[i] || restoring(s, "table", i)) continue;
+        if (!s.tables[i] || s.dirty[i] || restoring2(s, "table", i)) continue;
         const slots = capacity(s.tables[i]);
         let chair = 0;
         while (chair < slots && guests.some((o) => o.seat === i && o.chair === chair)) chair++;
@@ -2327,10 +2735,10 @@
         g2.seat = i;
         g2.chair = chair;
         g2.side = chairSide(slots, chair);
-        const row = aisle(v, i, g2.side);
-        g2.path = [spot(v, x, row), spot(v, cx, row), spot(v, cx, z + g2.side * 0.9)];
-        if (side > 0 && row >= 6.8)
-          g2.path.unshift(spot(v, 8.55, g2.z - v.z)), g2.path[1] = spot(v, 8.55, row);
+        const row2 = aisle(v, i, g2.side);
+        g2.path = [spot(v, x, row2), spot(v, cx, row2), spot(v, cx, z + g2.side * 0.9)];
+        if (side > 0 && row2 >= 6.8)
+          g2.path.unshift(spot(v, 8.55, g2.z - v.z)), g2.path[1] = spot(v, 8.55, row2);
         sh.cursor = (i + 1) % 6;
         sh.admitAt = sim.time + Math.max(1.36, (3.8 - 0.37 * s.counter) * demandFactor(sim.p, s));
         break;
@@ -2340,7 +2748,7 @@
   function depart(sim, sh, g2) {
     const { v, s } = sh, i = g2.seat;
     const x = g2.x - v.x;
-    if (g2.stage === "eat" && !restoring(s, "table", i) && !restoring(s, "style")) {
+    if (g2.stage === "eat" && !restoring2(s, "table", i) && !restoring2(s, "style")) {
       s.dirty[i] = true;
       s.mealsFinished = (s.mealsFinished || 0) + 1;
       if (s.mealsFinished % 6 === 0 && !s.spill) s.spill = { x: 3.8, z: -0.63 };
@@ -2359,9 +2767,9 @@
     ];
   }
   function serve(sim, sh, g2, o) {
-    if (g2.stage !== "wait" || restoring(sh.s, "table", g2.seat) || restoring(sh.s, "style")) return false;
+    if (g2.stage !== "wait" || restoring2(sh.s, "table", g2.seat) || restoring2(sh.s, "style")) return false;
     g2.stage = "eat";
-    g2.finish = sim.time + 5.8;
+    g2.finish = sim.time + (sim.p.night ? 4.4 : 5.8);
     g2.received = sim.time;
     o.reach = sim.time;
     const personal = o === sim.player;
@@ -2374,9 +2782,8 @@
     return true;
   }
   function diners(sim, sh, people2, dt) {
-    var _a;
-    const work = (_a = sh.s.work) == null ? void 0 : _a.job;
-    if (work && (work.key === "style" || work.key === "table")) {
+    for (const { job: work } of works(sh.s)) {
+      if (work.key !== "style" && work.key !== "table") continue;
       for (const guest2 of sh.guests) {
         if (work.key === "table" && guest2.seat !== work.index) continue;
         if (guest2.stage === "arrive" && !guest2.divert) {
@@ -2470,23 +2877,22 @@
     put: "Placing meals"
   };
   function assign(sim, sh, w) {
-    var _a, _b;
     const { s, v, workers } = sh;
     const auto = hasLead(sim.p, s);
     const count = (kind) => workers.filter((a) => {
-      var _a2;
-      return ((_a2 = a.job) == null ? void 0 : _a2.kind) === kind;
+      var _a;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind;
     }).length;
     const reserved = (kind, i) => workers.some((a) => {
-      var _a2;
-      return ((_a2 = a.job) == null ? void 0 : _a2.kind) === kind && a.job.i === i;
+      var _a;
+      return ((_a = a.job) == null ? void 0 : _a.kind) === kind && a.job.i === i;
     });
     const can = (role) => auto || s.role === role || s.role === "Service";
     const waiting2 = waitingGuests(sh);
     const pending = waiting2.find((g2) => !reserved("serve", g2.seat));
     const needStock = s.stock < Math.max(2, waiting2.length + 1);
     const canStock = auto || s.role === "Stock";
-    const deliverable = !restoring(s, "delivery") && !(((_a = s.work) == null ? void 0 : _a.job.refit) && restoring(s, "kitchen")) && dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
+    const deliverable = !restoring2(s, "delivery") && !refitting(s, "kitchen") && dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
     function job(kind, to, i, extra) {
       w.job = { kind, to, i, ...extra };
       w.task = jobNames[kind] + (kind === "serve" || kind === "clean" ? i + 1 : "");
@@ -2505,14 +2911,13 @@
       return slots.sort((a, b) => score(a) - score(b))[0];
     }
     const supply = () => {
-      var _a2;
-      if (((_a2 = s.work) == null ? void 0 : _a2.job.refit) && ["kitchen", "counter"].includes(s.work.job.key)) return false;
+      if (refitting(s, "kitchen") || refitting(s, "counter")) return false;
       if (!canStock || !s.ready || s.stock >= passCap(s) || count("supply") + count("put") >= s.counter)
         return false;
       job("supply", station2("kitchen"));
       return true;
     };
-    if (!(((_b = s.work) == null ? void 0 : _b.job.refit) && restoring(s, "counter")) && pending && s.stock > count("serve") && can("Wait tables")) {
+    if (!refitting(s, "counter") && pending && s.stock > count("serve") && can("Wait tables")) {
       job("serve", station2("counter"), pending.seat, { guest: pending });
       return;
     }
@@ -2525,7 +2930,7 @@
       job("mop", spot(v, s.spill.x, s.spill.z));
       return;
     }
-    const dirty = restoring(s, "wash") ? -1 : s.dirty.findIndex((d, i) => d && !reserved("clean", i));
+    const dirty = restoring2(s, "wash") ? -1 : s.dirty.findIndex((d, i) => d && !reserved("clean", i));
     if (dirty !== -1 && can("Clean")) {
       job("clean", nearSeat(v, dirty, s.tables[dirty]), dirty);
       return;
@@ -2590,10 +2995,10 @@
     w.available = sim.time + (j.kind === "wash" ? 1.22 / s.wash : 0.3);
   }
   function runTeam(sim, sh, people2, dt) {
-    var _a;
     for (const w of sh.workers) {
-      const work = (_a = sh.s.work) == null ? void 0 : _a.job;
-      if (work && w.job && (work.key === "style" || work.key === "table" && w.job.i === work.index || work.key === "wash" && ["wash", "clean"].includes(w.job.kind) || work.key === "delivery" && w.job.kind === "pack" || work.refit && (work.key === "counter" && ["supply", "serve", "put"].includes(w.job.kind) || work.key === "kitchen" && ["supply", "pack", "put"].includes(w.job.kind)))) {
+      if (w.job && works(sh.s).some(
+        ({ job: work }) => work.key === "style" || work.key === "table" && w.job.i === work.index || work.key === "wash" && ["wash", "clean"].includes(w.job.kind) || work.key === "delivery" && w.job.kind === "pack" || work.refit && (work.key === "counter" && ["supply", "serve", "put"].includes(w.job.kind) || work.key === "kitchen" && ["supply", "pack", "put"].includes(w.job.kind))
+      )) {
         if (w.load > 0) {
           if (w.job.kind === "serve") sh.s.stock += w.load;
           else sh.s.ready += w.load;
@@ -2603,7 +3008,7 @@
         w.path = null;
         w.task = "Moving clear";
       }
-      if (restoring(sh.s, "style")) {
+      if (restoring2(sh.s, "style")) {
         w.task = "Waiting outside renovation";
         w.idle = true;
         follow(sim, w, spot(sh.v, [-5, 5, -2.5, 2.5, 0][w.id], -4.51), sh.grid, people2, 3, dt, 0.5);
@@ -2726,7 +3131,6 @@
     sim.effect("collect", sim.player, amount);
   }
   function owner(sim, dt) {
-    var _a;
     const { player: o, stick, p } = sim, speed = 5.4 + p.skill * 0.3;
     if (clearing(p.shops[0])) return;
     if (stick[0] || stick[1]) {
@@ -2743,7 +3147,7 @@
     if (sim.time < sim.nextAction) return;
     for (const sh of sim.shifts) {
       const { v, s } = sh;
-      if (!isOpen(s) || restoring(s, "style")) continue;
+      if (!isOpen(s) || restoring2(s, "style")) continue;
       if (Math.abs(v.x - o.x) > 11.8 || Math.abs(v.z - o.z) > 10) continue;
       const close2 = (x, z, d = 1.9) => distance(o, spot(v, x, z)) < d;
       const kitchen2 = fixturesAt(s, "kitchen").slice(0, s.cooks).some(([x, z]) => close2(x, z, 1.85));
@@ -2757,8 +3161,7 @@
         sim.effect("cleanfloor", o);
       }
       const waiting2 = waitingGuests(sh).find((g2) => distance(g2, o) < 2.55);
-      if (((_a = s.work) == null ? void 0 : _a.job.refit) && (counter2 && restoring(s, "counter") || kitchen2 && restoring(s, "kitchen")))
-        continue;
+      if (counter2 && refitting(s, "counter") || kitchen2 && refitting(s, "kitchen")) continue;
       const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.55);
       const index = p.bag.indexOf(s.id);
       const trigger = () => {
@@ -2766,7 +3169,7 @@
         o.reach = sim.time;
       };
       if (close2(8, -2.85) || counter2) collect(sim);
-      if (!restoring(s, "wash") && close2(-8, -2.85) && p.bag.includes(-1)) {
+      if (!restoring2(s, "wash") && close2(-8, -2.85) && p.bag.includes(-1)) {
         p.bag.splice(p.bag.indexOf(-1), 1);
         trigger();
       } else if (index >= 0 && waiting2 && (!solo || plated)) {
@@ -2788,7 +3191,7 @@
         p.bag.push(s.id);
         p.plated = s.id;
         trigger();
-      } else if (!restoring(s, "wash") && dirty >= 0 && p.bag.length < bagCap(p)) {
+      } else if (!restoring2(s, "wash") && dirty >= 0 && p.bag.length < bagCap(p)) {
         p.bag.push(-1);
         s.dirty[dirty] = false;
         trigger();
@@ -2838,6 +3241,7 @@
     cityTick(sim.p, dt);
     if (voyage && !sim.p.city.voyage) sim.effect("cargo", voyage, voyage.value);
     if (!sim.p.shops.length) return;
+    if (skyTick(sim.p, dt)) sim.effect(sim.p.night ? "night" : "day", sim.player);
     const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
     for (const actor2 of all) startMotion(actor2);
     owner(sim, dt);
@@ -2845,13 +3249,13 @@
     for (const sh of sim.shifts) {
       const { s, v } = sh;
       const people2 = [...sh.guests, ...sh.workers];
+      if (upkeep(sim, sh, dt)) refresh(sim);
       if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
-      if (!restoring(s, "style") && !(restoring(s, "kitchen") && s.work.job.refit))
-        cookBatch(sim.p, sh, dt);
+      if (!restoring2(s, "style") && !refitting(s, "kitchen")) cookBatch(sim.p, sh, dt);
       if (!isOpen(s)) continue;
       diners(sim, sh, people2, dt);
       runTeam(sim, sh, people2, dt);
-      if (!restoring(s, "style") && !restoring(s, "delivery")) delivery(sim, sh, dt);
+      if (!restoring2(s, "style") && !restoring2(s, "delivery")) delivery(sim, sh, dt);
     }
     for (const o of all) endMotion(o, dt);
     if (level(sim.p) !== sim.lv) {
@@ -3029,11 +3433,35 @@
       "One ship \xB7 " + (c.leads.length >= 5 ? 22 : 35) + " seconds per run. Export proceeds enter the shared till."
     );
   }
+  function site(m, i) {
+    const { host, p, free } = m, d = districts[i], needs = districtNeeds(p, i), lock = p.city.built !== i || buildLock(p);
+    text("heading", d.title);
+    button(host, "\u2039 Operations", () => m.go("city"));
+    copy(host, d.detail + " Earns " + money(d.yield) + " every 30s under a CEO.");
+    const b = button(
+      host,
+      lock ? "District locked" : "Build " + d.title + " \xB7 " + (free ? "Free" : money(d.cost)),
+      () => {
+        if (develop(p, i, free)) visitSite(m, i);
+        else
+          notify(
+            p.till ? "Collect your till or earn more Stars" : "Need " + money(d.cost - p.cash) + " more"
+          );
+      },
+      "wide hot"
+    );
+    b.disabled = !!lock;
+    if (lock) b.className = "wide locked";
+    checklist(m, needs, d.cost);
+    button(host, "View the site", () => visitSite(m, i));
+  }
   function operations(m, page) {
     const { p, host, free } = m, c = p.city, k = activeSite(c), next = districts[k];
     text("subtitle", "Founder \xB7 " + (free ? "Test" : money(p.cash)) + "  /  Till " + money(p.till));
     if (Number.isInteger(page)) return contract(m, page);
     if (page === "trade" && portOpen(c)) return shipping(m);
+    const plot = /^site-(\d)$/.exec(page || "");
+    if (plot && +plot[1] >= c.built) return site(m, +plot[1]);
     const managed = cafeCount(p);
     text("heading", "City operations");
     const open = (i) => m.go("city", void 0, void 0, i);
@@ -3070,6 +3498,7 @@
       );
       b.disabled = !!lock;
       b.id = "buildDistrict";
+      if (lock) checklist(m, districtNeeds(p, k), next.cost);
     } else
       copy(host, "All six districts are operating. Continue shipping goods and improving your caf\xE9s.");
     if (portOpen(c))
@@ -3105,9 +3534,9 @@
         host,
         d.title,
         leader ? "CEO \xB7 " + executives[i + 6][leader - 1] + " \xB7 " + d.detail : d.cafes + " caf\xE9 CEOs" + (d.trades ? " \xB7 " + d.trades + " exports" : "") + " \xB7 " + money(d.cost),
-        leader ? "Visit" : i < c.built ? "Choose" : "Site",
-        () => i < c.built && !leader ? open(i + 6) : visitSite(m, i),
-        leader ? "check" : "plot"
+        leader ? "Visit" : i < c.built ? "Choose" : i === c.built && !buildLock(p) ? "Ready" : "Locked",
+        () => leader ? visitSite(m, i) : i < c.built ? open(i + 6) : open("site-" + i),
+        leader ? "check" : i < c.built ? "plot" : "lock"
       );
     });
     for (const s of p.shops.filter((s2) => s2.ceo))
@@ -3179,11 +3608,11 @@
     for (let i = 0; i < out.length; i++) {
       if (!(i & 2047)) yield;
       if (i >= next) {
-        const pause = random() < 0.16 ? 0.35 + random() * 0.9 : 0.02 + random() * 0.05;
+        const pause2 = random() < 0.16 ? 0.35 + random() * 0.9 : 0.02 + random() * 0.05;
         const length = 0.11 + random() * 0.15;
         start = i;
         end = i + length * rate;
-        next = end + pause * rate;
+        next = end + pause2 * rate;
         loud = 0.45 + random() * 0.55;
         glide = 0.9 + random() * 0.22;
         const v = vowels[Math.floor(random() * vowels.length)];
@@ -3308,7 +3737,7 @@
     court: { chatter: 0.42, waves: 0.2, traffic: 0.08, crickets: 0 },
     shore: { chatter: 0.1, waves: 0.62, traffic: 0, crickets: 0 },
     city: { chatter: 0.22, waves: 0.04, traffic: 0.42, crickets: 0 },
-    night: { chatter: 0.26, waves: 0.26, traffic: 0.06, crickets: 0.2 }
+    night: { chatter: 0.52, waves: 0.18, traffic: 0.14, crickets: 0.12 }
   };
   var makers = {
     cheer: () => cheer(false),
@@ -3451,10 +3880,10 @@
       element(host, "small", "", "Today\u2019s goals");
       c.tasks.forEach((t, i) => {
         const ready = taskReady(p, t), n = taskCount(p, t);
-        const row = element(host, "div", "goal-row" + (t.claimed ? " done" : ready ? " ready" : ""), "");
-        bar(row, names2[t.key](t.need), n, t.need, t.key === "sales");
+        const row2 = element(host, "div", "goal-row" + (t.claimed ? " done" : ready ? " ready" : ""), "");
+        bar(row2, names2[t.key](t.need), n, t.need, t.key === "sales");
         const b = button(
-          row,
+          row2,
           t.claimed ? "Claimed" : ready ? "Claim " + money(t.reward) : "Reward " + money(t.reward),
           () => {
             const won = claimTask(p, i);
@@ -3482,7 +3911,7 @@
       );
     } else copy(host, "Daily goals open after 9 orders.");
     element(host, "small", "", "Medals");
-    const rows = medals.map((row) => [row, medalState(p, row)]);
+    const rows = medals.map((row2) => [row2, medalState(p, row2)]);
     rows.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
     for (const [[key2, ic, title2], s] of rows) {
       const full = s.need === void 0;
@@ -3628,7 +4057,26 @@
     size = small;
     cam = frame(p);
     paint(sim, false);
+    if (cycling(p)) skyDial(p);
     if (interfaceState.mode === "walk") compass(p);
+  }
+  function skyDial(p) {
+    const x = 19, y = size - 19, left = phaseLeft(p) / phaseLength(p);
+    const disc = (color, u, v, r) => {
+      ctx.beginPath();
+      ctx.arc(u, v, r, 0, 7);
+      ctx.fillStyle = color;
+      ctx.fill();
+    };
+    const sky2 = p.night ? "#152a52" : "#2a93cf";
+    disc(sky2, x, y, 14);
+    ctx.beginPath();
+    ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI);
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = p.night ? "#a9c4ff" : "#ffe777";
+    ctx.stroke();
+    disc(p.night ? "#fff6d6" : "#ffd23e", x, y, 6.5);
+    if (p.night) disc(sky2, x + 3.2, y - 2.2, 5.6);
   }
   function cityMap(canvas2) {
     ctx = sheet(canvas2, 400);
@@ -3685,8 +4133,8 @@
       const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
       if (z > 48 || x < -40 && z < -8) {
         if (!cafeCount(p) && !p.city.built) return overview();
-        const site = z > 48 ? -1 : 2;
-        return target(site === 2 ? { x: -55, z: -21, site } : { x, z: Math.max(60, z), site }, "city");
+        const site2 = z > 48 ? -1 : 2;
+        return target(site2 === 2 ? { x: -55, z: -21, site: site2 } : { x, z: Math.max(60, z), site: site2 }, "city");
       }
       if (z < -9) return menu("shore", 0);
       const v = venues.reduce(
@@ -3699,7 +4147,7 @@
 
   // src/ui/shore.js
   function shorePanel(m) {
-    var _a, _b, _c;
+    var _a, _b;
     const { s, p, host } = m;
     const ready = p.shops.filter((x) => x.server && x.cooks && cafeLevel(x) >= 3).length;
     element(host, "small", "", ready + " / 6 caf\xE9s at level 3 with servers");
@@ -3707,7 +4155,7 @@
     button(host, "View the pool deck", () => m.watch({ x: -25, z: -15, view: "resort" }));
     copy(
       host,
-      "Build on the sand one project at a time. The poolside lot, pool and cottages have separate prices. All sales go to Collect."
+      "Build on the sand step by step. The poolside lot, pool and cottages have separate prices. All sales go to Collect."
     );
     for (const key2 of coastKeys) {
       const [title2, info, , x, z] = coast[key2], rate2 = resortRates[key2];
@@ -3727,10 +4175,20 @@
       }
       const job = project(p, s, key2), q = quote(p, s, key2);
       const price = job ? balanceDue(s, job) : q.cost;
-      const label = ((_c = s.work) == null ? void 0 : _c.job.key) === key2 ? "Building" : q.lock || (m.free ? "Free" : money(price));
+      const building2 = restoring(s, key2);
+      const label = building2 ? "Building" : q.lock ? "Locked \xB7 " + missing(upgradeNeeds(p, s, key2)) + " left" : m.free ? "Free" : money(price);
       const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
-      const b = card(host, title2, info + earning + note, label, () => m.pay(key2), "build", !!job);
-      b.disabled = !job;
+      const b = card(
+        host,
+        title2,
+        info + earning + note,
+        label,
+        () => job ? m.pay(key2) : m.go("item", s.id, null, { key: key2 }),
+        job ? "build" : "lock",
+        !!job
+      );
+      b.disabled = building2;
+      if (!job) b.className += " locked";
     }
     if (p.till) button(host, "Collect " + money(p.till), m.collect);
   }
@@ -3799,10 +4257,9 @@
   function workList(m) {
     const { p, host } = m;
     for (const s of p.shops) {
-      const w = s.work;
-      if (!w) continue;
       const task = cleanupJob(s);
-      card(host, venues[s.id].name, workLabel(w), "View site", () => m.visit(s.id), "build", true);
+      for (const w of works(s))
+        card(host, venues[s.id].name, workLabel(w), "View site", () => m.visit(s.id), "build", true);
       if (task)
         button(host, task.starter ? task.name : "Help clear \xB7 \u221225s", () => m.walk(task), "wide hot");
     }
@@ -3842,7 +4299,7 @@
   }
 
   // src/ui/guide.js
-  function checklist(m, s) {
+  function checklist2(m, s) {
     var _a;
     const { host } = m, job = openingStep(s);
     bar(host, venues[s.id].name + " \xB7 Opening", s.step, openingPlan(s).length);
@@ -3864,10 +4321,10 @@
     }
     for (let i = 0; i < openingPlan(s).length; i++) {
       const item = openingStep(s, i), done = i < s.step, active = i === s.step;
-      const row = element(host, "div", "milestone" + (active ? " now" : ""), "");
-      element(row, "b", "", done ? "\u2713" : i + 1);
-      element(row, "span", "", item.title);
-      element(row, "strong", "", done ? "Done" : active ? "Next" : "");
+      const row2 = element(host, "div", "milestone" + (active ? " now" : ""), "");
+      element(row2, "b", "", done ? "\u2713" : i + 1);
+      element(row2, "span", "", item.title);
+      element(row2, "strong", "", done ? "Done" : active ? "Next" : "");
     }
     copy(
       host,
@@ -3876,14 +4333,14 @@
   }
   function help(m) {
     var _a;
-    const { host, sim, p } = m, site = plotInProgress(p);
+    const { host, sim, p } = m, site2 = plotInProgress(p);
     if (sim.selected && sim.selected.step === void 0) {
       const job = sim.selected;
       card(host, job.title, job.help, "Walk", () => m.walk(job), "build", true);
       button(host, "Pause this project", m.stop);
       copy(host, "Select it again in Build or HR & skills to finish paying.");
     }
-    if (site) checklist(m, site);
+    if (site2) checklist2(m, site2);
     if (learningService(m.s)) {
       element(host, "small", "", "Your first three orders");
       element(host, "h2", "", m.s.selfServed + " of 3 served");
@@ -3897,7 +4354,7 @@
       );
       button(host, "Return to my shift", m.close, "wide hot");
     }
-    if (learningService(m.s) || (site == null ? void 0 : site.soloOpening) && !site.id) {
+    if (learningService(m.s) || (site2 == null ? void 0 : site2.soloOpening) && !site2.id) {
       copy(
         host,
         "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
@@ -3961,7 +4418,7 @@
     element(host, "small", "", "Beach & lodging");
     copy(
       host,
-      "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Use Pause to switch between day and night. Timers stop when you leave the game."
+      "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Day lasts four minutes and night two. Nights bring more guests. Pause lets you skip ahead. Each meal uses one portion of stock. Buy more in Build, under Stock, or let a manager reorder. Timers stop when you leave the game."
     );
     button(host, "Back to game", m.close);
   }
@@ -3999,6 +4456,75 @@
     }
   }
 
+  // src/ui/stock.js
+  function stockPanel(m) {
+    const { host, p, s, free } = m;
+    if (!stocking(p, s)) {
+      copy(host, "Your first ingredients are free. Stock purchases start after " + stockFrom + " orders.");
+      return;
+    }
+    const have = food(s), room = larder(s) - have;
+    bar(host, "Ingredients", have, larder(s));
+    copy(
+      host,
+      have ? "Every meal uses one portion. Nights sell more, so fill up before dark." : "The pantry is empty. Cooks are buying at the market and work at half speed."
+    );
+    const offer = (title2, detail, n, id) => {
+      const price = packPrice(p, s, n), ready = n > 0 && (free || p.cash >= price);
+      const el = card(
+        host,
+        title2,
+        detail,
+        n > 0 ? free ? "Free" : money(price) : "Full",
+        () => {
+          const got = buyStock(p, s, n, free);
+          if (!got) return notify(p.till ? "Collect the till first" : "Serve more guests first");
+          notify(got + " portions delivered");
+          m.go("build", s.id, "Stock");
+        },
+        "stock",
+        ready
+      );
+      el.id = id;
+      if (n < 1) el.disabled = true;
+    };
+    offer("Small order", packs[0] + " portions", Math.min(packs[0], room), "stockSmall");
+    if (room > packs[0])
+      offer(
+        room > packs[1] ? "Bulk order" : "Fill the pantry",
+        Math.min(packs[1], room) + " portions" + (room >= packs[1] ? " \xB7 10% cheaper" : ""),
+        Math.min(packs[1], room),
+        "stockBulk"
+      );
+    if (canReorder(s))
+      button(
+        host,
+        "Automatic reorder \xB7 " + (reorders(s) ? "On" : "Off"),
+        () => {
+          s.reorder = !reorders(s);
+          m.go("build", s.id, "Stock");
+        },
+        reorders(s) ? "wide hot" : "wide"
+      ).id = "reorder";
+    else copy(host, "Hire a manager to reorder ingredients automatically.");
+    const cost = topUpCost(p);
+    if (p.shops.filter((x) => stocking(p, x)).length > 1 && cost) {
+      const all = button(
+        host,
+        "Fill every caf\xE9 \xB7 " + (free ? "Free" : money(cost)),
+        () => {
+          const got = topUp(p, free);
+          if (got) notify(got + " portions delivered to your caf\xE9s");
+          m.go("build", s.id, "Stock");
+        },
+        "wide"
+      );
+      all.id = "stockAll";
+      all.disabled = !free && p.cash < cost;
+    }
+    if (s.stockSpend) element(host, "small", "", "Spent here so far \xB7 " + money(s.stockSpend));
+  }
+
   // src/ui/business.js
   function purchase(m, key2, index) {
     const { p, s, host, free } = m, r = rank(s, key2, index);
@@ -4020,16 +4546,19 @@
     if (key2 === "restroom") detail = "Guests pay " + money(fee(s)) + " at the exit washroom.";
     if (job && !free && secondsFor(job, level(p)))
       detail += " \xB7 " + durationText(secondsFor(job, level(p)));
+    const needs = q.lock ? upgradeNeeds(p, s, key2, index) : null, locked2 = !!needs && isOpen(s);
+    if (locked2) detail += '<br><strong class="needs-note">Needs \xB7 ' + q.lock + "</strong>";
     const e = card(
       host,
       label,
       detail,
-      price,
-      () => m.pay(key2, index),
+      locked2 ? "Locked \xB7 " + missing(needs) + " left" : price,
+      locked2 ? () => m.go("item", s.id, null, { key: key2, index }) : () => m.pay(key2, index),
       { kitchen: "kitchen", table: "table", training: "hr", hire: "team", skill: "hr", counter: "cash" }[key2] || "build",
       ready
     );
-    if (q.lock) e.disabled = true;
+    if (q.lock && !locked2) e.disabled = true;
+    if (locked2) e.className += " locked";
   }
   function venuesPicker(m) {
     picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
@@ -4043,9 +4572,10 @@
       "Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each."
     );
     const pages = element(host, "div", "tabs", "");
-    for (const name of ["Dining", "Kitchen", "Interior"])
+    for (const name of ["Dining", "Kitchen", "Interior", "Stock"])
       button(pages, name, () => m.page(name), name === tab2 ? "selected" : "");
-    if (tab2 === "Dining") {
+    if (tab2 === "Stock") stockPanel(m);
+    else if (tab2 === "Dining") {
       const design = plan(venues[s.id]);
       element(host, "small", "", design.name);
       const grid = element(host, "div", "grid layout", "");
@@ -4079,7 +4609,7 @@
         });
       copy(
         host,
-        "Kitchen level " + s.kitchen + " \xB7 " + s.cooks + " cooks \xB7 " + s.ready + " ready. " + (s.refill > 0 ? "Restocking in " + Math.ceil(s.refill) + "s" : servingsLeft(s) + " of " + batchSize(s) + " portions left in this batch.") + " Each staffed stove adds capacity. Supplies refill automatically."
+        "Kitchen level " + s.kitchen + " \xB7 " + s.cooks + " cooks \xB7 " + s.ready + " ready. " + (s.refill > 0 ? "Next batch in " + Math.ceil(s.refill) + "s" : servingsLeft(s) + " of " + batchSize(s) + " portions left in this batch.") + " Each staffed stove adds capacity. Every meal uses one portion from the Stock tab."
       );
       purchase(m, "kitchen");
       if (s.kitchen > s.cooks) purchase(m, "cook");
@@ -4156,6 +4686,21 @@
       );
       const detail = element(host, "p", "", "");
       m.live(() => detail.textContent = "Latest assignment \xB7 " + sh.lastOrder);
+      if (keeps(s)) {
+        button(
+          host,
+          "Automatic upgrades \xB7 " + (upkeepOn(s) ? "On" : "Off"),
+          () => {
+            s.upkeep = !upkeepOn(s);
+            m.go("team", s.id);
+          },
+          upkeepOn(s) ? "wide hot" : "wide"
+        ).id = "upkeep";
+        copy(
+          host,
+          "Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your Stars. Interiors, refits and land stay your choice." + (s.keeperSpend ? " Spent so far \xB7 " + money(s.keeperSpend) + "." : "")
+        );
+      } else bar(host, "Automatic upgrades start at caf\xE9 level " + keeperLevel, cafeLevel(s), keeperLevel);
     } else {
       copy(
         host,
@@ -4235,44 +4780,47 @@
         "HR places new hires with the local manager. A training rank adds walking speed. Ranks 2 and 4 also raise carrying capacity."
       );
   }
-  function expansion(m) {
+  function expansion(m, index) {
     const { p, host } = m;
-    const v = venues[p.shops.length];
-    button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
-    if (p.shops.length) {
-      button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
-      button(host, "View city", () => m.watch({ x: 0, z: 82, site: -1, view: "city" })).id = "cityPreview";
-    }
+    const v = venues[index ?? p.shops.length];
+    const places2 = () => {
+      button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
+      if (p.shops.length) {
+        button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
+        button(host, "View city", () => m.watch({ x: 0, z: 82, site: -1, view: "city" })).id = "cityPreview";
+      }
+    };
     if (!v) {
+      places2();
       copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
       button(host, "View property", m.land, "hot wide");
       return;
     }
-    const price = landPrice(p, v), lv = level(p);
-    element(host, "small", "", "Plot 0" + (v.id + 1));
+    const price = landPrice(p, v), lv = level(p), lock = gate(p, v.id);
+    element(host, "small", "", "Plot 0" + (v.id + 1) + (lock ? " \xB7 Locked" : " \xB7 For sale"));
     element(host, "h2", "", v.id ? "Discover a new restaurant" : "Your first plot");
     if (v.id)
-      copy(host, "Complete the local goals and appoint a CEO. Company milestones unlock land purchases.");
-    if (v.id) {
-      bar(host, "Orders across all restaurants", p.orders, levelOrders[v.level - 1]);
-      bar(host, "Company skill", p.skill, v.skill);
-      bar(host, "Lifetime sales", p.sales, v.sales, true);
-      const prev = venues[v.id - 1];
-      element(host, "small", "", prev.name + " goals");
-      for (const [title2, n, target2, section] of goals(p, v.id)) {
-        const done = n >= target2;
-        const go2 = section === "hr" ? () => m.go("hr", prev.id) : section ? () => m.go("build", prev.id, section) : () => m.visit(prev.id);
-        card(
-          host,
-          title2,
-          done ? "Complete" : section === "hr" ? "Recruit in HR & skills" : section ? "Open " + section : "Visit restaurant",
-          n + " / " + target2,
-          done ? null : go2,
-          done ? "check" : "next",
-          !done
-        );
-      }
-    }
+      copy(
+        host,
+        lock ? "Complete this list to unlock the land." : "Everything is done. You can buy this land now."
+      );
+    const b = button(
+      host,
+      lock ? icon("lock") + "Land locked" : "Buy land \xB7 " + (m.free ? "Free" : money(price.land)),
+      () => m.pay("land", v.id),
+      "hot wide"
+    );
+    b.disabled = !!lock;
+    if (lock) b.className = "wide locked";
+    if (v.id) checklist(m, landNeeds(p, v.id), price.land);
+    if (lock && v.id === p.shops.length && !p.shops[v.id - 1].ceo)
+      button(
+        host,
+        "Review CEO handoff",
+        () => m.go("city", void 0, void 0, v.id - 1),
+        "wide hot"
+      ).id = "reviewCEO";
+    element(host, "small", "", "What it costs");
     card(
       host,
       "Land purchase",
@@ -4289,23 +4837,9 @@
       null,
       "open"
     );
-    if (v.id && !p.shops[v.id - 1].ceo)
-      button(
-        host,
-        "Review CEO handoff",
-        () => m.go("city", void 0, void 0, v.id - 1),
-        "wide hot"
-      ).id = "reviewCEO";
-    const lock = gate(p, v.id);
-    const b = button(
-      host,
-      lock || "Buy land \xB7 " + (m.free ? "Free" : money(price.land)),
-      () => m.pay("land", v.id),
-      "hot wide"
-    );
-    b.disabled = !!lock;
-    if (p.skill < v.skill) button(host, "View courses", () => m.go("hr"));
-    button(host, "Show this plot", () => m.watch("plot"));
+    button(host, "Show this plot", () => m.watch({ x: v.x, z: v.z, view: "restaurant" }));
+    element(host, "small", "", "Other places");
+    places2();
   }
   function report(m) {
     const { p, host } = m, lv = level(p);
@@ -4554,7 +5088,7 @@
     $("#joystick").hidden = true;
     const sim = runtime.sim, p = sim.p, s = p.shops[interfaceState.focus] || p.shops[0], sh = sim.shifts[(s == null ? void 0 : s.id) ?? 0], v = (sh == null ? void 0 : sh.v) ?? venues[0];
     if (id === "shore" && !p.shops.length) id = "expand";
-    if (id === "expand" && plotInProgress(p)) id = "help";
+    if (id === "expand" && plotInProgress(p) && item === void 0) id = "help";
     if (s && !isOpen(s) && s.work && ["build", "team", "hr"].includes(id)) id = "works";
     const opening2 = s && !isOpen(s) && ["build", "hr", "team"].includes(id);
     const training = (s == null ? void 0 : s.lesson) && !hasLead(p, s) && id === "team";
@@ -4595,7 +5129,7 @@
       if (key2 === "land") return startPlot(i);
       refresh(sim);
       store(runtime);
-      menu(id);
+      menu(id, focus, section, item);
       notify(q.label + " upgraded");
     }
     const tools = {
@@ -4690,9 +5224,9 @@
     else if (id === "pause") {
       button(
         host,
-        p.night ? "Switch to daylight" : "Switch to night",
+        p.night ? "Skip to morning" : "Skip to night",
         () => {
-          p.night = !p.night;
+          turnSky(p);
           close();
         },
         "wide hot"
@@ -4728,7 +5262,7 @@
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.20 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.21 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "erase") {
@@ -4744,7 +5278,7 @@
       );
       button(host, "Cancel", close, "wide hot");
     } else if (id === "dev") developer(host);
-    else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools);
+    else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools, item);
     updatePanel();
   }
 
@@ -4770,9 +5304,56 @@
     if (action2) el.onclick = action2;
     el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
   }
+  var locks = /* @__PURE__ */ new Map();
+  function locked(p, s, key2, index) {
+    const id = s.id + key2 + index;
+    if (frame2 % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key2, index).lock);
+    return isOpen(s) && locks.get(id);
+  }
+  function saleSigns(sim) {
+    const p = sim.p, left = (id, needs) => {
+      if (frame2 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
+      return locks.get(id);
+    };
+    const sign2 = (id, name, needs, point, before, open) => {
+      const n = left(id, needs);
+      pin(
+        id,
+        "sale-pin" + (n ? " locked" : ""),
+        point,
+        1.2,
+        n ? "\u{1F512} " + name + "\n" + (before ? "After " + before : n + " to do") : name + "\nReady to buy",
+        open,
+        name + (n ? ", locked, " + n + " steps left" : ", ready to buy")
+      );
+    };
+    if (interfaceState.mode === "land" && p.shops.length)
+      for (const v of venues.slice(p.shops.length))
+        sign2(
+          "plot-" + v.id,
+          "Plot " + (v.id + 1),
+          () => landNeeds(p, v.id),
+          v,
+          v.id > p.shops.length && "plot " + v.id,
+          () => menu("expand", void 0, void 0, v.id)
+        );
+    if (interfaceState.mode === "city")
+      districts.forEach((d, i) => {
+        if (i >= p.city.built)
+          sign2(
+            "site-" + i,
+            d.title,
+            () => districtNeeds(p, i),
+            cityCentre(i),
+            i > p.city.built && districts[i - 1].title,
+            () => menu("city", void 0, void 0, "site-" + i)
+          );
+      });
+  }
   function drawMarkers(sim) {
     var _a;
     frame2++;
+    if (["land", "city"].includes(interfaceState.mode) && !sim.highlight) saleSigns(sim);
     if (interfaceState.mode === "city" && sim.p.city.voyage) {
       const trip = sim.p.city.voyage;
       pin(
@@ -4790,12 +5371,12 @@
     }
     for (const sh of sim.shifts) {
       if (["city", "walk"].includes(interfaceState.mode)) break;
-      const { s, v } = sh, w = s.work;
-      if (w) {
+      const { s, v } = sh, list = works(s);
+      for (const [n, w] of list.entries()) {
         const land = clearing(s), at = siteFor(w.job).at;
         const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
         pin(
-          "work-" + s.id,
+          "work-" + s.id + (n ? "-" + n : ""),
           "work-clock",
           atTimer,
           land ? 1.87 : 2.52,
@@ -4820,12 +5401,12 @@
           "supply-clock",
           { x: v.x, z: v.z - 6.54 },
           2.61,
-          "Restock " + Math.ceil(s.refill) + "s"
+          "Prep " + Math.ceil(s.refill) + "s"
         );
       if (sim.highlight) continue;
       if (s.id === interfaceState.focus && interfaceState.mode === "follow" && ((_a = sim.guide) == null ? void 0 : _a.point) && !sim.goal)
         pin("action", "action-arrow", sim.guide.point, 2.6, "", sim.guide.action, "Walk to next task");
-      if (s.id === interfaceState.focus && !sim.selected && !s.work && !(learningService(s) && interfaceState.mode === "follow") && ["follow", "dining", "restaurant"].includes(interfaceState.mode)) {
+      if (s.id === interfaceState.focus && !sim.selected && (isOpen(s) || !s.work) && !(learningService(s) && interfaceState.mode === "follow") && ["follow", "dining", "restaurant"].includes(interfaceState.mode)) {
         for (let i = 0; i < 6; i++) {
           if (!canPlace(s, i)) continue;
           const [x, z] = seatAt(v, i);
@@ -4834,7 +5415,7 @@
             continue;
           pin(
             "add-" + s.id + "-" + i,
-            !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? "add-pin suggest" : "add-pin",
+            !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? "add-pin suggest" : "add-pin" + (locked(sim.p, s, "table", i) ? " locked" : ""),
             at,
             0.23,
             "",
@@ -4842,8 +5423,22 @@
             "Add table " + (i + 1)
           );
         }
+        if (isOpen(s) && s.server !== false && sim.p.orders >= stockFrom)
+          for (const key2 of ["kitchen", "counter"]) {
+            const next = plan(v)[key2][s[key2]];
+            if (!next || restoring2(s, key2)) continue;
+            pin(
+              "next-" + key2 + s.id,
+              "add-pin station" + (locked(sim.p, s, key2) ? " locked" : ""),
+              { x: v.x + next[0], z: v.z + next[1] },
+              0.23,
+              "",
+              () => menu("item", s.id, null, { key: key2 }),
+              key2 === "kitchen" ? "Next stove" : "Next billing counter"
+            );
+          }
       }
-      if (!["style", "counter"].includes(w == null ? void 0 : w.job.key) && s.counter && sim.p.till && interfaceState.mode !== "land" && s.id === interfaceState.focus) {
+      if (!restoring2(s, "style") && !restoring2(s, "counter") && s.counter && sim.p.till && interfaceState.mode !== "land" && s.id === interfaceState.focus) {
         pin(
           "till-" + s.id,
           "till-pin",
@@ -4888,10 +5483,10 @@
   }
 
   // src/ui/completions.js
-  function enqueueCompletion(sim, job, opened) {
-    (sim.completions ??= []).push({ job, opened });
+  function enqueueCompletion(sim, job, opened2) {
+    (sim.completions ??= []).push({ job, opened: opened2 });
   }
-  function subject(sim, { job, opened }) {
+  function subject(sim, { job, opened: opened2 }) {
     const { id, key: key2, index } = job, v = venues[id], shift = sim.shifts[id];
     const wide = key2 === "land" || key2 === "style";
     const hire = recruiting(key2);
@@ -4914,12 +5509,12 @@
     } else if (key2 === "cook") {
       point = cookPosition(v, index);
       title2 = "Cook hired";
-      detail += opened ? " is open!" : " \xB7 Kitchen";
+      detail += opened2 ? " is open!" : " \xB7 Kitchen";
     } else if (key2 === "server" || key2 === "hire") {
       const worker = shift.workers[key2 === "server" ? 0 : index + 1];
       if (worker) point = worker;
       title2 = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
-      if (opened) detail += " is open!";
+      if (opened2) detail += " is open!";
       else detail += " \xB7 Floor team";
     } else if (key2 === "manager" || key2 === "hr") {
       point = officePosition(v, key2 === "hr" ? 1 : 0);
@@ -4933,11 +5528,11 @@
     else if (job.step !== void 0) title2 = job.name + " ready";
     else if (key2 === "wash") title2 = "Wash station upgraded";
     else if (key2 === "delivery") title2 = "Delivery desk upgraded";
-    return { point, wide, hire, title: title2, detail, key: key2, opened };
+    return { point, wide, hire, title: title2, detail, key: key2, opened: opened2 };
   }
   var ease = (t) => t * t * (3 - 2 * t);
   var mix = (a, b, t) => a + (b - a) * t;
-  function travel(a, b, t) {
+  function travel2(a, b, t) {
     const u = ease(t);
     const distance2 = Math.hypot(b.x - a.x, b.z - a.z);
     const lift = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
@@ -4978,7 +5573,7 @@
     const shot = sim.highlight;
     if (!shot) return null;
     const to = frameFor(shot, aspect, fov), age = sim.time - shot.start;
-    if (age < shot.duration) return travel(shot.from, to, age / shot.duration);
+    if (age < shot.duration) return travel2(shot.from, to, age / shot.duration);
     shot.shown = true;
     const back = age - shot.duration - 1.75;
     if (back <= 0) return to;
@@ -4987,7 +5582,7 @@
       return to;
     }
     shot.returning = true;
-    if (back < shot.duration) return travel(to, normal, back / shot.duration);
+    if (back < shot.duration) return travel2(to, normal, back / shot.duration);
     sim.highlight = null;
     return normal;
   }
@@ -5113,12 +5708,12 @@
       for (let { i, hip, knee, arm, elbow } of limbs) {
         const cycle = ((phase / (2 * Math.PI) + (i < 0 ? 0.5 : 0)) % 1 + 1) % 1;
         const u = Math.max(0, 2 * cycle - 1);
-        const travel2 = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
+        const travel3 = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
         const lift = 0.156 * Math.sin(Math.PI * u) * step;
         const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift);
-        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel2 * step) / 0.72));
-        const swing = travel2 * step / 0.38;
-        hip.rotation.x = (-Math.atan2(travel2 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
+        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel3 * step) / 0.72));
+        const swing = travel3 * step / 0.38;
+        hip.rotation.x = (-Math.atan2(travel3 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
         knee.rotation.x = bend * (1 - sit) + 1.32 * sit;
         let eat = i < 0 ? mouth : 0;
         arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach2 - 0.22 * eat;
@@ -5180,12 +5775,12 @@
   function tower(p, x, z, n, height) {
     const g2 = group(p, x, 0, z), round = n % 2;
     shadow(g2, 1, 0.21, 11, 9);
-    const tint2 = [555453, 1025465, 2452674, 2527123][n % 4];
+    const tint3 = [555453, 1025465, 2452674, 2527123][n % 4];
     const layer = (c, y, r, h2) => round ? cyl(g2, c, 0, y, 0, r, h2) : box(g2, c, 0, y, 0, r * 2, h2, r * 1.82);
     layer(navy, 1, 3, 2);
     for (let j = 0; j < height; j++) {
       const y = 2 + j * 1.32, r = j > height * 0.62 ? 2.25 : 2.69;
-      layer(tint2, y + 0.66, r, 1.31);
+      layer(tint3, y + 0.66, r, 1.31);
       if (round)
         for (let a = 0; a < 14; a++) {
           const angle = a * Math.PI / 7;
@@ -5405,15 +6000,15 @@
         const v = c.voyage, age = v ? 1 - v.left / v.duration : 0;
         const outbound = (v == null ? void 0 : v.type) === "export";
         const sailing = v ? outbound ? (age - 0.35) / 0.65 : age / 0.65 : 0;
-        const travel2 = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, sailing))), 2);
-        ship.position.set(-travel2 * 50, 0.05 * Math.sin(1.3 * t), -5.52 - travel2 * travel2 * 11);
-        ship.rotation.y = -travel2 * 0.33;
+        const travel3 = Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, sailing))), 2);
+        ship.position.set(-travel3 * 50, 0.05 * Math.sin(1.3 * t), -5.52 - travel3 * travel3 * 11);
+        ship.rotation.y = -travel3 * 0.33;
         ship.rotation.x = 0.013 * Math.sin(1.9 * t);
         const cycle = v ? outbound ? Math.min(age / 0.35, 1) : Math.min(1, (1 - age) / 0.35) : 0.5 + 0.5 * Math.sin(t * 0.54);
         const slide = 0.5 - 0.5 * Math.cos(Math.PI * cycle);
         const z = 3.5 - slide * 8.9, y = 2.04 + slide * 3.3 + 2.34 * Math.sin(cycle * Math.PI);
         lift.position.set(0, y, z);
-        lift.visible = travel2 < 2e-3;
+        lift.visible = travel3 < 2e-3;
         if (!lift.visible) lift.position.y = 7;
         trolley.position.z = z;
         for (const rope of lines) {
@@ -6357,19 +6952,26 @@
     warm = new T.PointLight(16759657, 0, 23, 1.5);
     scene.add(warm);
   }
+  var dusk;
+  var tint = new T.Color();
   function drawBeach(sim, dt) {
-    const t = runtime.time, night = !!sim.p.night, s = sim.p.shops[0];
+    const t = runtime.time, s = sim.p.shops[0];
+    const goal = Number(!!sim.p.night);
+    dusk = dusk === void 0 ? goal : dusk + Math.max(-dt / 4, Math.min(dt / 4, goal - dusk));
+    const k = dusk * dusk * (3 - 2 * dusk);
+    visuals.lit = k > 0.4;
     uniforms.clock.value = t;
-    for (const lamp2 of lights) lamp2.visible = night;
-    uniforms.night.value = Number(night);
-    sky.intensity = night ? 0.91 : 1.78;
-    sky.color.setHex(night ? 8559321 : 16775930);
-    sun.intensity = night ? 1.09 : 2.06;
-    sun.color.setHex(night ? 9486335 : 16773330);
-    scene.background.setHex(night ? 1386571 : 7656437);
+    for (const lamp2 of lights) lamp2.visible = visuals.lit;
+    uniforms.night.value = k;
+    const blend = (color, day, night) => color.setHex(day).lerp(tint.setHex(night), k);
+    sky.intensity = 1.78 - 0.87 * k;
+    blend(sky.color, 16775930, 8559321);
+    sun.intensity = 2.06 - 0.97 * k;
+    blend(sun.color, 16773330, 9486335);
+    blend(scene.background, 7656437, 1386571);
     warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
-    warm.intensity = night ? 22 : 0;
-    for (const k in lots) lots[k].visible = !!(s == null ? void 0 : s[k]);
+    warm.intensity = 22 * k;
+    for (const k2 in lots) lots[k2].visible = !!(s == null ? void 0 : s[k2]);
     lots.poolPlot.visible = lots.poolPlot.visible && !(s == null ? void 0 : s.pool);
     for (const { g: g2, start, dir } of walkers) {
       const x = ((start + 40 + dir * t * 1.43) % 80 + 80) % 80 - 40;
@@ -6470,7 +7072,7 @@
 
   // src/art/crowd.js
   var pose = new T.Object3D();
-  var tint = new T.Color();
+  var tint2 = new T.Color();
   var ellipsoid;
   var block2;
   function startCrowd(world) {
@@ -6516,7 +7118,7 @@
       pose.scale.set(scale2 * w, scale2 * h, scale2 * d);
       pose.updateMatrix();
       mesh.setMatrixAt(i, pose.matrix);
-      mesh.setColorAt(i, tint.setHex(c));
+      mesh.setColorAt(i, tint2.setHex(c));
     }
     const lean = sit ? 0.1 + eat * 0.06 : 0.056 * walking2;
     part(ellipsoid, shirt, 0, hip + 0.27, lean, 0.282, 0.373, 0.207);
@@ -6723,9 +7325,7 @@
   }
   function drawWork(world, sim) {
     let count = 0;
-    for (const s of sim.p.shops) {
-      const w = s.work;
-      if (!w) continue;
+    for (const [s, w] of sim.p.shops.flatMap((s2) => works(s2).map((w2) => [s2, w2]))) {
       const fx2 = sites2[count] ??= create2(world);
       count++;
       const { at } = siteFor(w.job), land = w.job.key === "land";
@@ -6733,7 +7333,7 @@
       fx2.base.position.set(at.x, 0, at.z);
       fx2.clear.visible = land;
       fx2.build.visible = !land;
-      const t = sim.time + s.id, r = land ? clearedFraction(sim, s) : 1 - remaining(w, sim.now) / w.seconds;
+      const t = sim.time + count, r = land ? clearedFraction(sim, s) : 1 - remaining(w, sim.now) / w.seconds;
       if (land) fx2.sweep(t, r, w);
       else fx2.fit(t, r, w);
     }
@@ -7844,7 +8444,7 @@
     if (((_b = s.work) == null ? void 0 : _b.job.key) !== "land") outlines(part, s);
     kitchen(part, v, s);
     s.tables.forEach((r, i) => {
-      if (r && !restoring(s, "table", i)) table(part, v, i, r, s.style);
+      if (r && !restoring2(s, "table", i)) table(part, v, i, r, s.style);
     });
     if (s.restroom) {
       const z = wcZ(s);
@@ -7923,6 +8523,53 @@
     highStreet(root);
     bake(root);
     return root;
+  }
+
+  // src/art/nightlife.js
+  var lanes = [
+    { z: [-10.12, -11.21], half: 40, count: 14 },
+    { z: [40.9, 50.2], half: 42, count: 16 },
+    { z: [57.6, 70.3, 75.6, 88.4], half: 50, count: 16, city: true }
+  ];
+  var pace = 1.43;
+  var crowd = null;
+  var turnout = 0;
+  function gather(world) {
+    crowd = [];
+    for (const lane2 of lanes)
+      for (let i = 0; i < lane2.count; i++) {
+        const g2 = person(world, i * 5 + 3);
+        g2.visible = false;
+        crowd.push({
+          g: g2,
+          lane: lane2,
+          dir: i % 2 ? 1 : -1,
+          z: lane2.z[i % lane2.z.length],
+          start: (i + 0.5) * lane2.half * 2 / lane2.count,
+          turn: i * 7 % lane2.count
+        });
+      }
+  }
+  function drawNightlife(world, p, dt) {
+    turnout = Math.max(0, Math.min(1, turnout + (p.night ? dt : -dt) / 15));
+    if (!crowd) {
+      if (!p.night) return;
+      gather(world);
+    }
+    const t = runtime.time, at = visuals.cameraTarget, walking2 = interfaceState.mode === "walk", range = walking2 ? 60 : visuals.radius * 1.2 + 8;
+    for (const { g: g2, lane: lane2, dir, z, start, turn } of crowd) {
+      g2.visible = false;
+      if (turnout * lane2.count <= turn || lane2.city && !p.city.built) continue;
+      if (lane2.city && !walking2 && visuals.radius > 70) continue;
+      const span = lane2.half * 2, x = ((start + dir * t * pace) % span + span) % span - lane2.half;
+      if (Math.abs(x - at.x) > range || Math.abs(z - at.y) > range) continue;
+      g2.visible = true;
+      g2.position.set(x, 0, z);
+      g2.rotation.y = dir * Math.PI / 2;
+      g2.gait = 0.86;
+      g2.phase = t * pace * 2 * Math.PI / 1.52 + start;
+      g2.pose(dt, false);
+    }
   }
 
   // src/art/render.js
@@ -8105,11 +8752,8 @@
   function stock(sh, dt) {
     var _a;
     const { v, s } = sh;
-    if (restoring(s, "style")) return;
-    const closed = (k) => {
-      var _a2;
-      return ((_a2 = s.work) == null ? void 0 : _a2.job.refit) && restoring(s, k);
-    };
+    if (restoring2(s, "style")) return;
+    const closed = (k) => refitting(s, k);
     if (!closed("kitchen")) for (let i = 0; i < s.cooks; i++) chef(sh, i, dt);
     if (s.counter && !closed("counter") && runtime.progress.till && inView(v.x + 8, v.z - 2.85)) {
       const count = Math.min(5, Math.ceil(runtime.progress.till / 120));
@@ -8194,7 +8838,7 @@
       }
     }
     s.tables.forEach((r, i) => {
-      if (!r || restoring(s, "table", i)) return;
+      if (!r || restoring2(s, "table", i)) return;
       const [x, z] = seatAt(v, i), a = v.x + x, b = v.z + z;
       if (!inView(a, b)) return;
       if (s.dirty[i]) drawMeal(-1, a, 1.107, b);
@@ -8264,14 +8908,13 @@
     }
   }
   function draw(sim, dt) {
-    var _a, _b, _c;
+    var _a;
     const p = sim.p;
     for (const v of venues) {
       const s = p.shops[v.id];
       const stamp2 = s ? [
         s.style,
-        (_a = s.work) == null ? void 0 : _a.job.key,
-        (_b = s.work) == null ? void 0 : _b.job.index,
+        works(s).map(({ job }) => job.key + job.index),
         s.restroom,
         s.refits,
         s.marketing,
@@ -8294,7 +8937,7 @@
         plots[v.id] = building(visuals.world, p, v);
         panes[v.id] = stamp2;
       }
-      if (plots[v.id].lights) plots[v.id].lights.visible = !!p.night;
+      if (plots[v.id].lights) plots[v.id].lights.visible = !!visuals.lit;
     }
     matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     frustum.setFromProjectionMatrix(matrix);
@@ -8316,7 +8959,7 @@
     scene.fog.far = street ? 175 : 500;
     scene.fog.color.copy(scene.background);
     for (const list of models2.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
-    const c = ((_c = sim.shifts[0]) == null ? void 0 : _c.courier) ?? { phase: "away", x: 0 };
+    const c = ((_a = sim.shifts[0]) == null ? void 0 : _a.courier) ?? { phase: "away", x: 0 };
     visuals.rider.visible = c.phase !== "away";
     visuals.rider.position.set(c.x, 0, -9.315);
     visuals.rider.rotation.y = -Math.PI;
@@ -8327,6 +8970,7 @@
     icons[0].visible = p.shops.length > 0 && !street;
     traffic2(dt);
     drawBeach(sim, dt);
+    drawNightlife(visuals.world, p, dt);
     drawCity(visuals.world, sim, dt);
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
     sun.position.set(x - 10, 26, z + 13);
@@ -8526,7 +9170,7 @@
         "Tap here to check on the opening.",
         () => visit(waiting2.id)
       );
-    if (!next && p.shops.some((site) => !site.ceo))
+    if (!next && p.shops.some((site2) => !site2.ceo))
       return instruction(
         "Founder\u2019s office",
         "Complete your CEO team",
@@ -8544,7 +9188,7 @@
       );
     const prev = p.shops[next.id - 1], v = venues[prev.id];
     const label = "Unlock plot 0" + (next.id + 1);
-    if (prev.work)
+    if (prev.work && !isOpen(prev))
       return instruction(v.name, "Work in progress", "Tap to view this restaurant.", () => {
         interfaceState.focus = prev.id;
         target(v, "restaurant");
@@ -8660,14 +9304,14 @@
       const empty = !runtime.unlimited && !p.cash;
       if (!empty && job.step !== void 0 && !job.id && s.soloOpening) {
         const paying = onSite(sim, job) && !sim.goal && !Math.hypot(...sim.stick);
-        const busy = paying || sim.goal;
+        const busy2 = paying || sim.goal;
         return instruction(
           job.title,
-          paying ? "Paying automatically\u2026" : busy ? "Walking to the gold spot\u2026" : "Return to the gold spot",
-          busy ? "Let your character finish. No need to steer." : "Tap Resume to finish paying. Your progress is saved.",
-          busy ? null : () => walkToJob(job),
+          paying ? "Paying automatically\u2026" : busy2 ? "Walking to the gold spot\u2026" : "Return to the gold spot",
+          busy2 ? "Let your character finish. No need to steer." : "Tap Resume to finish paying. Your progress is saved.",
+          busy2 ? null : () => walkToJob(job),
           null,
-          busy ? "" : "Resume"
+          busy2 ? "" : "Resume"
         );
       }
       return instruction(
@@ -8707,13 +9351,13 @@
     if (interfaceState.mode === "land")
       return instruction(
         "Property view",
-        "Tap an owned plot to inspect it",
-        "Drag to pan. Tap Expand to check the next plot.",
+        "Tap any plot to view or unlock it",
+        "Signs show what each locked plot still needs.",
         () => menu("expand"),
         "expand"
       );
     if (!isOpen(s)) return opening(sim, s);
-    if (interfaceState.mode === "follow" && s.server && !s.manager && p.orders >= 5 && !ownsCard(p, "manager") && !s.lesson && !s.work)
+    if (interfaceState.mode === "follow" && s.server && !s.manager && p.orders >= 5 && !ownsCard(p, "manager") && !s.lesson)
       return instruction(
         "Free gift",
         "Unlock your manager",
@@ -8769,6 +9413,18 @@
         "Tap here to walk over and drop off the food.",
         go(sim, firstAt2(other, "counter", -1.26))
       );
+    }
+    if (lowStock(p, s) && !reorders(s)) {
+      if (runtime.unlimited || p.cash >= packPrice(p, s, packs[0]))
+        return instruction(
+          food(s) ? "Stock is low \xB7 " + food(s) + " left" : "Pantry empty \xB7 Slow cooking",
+          "Buy ingredients for " + v.name,
+          "Tap here to order. Every meal uses one portion.",
+          () => menu("build", s.id, "Stock"),
+          "build",
+          "Order"
+        );
+      if (p.till) return takeSales(sim);
     }
     for (const key2 of ["manager", "cook", "hr"]) {
       const hire = project(p, s, key2);
@@ -9217,8 +9873,23 @@
     const d = Math.max(1, Math.hypot(x, z));
     return [(x * c + z * s) / d, (z * c - x * s) / d];
   }
+  var opened = null;
+  addEventListener(
+    "click",
+    (e) => {
+      var _a, _b;
+      const t = opened;
+      opened = null;
+      if (!t || e.timeStamp - t.at > 700 || Math.hypot(e.clientX - t.x, e.clientY - t.y) > 6) return;
+      if (!((_b = (_a = e.target).closest) == null ? void 0 : _b.call(_a, "#veil"))) return;
+      e.stopPropagation();
+      e.preventDefault();
+    },
+    true
+  );
   function tap(x, y) {
     var _a;
+    opened = { x, y, at: performance.now() };
     const sim = runtime.sim, ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), camera);
     const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
@@ -9226,9 +9897,10 @@
     if (interfaceState.mode === "city") {
       const c = sim.p.city;
       const i = pos.z > 95 && Math.abs(pos.x) < 39 ? 5 : districts.findIndex((d2) => Math.abs(d2.x - pos.x) < 9 && Math.abs(d2.z - pos.z) < 8);
-      if (i === 2 || pos.x < -40 && pos.z < -9)
+      if (i === 2 && c.built > 2 || pos.x < -40 && pos.z < -9)
         menu("city", void 0, void 0, portOpen(c) ? "trade" : void 0);
       else if (i >= 0 && i < c.built && i >= c.leads.length) menu("city", void 0, void 0, 6 + i);
+      else if (i >= c.built) menu("city", void 0, void 0, "site-" + i);
       else if (i >= 0 && i < c.built && i !== interfaceState.tracked.site)
         target({ ...cityCentre(i), site: i }, "city");
       else menu("city");
@@ -9239,13 +9911,14 @@
       return;
     }
     if (pos.z < -9 && (interfaceState.mode === "land" || interfaceState.mode === "shore" || !((_a = sim.p.shops[0]) == null ? void 0 : _a.beach))) {
-      menu("shore", 0);
+      const key2 = coastAt(sim.p.shops[0], pos.x);
+      if (sim.p.shops[0] && !sim.p.shops[0][key2]) menu("item", 0, null, { key: key2 });
+      else menu("shore", 0);
       return;
     }
     const v = originOf(pos.x, pos.z);
     if (v && !sim.shifts[v.id]) {
-      if (v.id > sim.shifts.length) notify("Unlock the previous plot first");
-      menu("expand");
+      menu("expand", void 0, void 0, v.id);
       return;
     }
     if (interfaceState.mode === "land") {
@@ -9434,7 +10107,20 @@
     }
     if (key2 === "fund" || key2 === "built") {
       store(runtime);
-      if (key2 === "built") enqueueCompletion(runtime.sim, at, value);
+      if (key2 === "built" && at.auto) {
+        if (interfaceState.focus === at.id) notify(venues[at.id].name + " \xB7 " + at.name + " is ready");
+      } else if (key2 === "built") enqueueCompletion(runtime.sim, at, value);
+      return;
+    }
+    if (key2 === "keeper") {
+      store(runtime);
+      notify(at.manager + " now runs " + at.name + " \xB7 Small upgrades happen automatically");
+      applaud();
+      return;
+    }
+    if (key2 === "upkeep") {
+      store(runtime);
+      if (interfaceState.focus === at.id) notify(venues[at.id].manager + " started " + at.name + " \xB7 " + money(value));
       return;
     }
     if (key2 === "cargo") {
@@ -9443,6 +10129,10 @@
       notify(
         at.type === "export" ? "Export complete \xB7 " + money(value) + " in the till" : "West Port \xB7 " + value + " spice sacks received"
       );
+      return;
+    }
+    if (key2 === "night" || key2 === "day") {
+      notify(key2 === "night" ? "Night rush \xB7 More guests are coming" : "Good morning \xB7 Back to daytime");
       return;
     }
     if (key2 === "level") {

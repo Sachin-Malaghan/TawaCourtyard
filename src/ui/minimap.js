@@ -3,6 +3,7 @@ import { runtime as state, interfaceState as ui, visuals as view } from '../core
 import { venues } from '../content/venues.js';
 import { districts, cafeCount } from '../content/districts.js';
 import { isOpen } from '../content/opening.js';
+import { cycling, phaseLeft, phaseLength } from '../core/clock.js';
 import { club } from '../core/engagement.js';
 import { doorstep } from '../sim/stroll.js';
 import { visit, target, overview, menu } from './menus.js';
@@ -129,7 +130,29 @@ export function drawMinimap(sim) {
   size = small;
   cam = frame(p);
   paint(sim, false);
+  if (cycling(p)) skyDial(p);
   if (ui.mode === 'walk') compass(p);
+}
+// A small sun or moon. The ring empties as the day or night runs out.
+function skyDial(p) {
+  const x = 19,
+    y = size - 19,
+    left = phaseLeft(p) / phaseLength(p);
+  const disc = (color, u, v, r) => {
+    ctx.beginPath();
+    ctx.arc(u, v, r, 0, 7);
+    ctx.fillStyle = color;
+    ctx.fill();
+  };
+  const sky = p.night ? '#152a52' : '#2a93cf';
+  disc(sky, x, y, 14);
+  ctx.beginPath();
+  ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = p.night ? '#a9c4ff' : '#ffe777';
+  ctx.stroke();
+  disc(p.night ? '#fff6d6' : '#ffd23e', x, y, 6.5);
+  if (p.night) disc(sky, x + 3.2, y - 2.2, 5.6);
 }
 // A north-up plan of the whole city for the map panel.
 export function cityMap(canvas) {

@@ -9,6 +9,7 @@ import {
   expansionLock,
   names,
   cafeLevel,
+  restoring,
 } from '../content/expansion.js';
 import { level, ordersLeft } from './revenue.js';
 export { level, orderValue } from './revenue.js';
@@ -16,7 +17,6 @@ import { clock, beginWork, secondsFor } from '../content/projects.js';
 import { pricedPlot, materialName } from '../content/layouts.js';
 import {
   beginSite,
-  recruiting,
   openingStep,
   plotInProgress,
   isOpen,
@@ -77,7 +77,8 @@ export const bagCap = (p) => 3 + Math.floor(p.skill / 2);
 const scale = (cost, lv) => Math.round(cost * (1 + 0.065 * (lv - 1)));
 function fixturePrice(s, key, rank, lv) {
   const base = fixtureInfo[key][2];
-  const count = s.tables.filter(Boolean).length;
+  // Tables under construction count too, so starting several at once is no cheaper.
+  const count = s.tables.filter((t, i) => t || restoring(s, 'table', i)).length;
   const multiplier = key === 'table' && !rank ? 1 + 0.35 * count : 1 + 0.82 * rank;
   const plot = 1 + 0.52 * s.id;
   return scale(base * multiplier * plot, lv);
@@ -122,7 +123,6 @@ export function goals(p, id) {
 export function gate(p, id) {
   const v = venues[id];
   if (!v || p.shops.length !== id || plotInProgress(p)) return 'Finish the current plot first';
-  if (id && p.shops[id - 1].work) return 'Finish the current construction';
   const goal = goals(p, id).find(([, n, max]) => n < max);
   if (goal) return goal[0] + ' · ' + goal[1] + ' / ' + goal[2] + ' at ' + venues[id - 1].name;
   if (id && !p.shops[id - 1].ceo) return 'Appoint a CEO for ' + venues[id - 1].name;
@@ -169,10 +169,9 @@ export function quote(p, s, key, index) {
   const refit = r >= maxRank(key) && refinable(key);
   let lock = expansionLock(p, s, key, r, index, refit);
   if (!Number.isInteger(r) || (r >= maxRank(key) && !refit)) lock = 'In service';
-  else if (lock) return { label: info[0], cost: 0, lock };
-  else if (key in extras) lock = '';
-  else if (s.work && !recruiting(key) && key !== 'training') lock = 'Work in progress';
-  else if (lv < min) lock = ordersLeft(p, min) + ' orders left';
+  else if (lock || key in extras) {
+    // Keep the reason, and carry on to the price so the player can plan for it.
+  } else if (lv < min) lock = ordersLeft(p, min) + ' orders left';
   else if (key === 'server' && s.selfServed < helperOrders)
     lock = 'Serve ' + (helperOrders - s.selfServed) + ' more here';
   else if (key === 'manager' && s.server === false) lock = 'Hire a server first';
@@ -265,6 +264,7 @@ export function contribute(p, job, amount, free = false, now = clock()) {
   if (!latest || latest.token !== job.token || !Number.isInteger(amount) || amount < 1) return null;
   // Lock a valid quote for the walk to the grid, then retain it for all instalments.
   if (s.prices?.[latest.token] === job.cost) latest.cost = job.cost;
+  if (job.auto) latest.auto = true;
   const due = balanceDue(s, latest);
   const paid = free ? due : Math.min(amount, p.cash, due);
   if (!paid) return null;
@@ -315,10 +315,13 @@ function install(s, latest) {
   }
   return setup && isOpen(s);
 }
-export function finishWork(s) {
-  const { job } = s.work;
-  delete s.work;
-  return install(s, job);
+export function finishWork(s, work = s.work) {
+  if (work === s.work) {
+    s.work = s.more?.shift();
+    if (!s.work) delete s.work;
+  } else s.more = s.more.filter((w) => w !== work);
+  if (!s.more?.length) delete s.more;
+  return install(s, work.job);
 }
 export function credit(p, s, amount, delivery = false) {
   if (s.ceo) {

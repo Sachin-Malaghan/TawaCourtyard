@@ -1,4 +1,13 @@
-import { capacity, chairOffset, chairSide, restoring, fee, wcSide } from '../content/expansion.js';
+import {
+  capacity,
+  chairOffset,
+  chairSide,
+  restoring,
+  works,
+  fee,
+  wcSide,
+} from '../content/expansion.js';
+import { nightRush } from '../core/clock.js';
 import { vipRate } from '../core/revenue.js';
 export function waitingGuests(sh) {
   return sh.guests
@@ -7,7 +16,8 @@ export function waitingGuests(sh) {
 }
 export function demandFactor(p, s) {
   const pressure = Math.min(0.42, Math.max(0, Math.log2(1 + p.cash / 4500) * 0.075));
-  return (1 + pressure) * (s.campaign > 0 ? 0.53 : 1);
+  // Evenings are busy. Together with a campaign the doors still need a limit.
+  return Math.max(0.42, (1 + pressure) * (s.campaign > 0 ? 0.53 : 1) * (p.night ? nightRush : 1));
 }
 import { learningService } from '../content/opening.js';
 import { aisle, seatAt } from '../content/layouts.js';
@@ -22,7 +32,7 @@ export function demand(p, s) {
   const count = tables(s),
     lv = level(p);
   return {
-    line: Math.min(3, 1 + Math.floor(count / 3) + Number(lv >= 4)),
+    line: Math.min(p.night ? 4 : 3, 1 + Math.floor(count / 3) + Number(lv >= 4) + Number(!!p.night)),
     interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv) * demandFactor(p, s),
     vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5)),
   };
@@ -125,7 +135,7 @@ function depart(sim, sh, g) {
 export function serve(sim, sh, g, o) {
   if (g.stage !== 'wait' || restoring(sh.s, 'table', g.seat) || restoring(sh.s, 'style')) return false;
   g.stage = 'eat';
-  g.finish = sim.time + 5.8;
+  g.finish = sim.time + (sim.p.night ? 4.4 : 5.8);
   g.received = sim.time;
   o.reach = sim.time;
   const personal = o === sim.player;
@@ -138,8 +148,8 @@ export function serve(sim, sh, g, o) {
   return true;
 }
 export function diners(sim, sh, people, dt) {
-  const work = sh.s.work?.job;
-  if (work && (work.key === 'style' || work.key === 'table')) {
+  for (const { job: work } of works(sh.s)) {
+    if (work.key !== 'style' && work.key !== 'table') continue;
     for (const guest of sh.guests) {
       if (work.key === 'table' && guest.seat !== work.index) continue;
       if (guest.stage === 'arrive' && !guest.divert) {

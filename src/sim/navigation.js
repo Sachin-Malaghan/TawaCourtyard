@@ -123,21 +123,45 @@ export function lane(sim, g, people, dt) {
     g.path.shift();
     return !g.path.length;
   }
+  // No mix of tables and building work may lock a café for good. A diner who
+  // has waited this long squeezes past other guests for a moment.
+  if (g.blocked > 4 && g.stage !== 'queue') g.squeeze = sim.time + 1.3;
+  if (g.squeeze > sim.time) people = people.filter((o) => o === g || o.kind !== 'guest');
   // Only one approach may enter the merge box at a time. Through traffic
   // owns the lane until its trailing edge clears the junction.
   if (g.stage === 'leave' && (g.path.length === 4 || g.path.length === 3)) {
     const joinsRow = g.path.length === 4;
     const stopAt = joinsRow ? 0.727 : 1.28;
     if (d >= stopAt && d - len < stopAt) {
+      // Neighbours can stand up together when work starts at their table. The
+      // one who came first goes first, or each would wait for the other.
+      const after = (o) =>
+        joinsRow &&
+        o.stage === 'leave' &&
+        o.path.length === 4 &&
+        o.id > g.id &&
+        Math.abs(o.path[0].z - a.z) < 0.01 &&
+        distance(o, o.path[0]) >= stopAt;
       const conflict = people.some(
         (o) =>
           o !== g &&
           o.kind === 'guest' &&
+          !after(o) &&
           (joinsRow
             ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62
             : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85),
       );
-      if (conflict) {
+      // Three and four-seat tables use aisles less than a step apart. Two
+      // diners turning in from both at once would wait for each other forever.
+      const twin =
+        !joinsRow &&
+        people.some((o) => {
+          if (o === g || o.stage !== 'leave' || o.path.length !== 3) return false;
+          const b = o.path[0],
+            apart = Math.abs(b.z - a.z);
+          return apart > 0.01 && apart < 1.85 && Math.abs(b.x - a.x) < 0.01 && distance(o, b) < stopAt;
+        });
+      if (conflict || twin) {
         g.blocked += dt;
         return false;
       }

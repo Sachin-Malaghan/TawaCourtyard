@@ -1,5 +1,6 @@
 import { operations } from './city.js';
 import { goalsPanel } from './goals.js';
+import { turnSky } from '../core/clock.js';
 import { cityMap } from './minimap.js';
 import { streetOpen } from '../core/engagement.js';
 import { beginStroll } from '../sim/stroll.js';
@@ -254,7 +255,7 @@ export function menu(id, focus, section, item) {
     sh = sim.shifts[s?.id ?? 0],
     v = sh?.v ?? venues[0];
   if (id === 'shore' && !p.shops.length) id = 'expand';
-  if (id === 'expand' && plotInProgress(p)) id = 'help';
+  if (id === 'expand' && plotInProgress(p) && item === undefined) id = 'help';
   if (s && !isOpen(s) && s.work && ['build', 'team', 'hr'].includes(id)) id = 'works';
   const opening = s && !isOpen(s) && ['build', 'hr', 'team'].includes(id);
   const training = s?.lesson && !hasLead(p, s) && id === 'team';
@@ -299,7 +300,7 @@ export function menu(id, focus, section, item) {
     if (key === 'land') return startPlot(i);
     refresh(sim);
     store(state);
-    menu(id);
+    menu(id, focus, section, item);
     notify(q.label + ' upgraded');
   }
   const tools = {
@@ -394,9 +395,9 @@ export function menu(id, focus, section, item) {
   else if (id === 'pause') {
     button(
       host,
-      p.night ? 'Switch to daylight' : 'Switch to night',
+      p.night ? 'Skip to morning' : 'Skip to night',
       () => {
-        p.night = !p.night;
+        turnSky(p);
         close();
       },
       'wide hot',
@@ -433,7 +434,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.20 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.21 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {
@@ -449,6 +450,6 @@ export function menu(id, focus, section, item) {
     );
     button(host, 'Cancel', close, 'wide hot');
   } else if (id === 'dev') developer(host);
-  else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools);
+  else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools, item);
   updatePanel();
 }

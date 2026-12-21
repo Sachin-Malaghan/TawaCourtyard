@@ -3,7 +3,7 @@ import { actor, follow, face } from './navigation.js';
 import { workerCount, hasLead, passCap, dispatchOpen } from '../core/economy.js';
 import { spot, crew } from '../content/venues.js';
 import { distance } from './grid.js';
-import { restoring } from '../content/expansion.js';
+import { restoring, refitting, works } from '../content/expansion.js';
 import { serve, waitingGuests } from './guests.js';
 
 export function staff(sim, sh) {
@@ -40,7 +40,7 @@ function assign(sim, sh, w) {
   const canStock = auto || s.role === 'Stock';
   const deliverable =
     !restoring(s, 'delivery') &&
-    !(s.work?.job.refit && restoring(s, 'kitchen')) &&
+    !refitting(s, 'kitchen') &&
     dispatchOpen(sim.p, s) &&
     sh.courier.phase === 'waiting' &&
     s.ready > 0 &&
@@ -66,18 +66,13 @@ function assign(sim, sh, w) {
     return slots.sort((a, b) => score(a) - score(b))[0];
   }
   const supply = () => {
-    if (s.work?.job.refit && ['kitchen', 'counter'].includes(s.work.job.key)) return false;
+    if (refitting(s, 'kitchen') || refitting(s, 'counter')) return false;
     if (!canStock || !s.ready || s.stock >= passCap(s) || count('supply') + count('put') >= s.counter)
       return false;
     job('supply', station('kitchen'));
     return true;
   };
-  if (
-    !(s.work?.job.refit && restoring(s, 'counter')) &&
-    pending &&
-    s.stock > count('serve') &&
-    can('Wait tables')
-  ) {
+  if (!refitting(s, 'counter') && pending && s.stock > count('serve') && can('Wait tables')) {
     job('serve', station('counter'), pending.seat, { guest: pending });
     return;
   }
@@ -163,17 +158,18 @@ function finish(sim, sh, w) {
 }
 export function runTeam(sim, sh, people, dt) {
   for (const w of sh.workers) {
-    const work = sh.s.work?.job;
     if (
-      work &&
       w.job &&
-      (work.key === 'style' ||
-        (work.key === 'table' && w.job.i === work.index) ||
-        (work.key === 'wash' && ['wash', 'clean'].includes(w.job.kind)) ||
-        (work.key === 'delivery' && w.job.kind === 'pack') ||
-        (work.refit &&
-          ((work.key === 'counter' && ['supply', 'serve', 'put'].includes(w.job.kind)) ||
-            (work.key === 'kitchen' && ['supply', 'pack', 'put'].includes(w.job.kind)))))
+      works(sh.s).some(
+        ({ job: work }) =>
+          work.key === 'style' ||
+          (work.key === 'table' && w.job.i === work.index) ||
+          (work.key === 'wash' && ['wash', 'clean'].includes(w.job.kind)) ||
+          (work.key === 'delivery' && w.job.kind === 'pack') ||
+          (work.refit &&
+            ((work.key === 'counter' && ['supply', 'serve', 'put'].includes(w.job.kind)) ||
+              (work.key === 'kitchen' && ['supply', 'pack', 'put'].includes(w.job.kind)))),
+      )
     ) {
       if (w.load > 0) {
         if (w.job.kind === 'serve') sh.s.stock += w.load;

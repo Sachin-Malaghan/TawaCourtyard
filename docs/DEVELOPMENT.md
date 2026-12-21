@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.20 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.21 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -72,3 +72,19 @@ Run [engagement tests](../tests/engagement.cjs) for goals, stamps, medals, ranks
 ## Free movement for the player
 
 People never block the player and the player never blocks people. `owner` in [shift.js](../src/sim/shift.js) moves with no crowd obstacles, and the player is left out of the `people` list that guests and staff avoid. Do not add the player back to either list, because the owner asked for uninterrupted control. Walls, fixtures and construction still use `walkable`. [Free movement tests](../tests/free-movement.cjs) cover both directions.
+
+## Day and night
+
+[clock.js](../src/core/clock.js) holds the lengths, the crowd increase and `skyTick`. `night` and `skyTime` live in the save, and only play time counts. `demandFactor` shortens the gap between guests at night. [Beach rendering](../src/art/shore.js) fades the light, and [nightlife.js](../src/art/nightlife.js) adds people outdoors. Run [day and night tests](../tests/day-night.cjs) after changing any of these numbers, because a faster queue can jam the aisles.
+
+## Ingredient stock
+
+[pantry.js](../src/core/pantry.js) holds pack sizes, prices and reordering. `food` is missing in older saves and then counts as a full pantry. A portion costs 12% of the current meal price, so stock keeps pace with income. An empty pantry halves the cooking pace and never stops it, because a player without Stars must still be able to earn. Run [pantry tests](../tests/pantry.cjs) and [pantry touch tests](../tests/pantry-view.cjs).
+
+## Unlock checklists
+
+[requirements.js](../src/core/requirements.js) lists what land, upgrades and districts need. The rules themselves stay in `quote`, `gate` and `buildLock`. When a rule changes, change both. [Requirement tests](../tests/requirements.cjs) compare them on thousands of random properties and fail on any difference. [needs.js](../src/ui/needs.js) draws the list and links each row to the right screen. Run [unlock touch tests](../tests/requirements-view.cjs) after changing the signs or panels.
+
+## Parallel work and automatic upgrades
+
+A café keeps its first job in `work` and further jobs in `more`, so older saves load unchanged. Read them through `works`, `restoring` and `busy` in [expansion.js](../src/content/expansion.js), never through `work` alone. [upkeep.js](../src/sim/upkeep.js) holds the manager's level, spending share and pace. It pays through `contribute`, like the player, and records the total in `keeperSpend`. Run [upkeep tests](../tests/upkeep.cjs) and [upkeep touch tests](../tests/upkeep-view.cjs). Several jobs can empty tables at any moment, so guests need a way out of every mix of furniture. `lane` in [navigation.js](../src/sim/navigation.js) orders the merges and lets a diner who has waited four seconds squeeze past. Run [mixed table tests](../tests/mixed-tables.cjs) after changing aisles, chairs or merges.

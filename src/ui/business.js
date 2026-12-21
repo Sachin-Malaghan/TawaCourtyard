@@ -1,4 +1,7 @@
+import { landNeeds, missing, upgradeNeeds } from '../core/requirements.js';
+import { checklist } from './needs.js';
 import { giftCards } from './gifts.js';
+import { stockPanel } from './stock.js';
 import { batchSize, servingsLeft } from '../sim/batches.js';
 import { advertise, campaignPrice } from '../sim/resort.js';
 import { cafeLevel, fee, names, refinements } from '../content/expansion.js';
@@ -6,6 +9,7 @@ import { reputation } from '../core/revenue.js';
 import { secondsFor, durationText } from '../content/projects.js';
 import { goals, landPrice } from '../core/economy.js';
 import { balanceDue, helperOrders, isOpen } from '../content/opening.js';
+import { keeps, upkeepOn, keeperLevel } from '../sim/upkeep.js';
 import { project } from '../core/economy.js';
 import { plan, materialName } from '../content/layouts.js';
 import { venues, crew, skillCourses, levelOrders, rank, fixtureInfo } from '../content/venues.js';
@@ -57,18 +61,23 @@ function purchase(m, key, index) {
   if (key === 'restroom') detail = 'Guests pay ' + money(fee(s)) + ' at the exit washroom.';
   if (job && !free && secondsFor(job, level(p)))
     detail += ' · ' + durationText(secondsFor(job, level(p)));
+  // A locked upgrade opens its own page with everything it still needs.
+  const needs = q.lock ? upgradeNeeds(p, s, key, index) : null,
+    locked = !!needs && isOpen(s);
+  if (locked) detail += '<br><strong class="needs-note">Needs · ' + q.lock + '</strong>';
   const e = card(
     host,
     label,
     detail,
-    price,
-    () => m.pay(key, index),
+    locked ? 'Locked · ' + missing(needs) + ' left' : price,
+    locked ? () => m.go('item', s.id, null, { key, index }) : () => m.pay(key, index),
     { kitchen: 'kitchen', table: 'table', training: 'hr', hire: 'team', skill: 'hr', counter: 'cash' }[
       key
     ] || 'build',
     ready,
   );
-  if (q.lock) e.disabled = true;
+  if (q.lock && !locked) e.disabled = true;
+  if (locked) e.className += ' locked';
 }
 function venuesPicker(m) {
   picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
@@ -82,9 +91,10 @@ export function upgrades(m) {
     'Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each.',
   );
   const pages = element(host, 'div', 'tabs', '');
-  for (const name of ['Dining', 'Kitchen', 'Interior'])
+  for (const name of ['Dining', 'Kitchen', 'Interior', 'Stock'])
     button(pages, name, () => m.page(name), name === tab ? 'selected' : '');
-  if (tab === 'Dining') {
+  if (tab === 'Stock') stockPanel(m);
+  else if (tab === 'Dining') {
     const design = plan(venues[s.id]);
     element(host, 'small', '', design.name);
     const grid = element(host, 'div', 'grid layout', '');
@@ -128,9 +138,9 @@ export function upgrades(m) {
         s.ready +
         ' ready. ' +
         (s.refill > 0
-          ? 'Restocking in ' + Math.ceil(s.refill) + 's'
+          ? 'Next batch in ' + Math.ceil(s.refill) + 's'
           : servingsLeft(s) + ' of ' + batchSize(s) + ' portions left in this batch.') +
-        ' Each staffed stove adds capacity. Supplies refill automatically.',
+        ' Each staffed stove adds capacity. Every meal uses one portion from the Stock tab.',
     );
     purchase(m, 'kitchen');
     if (s.kitchen > s.cooks) purchase(m, 'cook');
@@ -208,6 +218,22 @@ export function team(m) {
     );
     const detail = element(host, 'p', '', '');
     m.live(() => (detail.textContent = 'Latest assignment · ' + sh.lastOrder));
+    if (keeps(s)) {
+      button(
+        host,
+        'Automatic upgrades · ' + (upkeepOn(s) ? 'On' : 'Off'),
+        () => {
+          s.upkeep = !upkeepOn(s);
+          m.go('team', s.id);
+        },
+        upkeepOn(s) ? 'wide hot' : 'wide',
+      ).id = 'upkeep';
+      copy(
+        host,
+        'Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your Stars. Interiors, refits and land stay your choice.' +
+          (s.keeperSpend ? ' Spent so far · ' + money(s.keeperSpend) + '.' : ''),
+      );
+    } else bar(host, 'Automatic upgrades start at café level ' + keeperLevel, cafeLevel(s), keeperLevel);
   } else {
     copy(
       host,
@@ -288,56 +314,52 @@ export function hr(m) {
       'HR places new hires with the local manager. A training rank adds walking speed. Ranks 2 and 4 also raise carrying capacity.',
     );
 }
-export function expansion(m) {
+export function expansion(m, index) {
   const { p, host } = m;
-  const v = venues[p.shops.length];
-  button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
-  if (p.shops.length) {
-    button(host, 'City operations · CEOs & trade', () => m.go('city'), 'wide hot').id = 'cityDesk';
-    button(host, 'View city', () => m.watch({ x: 0, z: 82, site: -1, view: 'city' })).id = 'cityPreview';
-  }
+  // A tapped plot opens its own page, even when others come first.
+  const v = venues[index ?? p.shops.length];
+  const places = () => {
+    button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
+    if (p.shops.length) {
+      button(host, 'City operations · CEOs & trade', () => m.go('city'), 'wide hot').id = 'cityDesk';
+      button(host, 'View city', () => m.watch({ x: 0, z: 82, site: -1, view: 'city' })).id =
+        'cityPreview';
+    }
+  };
   if (!v) {
+    places();
     copy(host, 'Grow each café to level 3 and hire a server to open the beach.');
     button(host, 'View property', m.land, 'hot wide');
     return;
   }
   const price = landPrice(p, v),
-    lv = level(p);
-  element(host, 'small', '', 'Plot 0' + (v.id + 1));
+    lv = level(p),
+    lock = gate(p, v.id);
+  element(host, 'small', '', 'Plot 0' + (v.id + 1) + (lock ? ' · Locked' : ' · For sale'));
   element(host, 'h2', '', v.id ? 'Discover a new restaurant' : 'Your first plot');
+  // The name and menu stay a surprise until the land is bought.
   if (v.id)
-    copy(host, 'Complete the local goals and appoint a CEO. Company milestones unlock land purchases.');
-  if (v.id) {
-    bar(host, 'Orders across all restaurants', p.orders, levelOrders[v.level - 1]);
-    bar(host, 'Company skill', p.skill, v.skill);
-    bar(host, 'Lifetime sales', p.sales, v.sales, true);
-    const prev = venues[v.id - 1];
-    element(host, 'small', '', prev.name + ' goals');
-    for (const [title, n, target, section] of goals(p, v.id)) {
-      const done = n >= target;
-      const go =
-        section === 'hr'
-          ? () => m.go('hr', prev.id)
-          : section
-            ? () => m.go('build', prev.id, section)
-            : () => m.visit(prev.id);
-      card(
-        host,
-        title,
-        done
-          ? 'Complete'
-          : section === 'hr'
-            ? 'Recruit in HR & skills'
-            : section
-              ? 'Open ' + section
-              : 'Visit restaurant',
-        n + ' / ' + target,
-        done ? null : go,
-        done ? 'check' : 'next',
-        !done,
-      );
-    }
-  }
+    copy(
+      host,
+      lock ? 'Complete this list to unlock the land.' : 'Everything is done. You can buy this land now.',
+    );
+  const b = button(
+    host,
+    lock ? icon('lock') + 'Land locked' : 'Buy land · ' + (m.free ? 'Free' : money(price.land)),
+    () => m.pay('land', v.id),
+    'hot wide',
+  );
+  b.disabled = !!lock;
+  if (lock) b.className = 'wide locked';
+  if (v.id) checklist(m, landNeeds(p, v.id), price.land);
+  if (lock && v.id === p.shops.length && !p.shops[v.id - 1].ceo)
+    button(
+      host,
+      'Review CEO handoff',
+      () => m.go('city', undefined, undefined, v.id - 1),
+      'wide hot',
+    ).id = 'reviewCEO';
+  element(host, 'small', '', 'What it costs');
   card(
     host,
     'Land purchase',
@@ -354,23 +376,9 @@ export function expansion(m) {
     null,
     'open',
   );
-  if (v.id && !p.shops[v.id - 1].ceo)
-    button(
-      host,
-      'Review CEO handoff',
-      () => m.go('city', undefined, undefined, v.id - 1),
-      'wide hot',
-    ).id = 'reviewCEO';
-  const lock = gate(p, v.id);
-  const b = button(
-    host,
-    lock || 'Buy land · ' + (m.free ? 'Free' : money(price.land)),
-    () => m.pay('land', v.id),
-    'hot wide',
-  );
-  b.disabled = !!lock;
-  if (p.skill < v.skill) button(host, 'View courses', () => m.go('hr'));
-  button(host, 'Show this plot', () => m.watch('plot'));
+  button(host, 'Show this plot', () => m.watch({ x: v.x, z: v.z, view: 'restaurant' }));
+  element(host, 'small', '', 'Other places');
+  places();
 }
 export function report(m) {
   const { p, host } = m,

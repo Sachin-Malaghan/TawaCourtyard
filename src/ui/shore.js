@@ -2,6 +2,7 @@ import { coast, coastKeys, cafeLevel } from '../content/expansion.js';
 import { secondsFor, durationText } from '../content/projects.js';
 import { level, quote, project } from '../core/economy.js';
 import { balanceDue } from '../content/opening.js';
+import { missing, upgradeNeeds } from '../core/requirements.js';
 import { resortRates } from '../sim/resort.js';
 import { element, copy, card, button, money } from './components.js';
 export function shorePanel(m) {
@@ -12,7 +13,7 @@ export function shorePanel(m) {
   button(host, 'View the pool deck', () => m.watch({ x: -25, z: -15, view: 'resort' }));
   copy(
     host,
-    'Build on the sand one project at a time. The poolside lot, pool and cottages have separate prices. All sales go to Collect.',
+    'Build on the sand step by step. The poolside lot, pool and cottages have separate prices. All sales go to Collect.',
   );
   for (const key of coastKeys) {
     const [title, info, , x, z] = coast[key],
@@ -34,10 +35,26 @@ export function shorePanel(m) {
     const job = project(p, s, key),
       q = quote(p, s, key);
     const price = job ? balanceDue(s, job) : q.cost;
-    const label = s.work?.job.key === key ? 'Building' : q.lock || (m.free ? 'Free' : money(price));
+    const building = restoring(s, key);
+    const label = building
+      ? 'Building'
+      : q.lock
+        ? 'Locked · ' + missing(upgradeNeeds(p, s, key)) + ' left'
+        : m.free
+          ? 'Free'
+          : money(price);
     const note = !m.free && job ? ' · ' + durationText(secondsFor(job, level(p))) : '';
-    const b = card(host, title, info + earning + note, label, () => m.pay(key), 'build', !!job);
-    b.disabled = !job;
+    const b = card(
+      host,
+      title,
+      info + earning + note,
+      label,
+      () => (job ? m.pay(key) : m.go('item', s.id, null, { key })),
+      job ? 'build' : 'lock',
+      !!job,
+    );
+    b.disabled = building;
+    if (!job) b.className += ' locked';
   }
   if (p.till) button(host, 'Collect ' + money(p.till), m.collect);
 }

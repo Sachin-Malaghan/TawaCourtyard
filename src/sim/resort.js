@@ -1,6 +1,6 @@
-import { cafeLevel } from '../content/expansion.js';
+import { cafeLevel, restoring } from '../content/expansion.js';
 export function advertise(p, s, free = false) {
-  if (!s.marketing || s.campaign > 0 || s.work?.job.key === 'style') return false;
+  if (!s.marketing || s.campaign > 0 || restoring(s, 'style')) return false;
   const price = campaignPrice(s);
   if (!free && p.cash < price) return false;
   if (!free) p.cash -= price;

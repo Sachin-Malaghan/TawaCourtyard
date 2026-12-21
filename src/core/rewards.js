@@ -1,7 +1,7 @@
 // A gift unlocks recruitment. Hiring still uses the local office and wallet.
 export const rewards = [
   ['manager', 5, 'Manager', 'Unlock local managers for automatic staffing.'],
-  ['chef', 14, 'Spice master', 'Restock all kitchens 25% faster.'],
+  ['chef', 14, 'Spice master', 'Prepare every kitchen batch 25% faster.'],
   ['host', 28, 'Festival host', 'Earn 10% more on VIP meals.'],
 ];
 export function ownsCard(p, key) {

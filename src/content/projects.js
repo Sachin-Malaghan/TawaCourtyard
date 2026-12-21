@@ -16,7 +16,9 @@ export function secondsFor(job, lv) {
   return (lv < 8 ? 14 : 30) + 5 * tier + (['kitchen', 'counter', 'style'].includes(job.key) ? 10 : 0);
 }
 export function beginWork(s, job, now, seconds) {
-  s.work = { job, seconds, until: now + seconds, helped: 0 };
+  const work = { job, seconds, until: now + seconds, helped: 0 };
+  if (s.work) (s.more ??= []).push(work);
+  else s.work = work;
 }
 export const clearing = (s) => s?.work?.job.key === 'land';
 export const cleanBonus = 25;

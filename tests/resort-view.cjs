@@ -69,6 +69,7 @@ const { key, sample } = require('./state.cjs');
     await shot('Beach-day', true);
     await tap('pause');
     await tap('nightMode');
+    await p.waitForTimeout(6000);
     await shot('Beach-night', true);
     await tap('build');
     await p.getByLabel('Restaurant', { exact: true }).selectOption('1');

@@ -1,4 +1,6 @@
+import { skyTick } from '../core/clock.js';
 import { cityTick } from './city.js';
+import { upkeep } from './upkeep.js';
 import { cookBatch } from './batches.js';
 import { resortTick } from './resort.js';
 import { clearing, cleanupJob } from '../content/projects.js';
@@ -20,7 +22,7 @@ import {
   orderValue,
   credit,
 } from '../core/economy.js';
-import { restoring } from '../content/expansion.js';
+import { restoring, refitting } from '../content/expansion.js';
 import { diners, serve, waitingGuests } from './guests.js';
 import { runTeam, staff, nearSeat } from './team.js';
 
@@ -147,11 +149,7 @@ function owner(sim, dt) {
       sim.effect('cleanfloor', o);
     }
     const waiting = waitingGuests(sh).find((g) => distance(g, o) < 2.55);
-    if (
-      s.work?.job.refit &&
-      ((counter && restoring(s, 'counter')) || (kitchen && restoring(s, 'kitchen')))
-    )
-      continue;
+    if ((counter && refitting(s, 'counter')) || (kitchen && refitting(s, 'kitchen'))) continue;
     const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.55);
     const index = p.bag.indexOf(s.id);
     const trigger = () => {
@@ -252,6 +250,7 @@ export function tick(sim, dt) {
   cityTick(sim.p, dt);
   if (voyage && !sim.p.city.voyage) sim.effect('cargo', voyage, voyage.value);
   if (!sim.p.shops.length) return;
+  if (skyTick(sim.p, dt)) sim.effect(sim.p.night ? 'night' : 'day', sim.player);
   const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
   for (const actor of all) startMotion(actor);
   owner(sim, dt);
@@ -259,9 +258,9 @@ export function tick(sim, dt) {
   for (const sh of sim.shifts) {
     const { s, v } = sh;
     const people = [...sh.guests, ...sh.workers];
+    if (upkeep(sim, sh, dt)) refresh(sim);
     if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
-    if (!restoring(s, 'style') && !(restoring(s, 'kitchen') && s.work.job.refit))
-      cookBatch(sim.p, sh, dt);
+    if (!restoring(s, 'style') && !refitting(s, 'kitchen')) cookBatch(sim.p, sh, dt);
     if (!isOpen(s)) continue;
     diners(sim, sh, people, dt);
     runTeam(sim, sh, people, dt);

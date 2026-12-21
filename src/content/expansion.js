@@ -28,8 +28,14 @@ export const chairSide = (r, k) => (r === 4 && k >= 2 ? 1 : -1);
 export const chairOffset = (r, k = 0) =>
   r === 4 ? ((k % 2) - 0.5) * 1.03 : (k - (capacity(r) - 1) / 2) * 0.79;
 export const wcZ = (s) => (s.id < 3 ? -9.66 : 11.6);
+// A café can run several jobs at once. The first is s.work, the rest wait in
+// s.more, so older saves load unchanged.
+export const works = (s) => (s.work ? [s.work, ...(s.more || [])] : []);
 export const restoring = (s, key, i) =>
-  s.work?.job.key === key && (i === undefined || s.work.job.index === i);
+  works(s).some(({ job }) => job.key === key && (i === undefined || job.index === i));
+export const refitting = (s, key) => works(s).some(({ job }) => job.refit && job.key === key);
+// Only the item being worked on is busy. Everything else can still be upgraded.
+export const busy = (s, key, i) => restoring(s, key, key === 'table' ? i : undefined);
 export const cafeLevel = (s) =>
   1 +
   Math.floor((s.orders || 0) / 18) +
@@ -44,7 +50,7 @@ export const wcSide = (s) => (s.id < 3 ? -1 : 1);
 export const fee = (s) => 6 + Math.min(12, cafeLevel(s) - 1);
 export function expansionLock(p, s, key, r, i, refit) {
   const local = cafeLevel(s);
-  if (s.work) return 'Finish current work';
+  if (busy(s, key, i)) return 'Already in progress';
   if (refit) {
     if (local < nextRefit(s, key, i)) return 'Café level ' + nextRefit(s, key, i);
     if (s.style < 3 && key !== 'style') return 'Renovate interior to rank 3';

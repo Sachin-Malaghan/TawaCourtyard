@@ -171,7 +171,11 @@ export const fixtureInfo = {
   training: ['Crew training', 'Faster movement and service for this team.', 110],
   server: ['Server', 'Deliver meals from the counter and clear used plates.', 36],
   hire: ['Floor worker', 'Recruit a worker at the staff desk.', 65],
-  manager: ['Manager', 'Delegate stocking, service and clearing to the shift manager.', 85],
+  manager: [
+    'Manager',
+    'Delegate stocking, service and clearing. From café level 4 the manager also makes small upgrades for you.',
+    85,
+  ],
   hr: ['HR officer', 'Open local training and additional recruitment.', 65],
   cook: ['Kitchen cook', 'Staff the next cooking station to increase output.', 45],
   delivery: ['Courier desk', 'Increase parcel value and shorten pickup intervals.', 130],

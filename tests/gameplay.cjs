@@ -69,7 +69,12 @@ function walk(x, z) {
   advance(0.8);
 }
 // Walking past a working register can transfer earnings during a build.
-const netFunds = () => p.cash + p.till - p.sales;
+// Cafés with a CEO also reorder ingredients, which is money well accounted for.
+const netFunds = () =>
+  p.cash +
+  p.till -
+  p.sales +
+  p.shops.reduce((n, s) => n + (s.stockSpend || 0) + (s.keeperSpend || 0), 0);
 function install(job) {
   assert.ok(job);
   const s = p.shops[job.id];
@@ -302,7 +307,7 @@ for (const shop of p.shops) {
   assert.equal(shop.cooks, 3);
   assert.equal(shop.counter, 3);
   assert.equal(workerCount(p, shop), 5);
-  assert.ok(shop.tables.every((t) => t === 3));
+  assert.ok(shop.tables.every((t) => t >= 3));
 }
 refresh(sim);
 const unique = new Set();

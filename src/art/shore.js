@@ -295,20 +295,27 @@ export function setupBeach(world) {
   warm = new T.PointLight(0xffbb69, 0, 23, 1.5);
   scene.add(warm);
 }
+let dusk;
+const tint = new T.Color();
 export function drawBeach(sim, dt) {
   const t = runtime.time,
-    night = !!sim.p.night,
     s = sim.p.shops[0];
+  // Dusk and dawn fade over a few seconds. The first frame starts settled.
+  const goal = Number(!!sim.p.night);
+  dusk = dusk === undefined ? goal : dusk + Math.max(-dt / 4, Math.min(dt / 4, goal - dusk));
+  const k = dusk * dusk * (3 - 2 * dusk);
+  visuals.lit = k > 0.4;
   uniforms.clock.value = t;
-  for (const lamp of lights) lamp.visible = night;
-  uniforms.night.value = Number(night);
-  sky.intensity = night ? 0.91 : 1.78;
-  sky.color.setHex(night ? 0x829ad9 : 0xfffafa);
-  sun.intensity = night ? 1.09 : 2.06;
-  sun.color.setHex(night ? 0x90bfff : 0xfff0d2);
-  scene.background.setHex(night ? 0x15284b : 0x74d3f5);
+  for (const lamp of lights) lamp.visible = visuals.lit;
+  uniforms.night.value = k;
+  const blend = (color, day, night) => color.setHex(day).lerp(tint.setHex(night), k);
+  sky.intensity = 1.78 - 0.87 * k;
+  blend(sky.color, 0xfffafa, 0x829ad9);
+  sun.intensity = 2.06 - 0.97 * k;
+  blend(sun.color, 0xfff0d2, 0x90bfff);
+  blend(scene.background, 0x74d3f5, 0x15284b);
   warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
-  warm.intensity = night ? 22 : 0;
+  warm.intensity = 22 * k;
   for (const k in lots) lots[k].visible = !!s?.[k];
   lots.poolPlot.visible = lots.poolPlot.visible && !s?.pool;
   for (const { g, start, dir } of walkers) {

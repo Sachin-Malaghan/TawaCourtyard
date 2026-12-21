@@ -73,7 +73,7 @@ const { sample, key } = require('./state.cjs');
     const lot = await p.locator('#content').innerText();
     assert.match(lot, /Restaurant reputation/);
     assert.match(lot, /Level 1 of 3/i);
-    assert.match(lot, /Finish the current work here first/);
+    assert.match(lot, /Upgrade interior/);
     await tap('dismiss');
     await p.setViewportSize({ width: 390, height: 820 });
     await tap('land');

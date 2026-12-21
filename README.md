@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.20
+# Tawa Courtyard · offline preview 0.21
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -115,7 +115,14 @@ Tap **Build** for the current café level. Every 18 orders earns a level. The th
 * Use **Build → Interior** for wall and corner booth renovations, the paid washroom and manual floor cleaning. Cleaners can mop automatically. The washroom charges ✦6–18 per visit based on café level.
 * Hire promoters through **HR & skills** after hiring HR and improving two tables to at least two seats. They hand out flyers for 90 seconds. Use **Team** to run another campaign. Larger wallets slow the normal arrival rate by increasing the interval by up to 42%. Later plots and fit-outs include a wallet adjustment capped at 38%.
 * Open **Expand → Beach & lodging**. Grow all six restaurants to café level 3 and staff each with a cook and server. Lease the beach, build the dining terrace, then buy the poolside lot before building a reflecting pool with daybeds. Cottages require the terrace. Coastal bookings deposit revenue in the same till on a timer. Shoreline walkers and beach diners are animated scenery, independent of restaurant queues.
-* Use **Pause → Switch to night** to change lighting. From the tester menu choose **Master key · Unlock resort** for the complete layout, or **Test beach construction** to buy the projects yourself. The master key is a local sandbox control available to everyone in this preview.
+* Anything still locked shows a checklist: what is done, what is missing and the Stars it needs. Tap a row to go where you can finish it. Checklists open from locked cards, from signs on locked plots and city sites, from the beach, and from the dotted spots for the next stove, counter or table.
+* Several upgrades can run in one café at the same time. Only the item under construction is busy.
+* From café level 4 the manager you hired also makes small upgrades alone: tables, counters, stoves with their cooks, and the sink. The manager runs one job at a time and never spends more than a quarter of your Stars on it. Interiors, refits and land stay your choice. Switch this off under **Team → Automatic upgrades**.
+* After nine orders every cooked meal uses one portion of ingredients. Buy more under **Build → Stock**: 20 portions, a cheaper pack of 50, or a refill for every café. A manager can reorder automatically, and a café with a CEO does so from the start. With an empty pantry the kitchen works at half speed, so a café never stops completely.
+* Day and night take turns by themselves after your first nine orders: four minutes of day, then two minutes of night. Nights bring more guests to every café and more people to the beach and streets. The sun or moon on the corner map shows the time left. Use **Pause → Skip to night** to change it at once. Time stands still while the game is paused or closed.
+* From the tester menu choose **Master key · Unlock resort** for the complete layout, or **Test beach construction** to buy the projects yourself. The master key is a local sandbox control available to everyone in this preview.
+
+[Unlock checklist](Unlock-land.png) · [Locked plots](Unlock-property.png) · [Upgrades side by side](Side-by-side.png) · [Automatic upgrades](Store-manager.png) · [Ingredient stock](Stock.png)
 
 [Mobile seafront](Beach-mobile.png) · [Day](Beach-day.png) · [Night](Beach-night.png) · [Poolside garden](Poolside.png) · [Marigold at night](Marigold-night.png)
 
