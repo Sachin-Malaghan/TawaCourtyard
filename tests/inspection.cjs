@@ -55,7 +55,7 @@ const { sample, key } = require('./state.cjs');
     const details = await p.locator('#content').innerText();
     assert.match(details, /Table 1/);
     assert.match(details, /Level 1 of 4/i);
-    assert.match(details, /Upgrade table · ✦121/);
+    assert.match(details, /Upgrade table · ₹121/);
     assert.match(details, /0:19/);
     await shot('Tap-table');
     await tap('confirmJob');

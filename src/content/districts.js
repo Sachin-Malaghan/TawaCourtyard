@@ -39,7 +39,7 @@ export const districts = [
     cafes: 4,
     trades: 1,
     yield: 140,
-    detail: 'Finance the business district. Earn an extra ✦300 on every export.',
+    detail: 'Finance the business district. Earn an extra ₹300 on every export.',
   },
   {
     title: 'Skyline Rail',
@@ -59,7 +59,7 @@ export const districts = [
     cafes: 6,
     trades: 6,
     yield: 380,
-    detail: 'Open the international terminal. Earn another ✦550 on every export.',
+    detail: 'Open the international terminal. Earn another ₹550 on every export.',
   },
 ];
 export const executives = [

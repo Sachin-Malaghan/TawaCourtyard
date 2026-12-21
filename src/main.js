@@ -1,3 +1,5 @@
+import { canvasState } from './art/engine.js';
+import { applyQuality, measure, startQuality } from './art/quality.js';
 import { venues } from './content/venues.js';
 import { drawMarkers } from './ui/markers.js';
 import { updatePanel } from './ui/menus.js';
@@ -86,6 +88,7 @@ state.restart = (p) => {
   visuals.radius = 0;
 };
 state.restart(load());
+startQuality(state.progress);
 
 if (state.progress.imported) {
   notify('Previous earnings and refit credit transferred to Tawa House');
@@ -126,6 +129,10 @@ function frame(now) {
   const dt = Math.min(0.15, elapsed);
   last = now;
   if (suspended || document.hidden) return requestAnimationFrame(frame);
+  if (state.paused && canvasState.stale) {
+    canvasState.stale = false;
+    draw(state.sim, 0);
+  }
   if (state.paused && !document.hidden && now >= hudAt) {
     updatePanel();
     hudAt = now + 180;
@@ -149,6 +156,8 @@ function frame(now) {
         burst(12);
       }
     }
+    applyQuality();
+    measure(elapsed);
     cameraStep(sim, dt);
     if (now >= hudAt) {
       engagement(sim);
@@ -157,6 +166,7 @@ function frame(now) {
       if (!walking) drawMinimap(sim);
       hudAt = now + 110;
     }
+    canvasState.stale = false;
     draw(sim, dt);
     drawMarkers(sim);
     // The turning map and compass follow the camera on every frame.
@@ -182,6 +192,7 @@ function resume() {
   if (!document.hidden) {
     last = 0;
     suspended = false;
+    canvasState.stale = true;
     // Browsers only resume sound that the player already started.
     if (ui.audioContext) audioOn();
   }

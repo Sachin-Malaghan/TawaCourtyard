@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.21
+# Tawa Courtyard · offline preview 0.22
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -14,10 +14,10 @@ Start with [src/main.js](src/main.js) and [the game modules](src/). The [Android
 
 ## Play
 
-Stars (✦) are points earned in play. Starting land and all purchases use Stars. There are no real-money purchases.
+Rupees (₹) are game money earned in play. Starting land and all purchases use them. There are no real-money purchases.
 
 * The map in the top right corner shows your cafés, building work (orange), VIP guests (purple) and the city. Tap a place to go there.
-* **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No Stars are earned while the game is closed.
+* **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No money is earned while the game is closed.
 * Cafés, CEOs and districts raise your city through seven ranks. At rank 5, **Harbour City**, **Walk** opens a third-person street view. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
 * The game plays environment sound only: café chatter, waves, birds, traffic and crickets at night. A crowd cheers when you finish a build, claim a reward or reach a level or rank. Set the volume under **Pause → Environment sound**.
 * Twist two fingers to orbit while pinching to zoom. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
@@ -30,7 +30,7 @@ Stars (✦) are points earned in play. Starting land and all purchases use Stars
 
 Download the repository and open [web/index.html](web/index.html) locally. You can also install the locally built **Tawa-Courtyard-test.apk** on Android 8 or newer with OpenGL ES 3 and an up-to-date hardware-accelerated System WebView. The browser and Android app keep separate saves. Refresh a previously open browser tab.
 
-Start with ✦500. Tap **Buy land** to spend ✦350. Your owner waits on the pavement during the 45-second cleanup. Tap **Finish free** on the plot or on the bottom task to finish immediately after a short cleaning animation. On later plots each gold **−25s** task saves time. Four optional tasks save up to 100 seconds. Each countdown appears above the work site. Watch the trees and debris disappear as the crew prepares the floor.
+Start with ₹500. Tap **Buy land** to spend ₹350. Your owner waits on the pavement during the 45-second cleanup. Tap **Finish free** on the plot or on the bottom task to finish immediately after a short cleaning animation. On later plots each gold **−25s** task saves time. Four optional tasks save up to 100 seconds. Each countdown appears above the work site. Watch the trees and debris disappear as the crew prepares the floor.
 
 [Clearing a plot](Clearing.png) · [Table lesson](Table-lesson.png) · [Hiring a cook](Cook-lesson.png) · [Team duties](Duty-lesson.png)
 
@@ -38,15 +38,15 @@ Follow the gold action at the bottom of the screen. The three segments show prog
 
 | Opening task | Cost at Tawa House |
 | --- | ---: |
-| Choose **Build → Build counter**. A stove and sink are included. | ✦55 |
-| Tap **Choose** for the suggested spot or tap any dotted rectangle. Confirm **Build table**. | ✦50 |
-| Choose **HR & skills → Hire a cook**. | ✦45 |
+| Choose **Build → Build counter**. A stove and sink are included. | ₹55 |
+| Tap **Choose** for the suggested spot or tap any dotted rectangle. Confirm **Build table**. | ₹50 |
+| Choose **HR & skills → Hire a cook**. | ₹45 |
 
 [Opening guide](Guide.png) · [Building the counter](Construction.png) · [Choosing table positions](Table-positions.png) · [Hiring arrow](Cook-arrow.png)
 
-You start serving with one table, one cook and ✦0 in your wallet. The cook prepares food automatically. Your first three guests at Tawa House wait as long as you need while you learn. Guests take seats as soon as the cook arrives. At every new restaurant you must serve three guests yourself to unlock your first server.
+You start serving with one table, one cook and ₹0 in your wallet. The cook prepares food automatically. Your first three guests at Tawa House wait as long as you need while you learn. Guests take seats as soon as the cook arrives. At every new restaurant you must serve three guests yourself to unlock your first server.
 
-1. Follow the arrow to the stove, pick up a meal and take it to the billing counter. Wait there until a guest is seated. The owner picks up the plated order automatically. Tap the task again to deliver the meal. Collect the sale, clear the used plate and return it to the sink. Repeat for three guests. At Tawa House this earns ✦47. Tap **HR & skills → Hire server** to spend ✦38 on Mina. In **Team**, choose **Stock** and then **Service**. Mina brings meals to guests and clears plates. Keep stocking the counter until you hire a manager.
+1. Follow the arrow to the stove, pick up a meal and take it to the billing counter. Wait there until a guest is seated. The owner picks up the plated order automatically. Tap the task again to deliver the meal. Collect the sale, clear the used plate and return it to the sink. Repeat for three guests. At Tawa House this earns ₹47. Tap **HR & skills → Hire server** to spend ₹38 on Mina. In **Team**, choose **Stock** and then **Service**. Mina brings meals to guests and clears plates. Keep stocking the counter until you hire a manager.
 2. Tap **Collect** to transfer the shared balance from the shared till to your spending balance. Walking to a register also collects it. **Sales** shows venue results and lets you walk to a restaurant.
 3. After five orders, tap **HR & skills → Open gift · Manager**, then hire Asha at the staff office. Each restaurant has its own manager to recruit. Managers direct staff to supply counters, serve tables, clear plates and pack deliveries. Tap **Team** or a worker to inspect current assignments and follow workers. The player can assign Mina directly before the first manager starts.
 4. **HR & skills** offers a company course after two orders. After nine orders, hire an HR officer for training and extra recruitment. Training improves movement and carrying capacity. Additional floor staff slots unlock after 5, 9, 37 and 61 orders. With all hires each venue can employ five floor staff and up to three kitchen cooks, plus office staff.
@@ -75,13 +75,13 @@ Tap **Expand** to check the next plot. Unpurchased plots show vegetation and deb
 
 | Plot | Total orders | Skill | Total sales | Previous restaurant orders | Interior rank |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| 02 | 14 | 1 | ✦320 | 14 | 1 |
-| 03 | 48 | 2 | ✦1,250 | 20 | 1 |
-| 04 | 137 | 3 | ✦3,800 | 28 | 1 |
-| 05 | 304 | 4 | ✦9,100 | 36 | 2 |
-| 06 | 596 | 5 | ✦18,000 | 46 | 3 |
+| 02 | 14 | 1 | ₹320 | 14 | 1 |
+| 03 | 48 | 2 | ₹1,250 | 20 | 1 |
+| 04 | 137 | 3 | ₹3,800 | 28 | 1 |
+| 05 | 304 | 4 | ₹9,100 | 36 | 2 |
+| 06 | 596 | 5 | ₹18,000 | 46 | 3 |
 
-Each company milestone increases prices by 6.5% of the base cost. Land, furniture, recruitment and training get more expensive. Each occupied table spot adds another 35% of the starting table price before scaling for the venue and company progress. At Tawa House after the first three sales, the next table costs ✦72. Land purchases lock in the opening budget. A partial payment protects your quoted price. Use **Collect** anywhere to spend shared earnings.
+Each company milestone increases prices by 6.5% of the base cost. Land, furniture, recruitment and training get more expensive. Each occupied table spot adds another 35% of the starting table price before scaling for the venue and company progress. At Tawa House after the first three sales, the next table costs ₹72. Land purchases lock in the opening budget. A partial payment protects your quoted price. Use **Collect** anywhere to spend shared earnings.
 
 The first clearing takes 45 seconds or one free action. Later clearing takes 110 seconds plus five per company level above one. Added tables take 14–19 seconds before company level 8 and 40–60 seconds thereafter. Large installations take up to 70 seconds. There is one construction project per restaurant. Each site can build independently while others keep serving. The game saves active play time. Construction and earnings pause when the screen loses focus, the app goes into the background or you exit. Free purchases in test mode also skip waiting.
 
@@ -97,14 +97,14 @@ Build each project in sequence. After each purchase choose a district CEO to act
 
 | Project | Café CEOs | Completed exports | Price | Base income every 30 seconds |
 | --- | ---: | ---: | ---: | ---: |
-| Harbour Homes | 1 | 0 | ✦260 | ✦25 |
-| Market Row | 2 | 0 | ✦850 | ✦60 |
-| West Port | 3 | 0 | ✦2,400 | ✦85 |
-| City Bank | 4 | 1 | ✦4,900 | ✦140 |
-| Skyline Rail | 5 | 3 | ✦9,200 | ✦220 |
-| Bay Airport | 6 | 6 | ✦16,500 | ✦380 |
+| Harbour Homes | 1 | 0 | ₹260 | ₹25 |
+| Market Row | 2 | 0 | ₹850 | ₹60 |
+| West Port | 3 | 0 | ₹2,400 | ₹85 |
+| City Bank | 4 | 1 | ₹4,900 | ₹140 |
+| Skyline Rail | 5 | 3 | ₹9,200 | ₹220 |
+| Bay Airport | 6 | 6 | ₹16,500 | ₹380 |
 
-**Market Row** packs a crate of preserves per five orders, up to 24 crates. In **West Port → Import & export**, spend ✦180 for six spice sacks. Store up to 12. Send four crates and two sacks to earn ✦820. City Bank adds ✦300 and Bay Airport adds another ✦550 to each new export. One voyage takes 35 seconds or 22 with Skyline Rail. The ship keeps moving while you run cafés. Menus that pause play, backgrounding and closing the game stop the timer. Reloading resumes the same voyage.
+**Market Row** packs a crate of preserves per five orders, up to 24 crates. In **West Port → Import & export**, spend ₹180 for six spice sacks. Store up to 12. Send four crates and two sacks to earn ₹820. City Bank adds ₹300 and Bay Airport adds another ₹550 to each new export. One voyage takes 35 seconds or 22 with Skyline Rail. The ship keeps moving while you run cafés. Menus that pause play, backgrounding and closing the game stop the timer. Reloading resumes the same voyage.
 
 [Watch a 15-second city tour](Tawa-City-tour.mp4) · [CEO desk](Operations.png) · [Founder’s office](Office.png) · [Mobile office](Founder-office.png) · [City on mobile](City-mobile.png) · [Mobile docks](Cargo-mobile.png) · [West Port](West-port.png) · [Airport](Airport.png)
 
@@ -112,12 +112,12 @@ Build each project in sequence. After each purchase choose a district CEO to act
 
 Tap **Build** for the current café level. Every 18 orders earns a level. The third table, second cook and first interior renovation also contribute one level each. High-end upgrades require improvements elsewhere. A four-seat table needs café level 4, interior rank 2, two cooks and two counters. Diners leave a booth when work begins. After reaching the physical limit, refits become available at café level 5 and every two café levels thereafter for that fixture. They add 3% of base earnings per refit. HR and the premium interior are required.
 
-* Use **Build → Interior** for wall and corner booth renovations, the paid washroom and manual floor cleaning. Cleaners can mop automatically. The washroom charges ✦6–18 per visit based on café level.
+* Use **Build → Interior** for wall and corner booth renovations, the paid washroom and manual floor cleaning. Cleaners can mop automatically. The washroom charges ₹6–18 per visit based on café level.
 * Hire promoters through **HR & skills** after hiring HR and improving two tables to at least two seats. They hand out flyers for 90 seconds. Use **Team** to run another campaign. Larger wallets slow the normal arrival rate by increasing the interval by up to 42%. Later plots and fit-outs include a wallet adjustment capped at 38%.
 * Open **Expand → Beach & lodging**. Grow all six restaurants to café level 3 and staff each with a cook and server. Lease the beach, build the dining terrace, then buy the poolside lot before building a reflecting pool with daybeds. Cottages require the terrace. Coastal bookings deposit revenue in the same till on a timer. Shoreline walkers and beach diners are animated scenery, independent of restaurant queues.
-* Anything still locked shows a checklist: what is done, what is missing and the Stars it needs. Tap a row to go where you can finish it. Checklists open from locked cards, from signs on locked plots and city sites, from the beach, and from the dotted spots for the next stove, counter or table.
+* Anything still locked shows a checklist: what is done, what is missing and the money it needs. Tap a row to go where you can finish it. Checklists open from locked cards, from signs on locked plots and city sites, from the beach, and from the dotted spots for the next stove, counter or table.
 * Several upgrades can run in one café at the same time. Only the item under construction is busy.
-* From café level 4 the manager you hired also makes small upgrades alone: tables, counters, stoves with their cooks, and the sink. The manager runs one job at a time and never spends more than a quarter of your Stars on it. Interiors, refits and land stay your choice. Switch this off under **Team → Automatic upgrades**.
+* From café level 4 the manager you hired also makes small upgrades alone: tables, counters, stoves with their cooks, and the sink. The manager runs one job at a time and never spends more than a quarter of your money on it. Interiors, refits and land stay your choice. Switch this off under **Team → Automatic upgrades**.
 * After nine orders every cooked meal uses one portion of ingredients. Buy more under **Build → Stock**: 20 portions, a cheaper pack of 50, or a refill for every café. A manager can reorder automatically, and a café with a CEO does so from the start. With an empty pantry the kitchen works at half speed, so a café never stops completely.
 * Day and night take turns by themselves after your first nine orders: four minutes of day, then two minutes of night. Nights bring more guests to every café and more people to the beach and streets. The sun or moon on the corner map shows the time left. Use **Pause → Skip to night** to change it at once. Time stands still while the game is paused or closed.
 * From the tester menu choose **Master key · Unlock resort** for the complete layout, or **Test beach construction** to buy the projects yourself. The master key is a local sandbox control available to everyone in this preview.
@@ -143,7 +143,7 @@ The road along the south edge has rounded sedans, taxis and city buses. The whee
 
 Demand increases with the number of tables and company progress. Up to three guests can line up along the promenade. The first eligible guest reserves one chair at a clean table. Arrivals use the right aisle, cross a dining row and leave via the left aisle. Merging guests wait for clearance and reserve the junction while turning. Workers step aside if blocking the line. The player walks freely through staff and guests, and only walls, furniture and building work stop them. Movement tests cover sample layouts and obstructions. They cannot guarantee every possible traffic pattern. Carrying poses, clothing and crockery can overlap visually.
 
-CEO choices, city projects, inventory, voyages, cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. There are no earnings while away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Master key · Tester controls → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ✦100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
+CEO choices, city projects, inventory, voyages, cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. There are no earnings while away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Master key · Tester controls → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ₹100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
 
 ## Testing and rebuilding
 

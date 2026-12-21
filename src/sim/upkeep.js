@@ -32,7 +32,8 @@ export function upkeep(sim, sh, dt) {
     s.keeper = true;
     sim.effect('keeper', sh.v, s);
   }
-  sh.upkeep = (sh.upkeep ?? 10) - dt;
+  // Each café keeps its own rhythm, so six managers never start together.
+  sh.upkeep = (sh.upkeep ?? 10 + 6 * s.id) - dt;
   if (sh.upkeep > 0) return false;
   sh.upkeep = 5;
   const job = nextUpkeep(p, s, sim.selected?.id === s.id ? sim.selected : null);

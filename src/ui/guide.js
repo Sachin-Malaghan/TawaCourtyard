@@ -80,7 +80,7 @@ export function help(m) {
   if (!p.shops.length) {
     copy(
       host,
-      'Buy land for ✦350. Spend ✦55 on a counter with stove and sink, ✦50 on a table and ✦45 on a cook. Serve three guests to earn your first helper.',
+      'Buy land for ₹350. Spend ₹55 on a counter with stove and sink, ₹50 on a table and ₹45 on a cook. Serve three guests to earn your first helper.',
     );
     button(host, 'View first plot', () => m.go('expand'), 'wide hot');
   }
@@ -105,7 +105,7 @@ export function help(m) {
   );
   copy(
     host,
-    'Stars ✦ are game points. Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook.',
+    'Rupees ₹ here are game money. No real money is used. Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook.',
   );
   element(host, 'small', '', 'Growing the team');
   copy(

@@ -24,4 +24,4 @@ See [the coastal handoff](docs/DEVELOPMENT.md#seafront-and-restaurant-progressio
 
 ## City direction
 
-Keep a single continuous coastline and separate city projects from the six active restaurants. Use Stars (✦) for all prices. Reward cards use deterministic order milestones. Preserve offline play. Follow [city and kitchen checks](docs/DEVELOPMENT.md#city-preview-and-crew-rewards) and run the city regressions for changes to gifts, production, city projects or animation.
+Keep a single continuous coastline and separate city projects from the six active restaurants. Use game rupees (₹) for all prices. Reward cards use deterministic order milestones. Preserve offline play. Follow [city and kitchen checks](docs/DEVELOPMENT.md#city-preview-and-crew-rewards) and run the city regressions for changes to gifts, production, city projects or animation.

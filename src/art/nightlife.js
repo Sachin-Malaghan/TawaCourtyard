@@ -10,8 +10,10 @@ const lanes = [
 ];
 const pace = 1.43;
 let crowd = null,
+  arriving = null,
   turnout = 0;
-function gather(world) {
+// One person per frame, so nightfall never stops the game.
+function* gather(world) {
   crowd = [];
   for (const lane of lanes)
     for (let i = 0; i < lane.count; i++) {
@@ -25,6 +27,7 @@ function gather(world) {
         start: ((i + 0.5) * lane.half * 2) / lane.count,
         turn: (i * 7) % lane.count,
       });
+      yield;
     }
 }
 export function drawNightlife(world, p, dt) {
@@ -32,8 +35,9 @@ export function drawNightlife(world, p, dt) {
   turnout = Math.max(0, Math.min(1, turnout + (p.night ? dt : -dt) / 15));
   if (!crowd) {
     if (!p.night) return;
-    gather(world);
+    arriving = gather(world);
   }
+  if (arriving?.next().done) arriving = null;
   const t = runtime.time,
     at = visuals.cameraTarget,
     walking = ui.mode === 'walk',

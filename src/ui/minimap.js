@@ -24,7 +24,8 @@ const len = (n) => (n / cam.span) * size;
 function rect(color, x, z, w, d, r = 2) {
   ctx.fillStyle = color;
   ctx.beginPath();
-  ctx.roundRect(px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
+  // Phones with an old system web view have no rounded rectangles.
+  ctx[ctx.roundRect ? 'roundRect' : 'rect'](px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
   ctx.fill();
 }
 function dot(color, x, z, r, ring = '#fff8df') {

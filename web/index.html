@@ -46,7 +46,7 @@ small,#stage{display:block;font:800 10px system-ui;text-transform:uppercase;lett
 nav{padding:5px 6px;gap:4px}
 nav button{flex:1;flex-direction:column;background:transparent;border-color:transparent;gap:4px;padding:4px;font-size:11px}
 nav svg{color:var(--gold);width:23px;height:23px}nav .hot svg{color:inherit}
-#veil{display:grid;place-items:center;background:#071d1d6b;backdrop-filter:blur(4px);z-index:3;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
+#veil{display:grid;place-items:center;background:#071d1d94;z-index:3;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
 .panel{width:min(100%,460px);max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(160deg,#0e6a74,#073442 62%);padding:16px 17px 18px;scrollbar-width:thin}
 .panel button{touch-action:manipulation}
 .panel h2{font-size:27px;margin:2px 0 9px}
@@ -71,7 +71,7 @@ nav svg{color:var(--gold);width:23px;height:23px}nav .hot svg{color:inherit}
 .grid button{flex-direction:column;min-height:63px;font-size:11px;gap:3px;color:var(--pine);border:1.6px dashed #19615b99;background:#ede2c4dd;padding:6px}
 .grid .built{border-style:solid;background:#aedfc9}
 .grid button.selected{background:#fbd381;box-shadow:0 0 0 2px var(--pine);border:2px solid #fff}
-#veil.live{place-items:end start;backdrop-filter:none;background:transparent;pointer-events:none}
+#veil.live{place-items:end start;background:transparent;pointer-events:none}
 .live .panel{pointer-events:auto;max-height:53vh}
 .panel .row button{flex:1}
 .danger{color:#ffb3a0}
@@ -181,7 +181,7 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 #goal.nudge{outline:3px solid #ffcd72;background:#165846}
 #goal.nudge #nextAction{font-size:13px;padding-inline:7px}
 .crew-card{border-radius:15px;padding:14px;margin:10px 0;background:linear-gradient(122deg,#184e45,#12322d);color:#fff2ca;border:2px solid #d9ab59;box-shadow:inset 0 0 0 3px #12322d}
-.crew-card b:before{content:'✦';margin-right:9px;color:#ffc763}
+.crew-card b:before{content:'★';margin-right:9px;color:#ffc763}
 .crew-card.chef{background:linear-gradient(120deg,#8f431c,#472115)}
 .crew-card.host{background:linear-gradient(120deg,#573168,#321d41)}
 .crew-card p,.crew-card small{color:#fbeac5}
@@ -198,7 +198,7 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 #goalCount:empty{display:none}
 #build svg{color:#ffb02e}#team svg{color:#4fe3ff}#hr svg{color:#c9a2ff}#expand svg{color:#7ff06b}
 nav button:active svg{transform:translateY(-3px) scale(1.12)}
-.spark{position:fixed;left:0;top:0;z-index:6;pointer-events:none;font-size:20px;font-style:normal;text-shadow:0 1px 2px #6b3a00}
+.spark{position:fixed;left:0;top:0;z-index:6;pointer-events:none;width:24px;height:24px;margin:-12px;border-radius:50%;display:grid;place-items:center;font:800 14px system-ui;color:#8a4b00;background:radial-gradient(circle at 35% 30%,#fff6bf,#ffc83d 55%,#e8921a);border:2px solid #fff0a8;box-shadow:0 2px 4px #6b3a0080}
 .goal-row{padding:9px 12px 12px;margin:8px 0;border-radius:14px;background:#ffffff12;border:1px solid #ffffff24}
 .goal-row .bar{height:10px}.goal-row .bar i{background:linear-gradient(90deg,#ff9f2e,#ffe04a)}
 .goal-row.ready{border-color:#ffd23e;background:#ffc83d26}

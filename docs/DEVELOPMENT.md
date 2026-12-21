@@ -1,17 +1,17 @@
 # Development handoff
 
-Tawa Courtyard 0.21 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.22 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
 | Player action | What should happen |
 | --- | --- |
-| Buy the first plot | ✦500 becomes ✦150. Movement stays outside the plot. The countdown appears on the work site. **Finish free** completes the first clearing after a short crew animation. Waiting also works. Later sites keep their timed chores. |
-| Build the counter | The gold task opens the purchase panel. Confirmation walks to the grid and pays ✦55 in stages. The starter stove and sink arrive with the counter. |
-| Choose a table | All six positions are valid. The task opens the suggested position. A dotted spot opens that position's price and duration. Confirming costs ✦50. |
-| Hire the cook | **HR & skills → Hire a cook** spends the last ✦45. Customers enter only once the restaurant is open. The cook stays in the kitchen. |
+| Buy the first plot | ₹500 becomes ₹150. Movement stays outside the plot. The countdown appears on the work site. **Finish free** completes the first clearing after a short crew animation. Waiting also works. Later sites keep their timed chores. |
+| Build the counter | The gold task opens the purchase panel. Confirmation walks to the grid and pays ₹55 in stages. The starter stove and sink arrive with the counter. |
+| Choose a table | All six positions are valid. The task opens the suggested position. A dotted spot opens that position's price and duration. Confirming costs ₹50. |
+| Hire the cook | **HR & skills → Hire a cook** spends the last ₹45. Customers enter only once the restaurant is open. The cook stays in the kitchen. |
 | Serve guests | Follow the stove, billing counter and seated guest. Collect the sale and return used dishes to the sink. The first three guests at Tawa House wait while the player learns. The gold task and the arrow are alternative ways to walk to the target. |
-| Recruit help | Three personal deliveries unlock a server. At baseline prices the first three sales yield ✦47. Mina costs ✦38. Teach Stock and Service under Team. Managers automate assignments later. The owner still chooses upgrades. |
+| Recruit help | Three personal deliveries unlock a server. At baseline prices the first three sales yield ₹47. Mina costs ₹38. Teach Stock and Service under Team. Managers automate assignments later. The owner still chooses upgrades. |
 
 The design intentionally separates a shared till from spendable cash. A new site starts at lower earnings. A paid grid is a project until construction finishes. A pending table cannot satisfy the next plot's unlock conditions. Check the existing seven-step path for older saves before changing the three-step opening.
 
@@ -79,7 +79,7 @@ People never block the player and the player never blocks people. `owner` in [sh
 
 ## Ingredient stock
 
-[pantry.js](../src/core/pantry.js) holds pack sizes, prices and reordering. `food` is missing in older saves and then counts as a full pantry. A portion costs 12% of the current meal price, so stock keeps pace with income. An empty pantry halves the cooking pace and never stops it, because a player without Stars must still be able to earn. Run [pantry tests](../tests/pantry.cjs) and [pantry touch tests](../tests/pantry-view.cjs).
+[pantry.js](../src/core/pantry.js) holds pack sizes, prices and reordering. `food` is missing in older saves and then counts as a full pantry. A portion costs 12% of the current meal price, so stock keeps pace with income. An empty pantry halves the cooking pace and never stops it, because a player without money must still be able to earn. Run [pantry tests](../tests/pantry.cjs) and [pantry touch tests](../tests/pantry-view.cjs).
 
 ## Unlock checklists
 
@@ -88,3 +88,7 @@ People never block the player and the player never blocks people. `owner` in [sh
 ## Parallel work and automatic upgrades
 
 A café keeps its first job in `work` and further jobs in `more`, so older saves load unchanged. Read them through `works`, `restoring` and `busy` in [expansion.js](../src/content/expansion.js), never through `work` alone. [upkeep.js](../src/sim/upkeep.js) holds the manager's level, spending share and pace. It pays through `contribute`, like the player, and records the total in `keeperSpend`. Run [upkeep tests](../tests/upkeep.cjs) and [upkeep touch tests](../tests/upkeep-view.cjs). Several jobs can empty tables at any moment, so guests need a way out of every mix of furniture. `lane` in [navigation.js](../src/sim/navigation.js) orders the merges and lets a diner who has waited four seconds squeeze past. Run [mixed table tests](../tests/mixed-tables.cjs) after changing aisles, chairs or merges.
+
+## Small and slow phones
+
+[quality.js](../src/art/quality.js) picks the graphics level. Automatic starts at Medium and steps down to Low when frames stay slow, then remembers that in `slow` for the next launch. Upgrades rebuild a café model, so `draw` rebuilds one café at a time and only near the view, and `bake` must stay free of copies. Keep the near plane tied to the camera distance, or floors flicker on phones. Do not blur the live canvas with `backdrop-filter`. Old system web views lack newer drawing calls, so test for them before use. Run [slow phone tests](../tests/slow-phone.cjs).

@@ -1,3 +1,4 @@
+import { modes, quality, rate, applyQuality } from '../art/quality.js';
 import { operations } from './city.js';
 import { goalsPanel } from './goals.js';
 import { turnSky } from '../core/clock.js';
@@ -170,7 +171,7 @@ function developer(host) {
     state.unlimited = !state.unlimited;
     menu('dev');
   });
-  button(host, 'Add ✦100,000', () => {
+  button(host, 'Add ₹100,000', () => {
     state.progress.cash += 100000;
     menu('dev');
   });
@@ -428,13 +429,28 @@ export function menu(id, focus, section, item) {
       },
       'next',
     ).id = 'soundLevel';
+    const speed = card(
+      host,
+      'Graphics',
+      '',
+      modes[p.graphics || 0],
+      () => {
+        p.graphics = ((p.graphics || 0) + 1) % modes.length;
+        applyQuality();
+        menu('pause');
+      },
+      'next',
+    );
+    speed.id = 'graphics';
+    speed.querySelector('p').textContent =
+      (p.graphics ? '' : 'Now ' + quality().name + ' · ') + rate() + ' frames a second';
     button(host, 'Player guide', () => menu('help'));
     button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
 
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.21 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.22 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

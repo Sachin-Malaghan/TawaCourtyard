@@ -21,7 +21,7 @@ export function checklist(m, needs, cost = 0) {
     rows = [...needs];
   if (cost && !free)
     rows.push({
-      title: 'Stars in your wallet',
+      title: 'Money in your wallet',
       n: Math.min(p.cash, cost),
       need: cost,
       done: p.cash >= cost,

@@ -32,6 +32,7 @@ import {
 import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 import { building, grounds } from './estate.js';
 import { person } from './people.js';
+import { quality, simple } from './quality.js';
 import { drawNightlife } from './nightlife.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
 import { meal } from './kitchen.js';
@@ -114,7 +115,7 @@ function character(kind, id, x, z, v, rank, angle) {
 }
 function walking(a, v, s, dt, load) {
   if (!inView(a.x, a.z)) return;
-  if (visuals.radius > 52 && a.kind !== 'owner')
+  if (simple() && a.kind !== 'owner')
     return distant(a.kind, a.id, a.x, a.z, a.angle, v, runtime.time, a, load.length);
   const o = character(
     a.kind,
@@ -165,7 +166,7 @@ function chef(sh, i, dt) {
   const active = canCook(s),
     cycle = (sh.production * 6.283) / s.cooks + runtime.time * 1.1 + i;
   const flip = active && (v.id === 0 || v.id === 2) ? Math.max(0, Math.sin(cycle * 2)) : 0;
-  if (visuals.radius > 52) return distant('chef', i + 3, chefX, z, -0.19, v, runtime.time);
+  if (simple()) return distant('chef', i + 3, chefX, z, -0.19, v, runtime.time);
   const o = character('chef', i + 3, chefX, z, v, s.kitchen, -0.19 + 0.14 * Math.sin(cycle));
   if (!o.pose) return;
   o.pose(dt, false);
@@ -343,7 +344,7 @@ function officeTeam(sh, dt) {
   if (!hasLead(runtime.progress, s) || !inView(v.x - 8, v.z - 6.66)) return;
   for (let i = 0; i < (hasHR(runtime.progress, s) ? 2 : 1); i++) {
     const desk = officePosition(v, i);
-    if (visuals.radius > 52) {
+    if (simple()) {
       distant(
         i ? 'hr' : 'manager',
         v.id + i,
@@ -399,8 +400,12 @@ export function setup() {
     icons.push(circle);
   }
 }
+const nearby = (v) =>
+  Math.abs(v.x - visuals.cameraTarget.x) <= 16 + visuals.radius * Math.max(0.82, camera.aspect);
+let rested = 0;
 export function draw(sim, dt) {
   const p = sim.p;
+  rested += dt;
   for (const v of venues) {
     const s = p.shops[v.id];
     const stamp = s
@@ -425,7 +430,10 @@ export function draw(sim, dt) {
           level(p) >= 9,
         ].join('|')
       : 'closed' + (p.shops.length === v.id && !plotInProgress(p));
-    if (stamp !== panes[v.id]) {
+    // Building a café takes a moment. Do one at a time, and leave those out of
+    // sight until the player looks at them.
+    if (stamp !== panes[v.id] && (!plots[v.id] || (rested > 0.12 && nearby(v)))) {
+      if (plots[v.id]) rested = 0;
       if (plots[v.id]) dispose(plots[v.id]);
       plots[v.id] = building(visuals.world, p, v);
       panes[v.id] = stamp;
@@ -438,8 +446,7 @@ export function draw(sim, dt) {
   for (const list of models.values()) list.n = 0;
   for (const sh of sim.shifts) {
     const { v, s } = sh;
-    if (Math.abs(v.x - visuals.cameraTarget.x) > 16 + visuals.radius * Math.max(0.82, camera.aspect))
-      continue;
+    if (!nearby(v)) continue;
     stock(sh, dt);
     officeTeam(sh, dt);
     for (const a of sh.guests) if (a.stage !== 'washroom' || !a.outAt) walking(a, v, s, dt, []);
@@ -477,7 +484,14 @@ export function draw(sim, dt) {
     Object.assign(sc, { left: -span, right: span, top: span, bottom: -span });
     sc.updateProjectionMatrix();
   }
-  renderer.shadowMap.enabled = urban || visuals.radius < 51;
+  renderer.shadowMap.enabled = quality().shadows && (urban || visuals.radius < 51);
   drawUpgrade(visuals.world, sim);
+  // Phones have little depth precision. Start the view close to the subject,
+  // or floors and rugs flicker through each other when seen from far away.
+  const near = street ? 0.1 : Math.max(0.1, visuals.radius * 0.22);
+  if (Math.abs(near - camera.near) > camera.near * 0.08) {
+    camera.near = near;
+    camera.updateProjectionMatrix();
+  }
   renderer.render(scene, camera);
 }

@@ -230,7 +230,7 @@ export function team(m) {
       ).id = 'upkeep';
       copy(
         host,
-        'Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your Stars. Interiors, refits and land stay your choice.' +
+        'Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your money. Interiors, refits and land stay your choice.' +
           (s.keeperSpend ? ' Spent so far · ' + money(s.keeperSpend) + '.' : ''),
       );
     } else bar(host, 'Automatic upgrades start at café level ' + keeperLevel, cafeLevel(s), keeperLevel);

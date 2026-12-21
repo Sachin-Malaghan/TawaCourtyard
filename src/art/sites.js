@@ -110,7 +110,7 @@ export function drawSite(world, sim) {
   const { root, map, arrow } = marker;
   const { pad } = siteFor(job),
     due = balanceDue(sim.p.shops[job.id], job);
-  const label = sim.unlimited ? 'FREE' : '✦' + due;
+  const label = sim.unlimited ? 'FREE' : '₹' + due;
   const stamp = job.id + '-' + job.token + '-' + label;
   if (marker.stamp !== stamp) {
     paint(map, job, label, 1 - due / job.cost);

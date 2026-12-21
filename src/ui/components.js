@@ -23,8 +23,8 @@ const paths = {
 };
 export const icon = (id) =>
   '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[id] + '"/></svg>';
-export const money = (n) => '✦' + Math.round(n).toLocaleString('en-US');
-export const compact = (n) => (n < 100000 ? money(n) : '✦' + (n / 1000).toFixed(1) + 'k');
+export const money = (n) => '₹' + Math.round(n).toLocaleString('en-US');
+export const compact = (n) => (n < 100000 ? money(n) : '₹' + (n / 1000).toFixed(1) + 'k');
 export function text(id, s) {
   const el = $('#' + id);
   if (el.textContent !== s) el.textContent = s;
@@ -36,7 +36,7 @@ export function html(id, s) {
     el.innerHTML = s;
   }
 }
-// Stars fly to the wallet. The layer is decorative and removes itself.
+// Coins fly to the wallet. The layer is decorative and removes itself.
 export function burst(n = 12) {
   if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   const to = $('#balance').getBoundingClientRect(),
@@ -45,8 +45,7 @@ export function burst(n = 12) {
   for (let i = 0; i < n; i++) {
     const e = document.createElement('i');
     e.className = 'spark';
-    e.textContent = '✦';
-    e.style.color = ['#ffd23e', '#ff7a59', '#37e0c4', '#fff3b8'][i % 4];
+    e.textContent = '₹';
     document.body.append(e);
     const a = i * 2.4,
       r = 50 + (i % 5) * 22,

@@ -128,7 +128,7 @@ export function gate(p, id) {
   if (id && !p.shops[id - 1].ceo) return 'Appoint a CEO for ' + venues[id - 1].name;
   if (level(p) < v.level) return 'Serve ' + ordersLeft(p, v.level) + ' more orders';
   if (p.skill < v.skill) return 'Train to skill ' + v.skill;
-  if (p.sales < v.sales) return 'Sell ✦' + (v.sales - p.sales) + ' more';
+  if (p.sales < v.sales) return 'Sell ₹' + (v.sales - p.sales) + ' more';
   return '';
 }
 export function quote(p, s, key, index) {

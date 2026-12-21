@@ -1,9 +1,22 @@
 export const T = THREE,
   $ = (q) => document.querySelector(q);
 
-export const renderer = new T.WebGLRenderer({ canvas: $('canvas'), antialias: true, alpha: false });
+export const renderer = new T.WebGLRenderer({
+  canvas: $('canvas'),
+  antialias: true,
+  alpha: false,
+  powerPreference: 'high-performance',
+});
 
-renderer.setPixelRatio(Math.min(devicePixelRatio, 1.36));
+// Slow phones build rounder shapes from fewer faces. Set before the first model.
+export const detail = { ball: [12, 9], round: 18 };
+
+// Hidden people and vehicles need no new positions. They get one when shown,
+// because every object refreshes its own matrix as soon as it is visited.
+const place = T.Object3D.prototype.updateMatrixWorld;
+T.Object3D.prototype.updateMatrixWorld = function (force) {
+  if (this.visible) place.call(this, force);
+};
 
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
@@ -78,11 +91,11 @@ export function box(p, c, x, y, z, a, b, d) {
 }
 
 export function oval(p, c, x, y, z, a, b, d = a) {
-  return shape(p, (geo.o ??= new T.SphereGeometry(1, 12, 9)), c, x, y, z, a, b, d);
+  return shape(p, (geo.o ??= new T.SphereGeometry(1, ...detail.ball)), c, x, y, z, a, b, d);
 }
 
 export function cyl(p, c, x, y, z, r, h, t = 1) {
-  return shape(p, (geo['c' + t] ??= new T.CylinderGeometry(t, 1, 1, 18)), c, x, y, z, r, h, r);
+  return shape(p, (geo['c' + t] ??= new T.CylinderGeometry(t, 1, 1, detail.round)), c, x, y, z, r, h, r);
 }
 
 export function surface(name, w, h, draw) {
@@ -151,29 +164,76 @@ export function sign(p, txt, x, y, z, w, h) {
   shape(p, geo.p, m, x, y, z, w, h, 1).rotation.x = -0.42;
 }
 
+// Merge a group into one mesh per material. Cafés have thousands of parts, so
+// this writes straight into arrays of the final size.
+const local = new T.Matrix4(),
+  turned = new T.Matrix3();
 export function bake(root) {
   root.updateWorldMatrix(true, true);
-  let inv = root.matrixWorld.clone().invert(),
+  const inv = root.matrixWorld.clone().invert(),
     sets = new Map();
   root.traverse((o) => {
     if (!o.isMesh) return;
-    let m = o.material,
+    const m = o.material,
       key = m.map ? m : m.metalness ? 'metal' : 'paint';
-    if (!sets.has(key)) sets.set(key, { position: [], normal: [], uv: [], color: [], index: [] });
-    let out = sets.get(key),
-      g = o.geometry.clone().applyMatrix4(inv.clone().multiply(o.matrixWorld)),
-      start = out.position.length / 3;
-    for (let k of ['position', 'normal', 'uv']) out[k].push(...g.attributes[k].array);
-    for (let i = 0; i < g.attributes.position.count; i++)
-      out.color.push(m.color.r, m.color.g, m.color.b);
-    for (let i of g.index.array) out.index.push(i + start);
+    let set = sets.get(key);
+    if (!set) sets.set(key, (set = { parts: [], points: 0, corners: 0 }));
+    set.parts.push(o);
+    set.points += o.geometry.attributes.position.count;
+    set.corners += o.geometry.index.count;
   });
+  const merged = [];
+  for (const [key, set] of sets) {
+    const n = set.points,
+      position = new Float32Array(3 * n),
+      normal = new Float32Array(3 * n),
+      color = new Float32Array(3 * n),
+      uv = new Float32Array(2 * n),
+      index = n > 65535 ? new Uint32Array(set.corners) : new Uint16Array(set.corners);
+    let at = 0,
+      corner = 0;
+    for (const o of set.parts) {
+      const { attributes: from, index: order } = o.geometry,
+        p = from.position.array,
+        q = from.normal.array,
+        count = from.position.count,
+        e = local.multiplyMatrices(inv, o.matrixWorld).elements,
+        f = turned.getNormalMatrix(local).elements,
+        { r, g, b } = o.material.color;
+      for (let i = 0; i < 3 * count; i += 3) {
+        const x = p[i],
+          y = p[i + 1],
+          z = p[i + 2],
+          u = q[i],
+          v = q[i + 1],
+          w = q[i + 2],
+          t = 3 * at + i;
+        position[t] = e[0] * x + e[4] * y + e[8] * z + e[12];
+        position[t + 1] = e[1] * x + e[5] * y + e[9] * z + e[13];
+        position[t + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+        const a = f[0] * u + f[3] * v + f[6] * w,
+          c = f[1] * u + f[4] * v + f[7] * w,
+          d = f[2] * u + f[5] * v + f[8] * w,
+          s = 1 / (Math.sqrt(a * a + c * c + d * d) || 1);
+        normal[t] = a * s;
+        normal[t + 1] = c * s;
+        normal[t + 2] = d * s;
+        color[t] = r;
+        color[t + 1] = g;
+        color[t + 2] = b;
+      }
+      uv.set(from.uv.array, 2 * at);
+      for (let i = 0; i < order.count; i++) index[corner++] = order.array[i] + at;
+      at += count;
+    }
+    merged.push([key, { position, normal, uv, color }, index]);
+  }
   root.clear();
-  for (let [key, data] of sets) {
+  for (const [key, data, index] of merged) {
     let g = new T.BufferGeometry();
-    g.setIndex(data.index);
+    g.setIndex(new T.BufferAttribute(index, 1));
     for (let k of ['position', 'normal', 'uv', 'color'])
-      g.setAttribute(k, new T.Float32BufferAttribute(data[k], k === 'uv' ? 2 : 3));
+      g.setAttribute(k, new T.BufferAttribute(data[k], k === 'uv' ? 2 : 3));
     let m =
       typeof key === 'string'
         ? (mats[key] ??= new T.MeshStandardMaterial({
@@ -197,7 +257,11 @@ export function dispose(root) {
   root.removeFromParent();
 }
 
+// A resized or restored canvas is blank until the next drawing.
+export const canvasState = { stale: false };
+renderer.domElement.addEventListener('webglcontextrestored', () => (canvasState.stale = true));
 export function resize() {
+  canvasState.stale = true;
   const ratio = innerWidth / innerHeight;
   camera.aspect = ratio;
   camera.updateProjectionMatrix();

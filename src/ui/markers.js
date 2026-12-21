@@ -236,7 +236,7 @@ export function drawMarkers(sim) {
           'Toggle VIP priority for ' + v.name,
         );
       if (ui.mode !== 'land' && g.paid && sim.time - g.received < 1.45)
-        pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+✦' + g.paid);
+        pin('pay-' + g.id, 'pay-pin', g, 2.28 + (sim.time - g.received) * 0.62, '+₹' + g.paid);
     }
   }
   for (const [id, el] of pins)

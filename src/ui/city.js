@@ -143,7 +143,7 @@ function site(m, i) {
       if (develop(p, i, free)) visitSite(m, i);
       else
         notify(
-          p.till ? 'Collect your till or earn more Stars' : 'Need ' + money(d.cost - p.cash) + ' more',
+          p.till ? 'Collect your till or earn more money' : 'Need ' + money(d.cost - p.cash) + ' more',
         );
     },
     'wide hot',
@@ -193,7 +193,7 @@ export function operations(m, page) {
         else
           notify(
             p.till
-              ? 'Collect your till or earn more Stars'
+              ? 'Collect your till or earn more money'
               : 'Need ' + money(next.cost - p.cash) + ' more',
           );
       },

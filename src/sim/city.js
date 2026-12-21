@@ -42,7 +42,7 @@ export function tradeLock(p, type, free = false) {
   if (c.voyage) return 'Ship at sea';
   if (type === 'import') {
     if (c.spices + t.sacks > 12) return 'Export to clear storage';
-    if (!free && p.cash < t.importCost) return 'Collect more Stars';
+    if (!free && p.cash < t.importCost) return 'Collect more money';
   } else if (type === 'export') {
     if (c.spices < t.spices) return 'Import spices first';
     if (c.crates < t.crates) return 'Crates · ' + c.crates + ' / ' + t.crates;

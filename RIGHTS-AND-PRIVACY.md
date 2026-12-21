@@ -1,4 +1,4 @@
-# Rights and privacy review · test build 0.21
+# Rights and privacy review · test build 0.22
 
 ## Asset record
 
@@ -18,7 +18,7 @@ The bundled third-party runtime is [Three.js 0.160.1](https://www.npmjs.com/pack
 
 The city ledger stores CEO selections, project progress, cargo and remaining voyage time in the same local save as restaurant progress. It adds no network service or permission.
 
-The game stores plot ownership, partial grid payments, construction deadlines, cleanup and tutorial progress, VIP order counts, owner-served order counts, plated meals and server hires, restaurant progression, table layouts, equipment, skills, staffing, sales, food inventory, ingredient purchases, sound preference and local timestamps on this device under `tawa.property.3`. When the new key is absent, the game can import a legacy `tawa.estate.2` or `tawa.local.1` save. Legacy keys remain until the player erases local progress or clears site or app data. Developer tests use temporary progress in memory. It also saves daily goal counts, the date of the last goal set, stamps, medals, city rank and the sound level. It also saves play time, refit counts, VIP priority, the current day or night and its elapsed time, spills, campaigns, washroom visits and beach bookings. The game awards no income while closed. Use Pause → Erase local progress → Delete permanently to replace the current save with a fresh one. Clearing browser site data or application storage also removes the save.
+The game stores plot ownership, partial grid payments, construction deadlines, cleanup and tutorial progress, VIP order counts, owner-served order counts, plated meals and server hires, restaurant progression, table layouts, equipment, skills, staffing, sales, food inventory, ingredient purchases, sound and graphics preferences and local timestamps on this device under `tawa.property.3`. When the new key is absent, the game can import a legacy `tawa.estate.2` or `tawa.local.1` save. Legacy keys remain until the player erases local progress or clears site or app data. Developer tests use temporary progress in memory. It also saves daily goal counts, the date of the last goal set, stamps, medals, city rank and the sound level. It also saves play time, refit counts, VIP priority, the current day or night and its elapsed time, spills, campaigns, washroom visits and beach bookings. The game awards no income while closed. Use Pause → Erase local progress → Delete permanently to replace the current save with a fresh one. Clearing browser site data or application storage also removes the save.
 
 No account, analytics, crash reporting, ads, payment SDK or remote save is included. The APK declares no permissions and disables Android app backup. Its WebView maps a reserved HTTPS origin to bundled files and blocks network loading. The local browser test requested only bundled files. Android network behavior has not been instrumented on a device. Browser, OS, distribution service or future web hosting data practices are outside this code review.
 
@@ -36,4 +36,4 @@ The food meshes use original code and simple shapes. The following references in
 
 ## Preview features
 
-The new lighting, flame shader, city models and shoreline motion use local code. Cards are earned through in-game orders and saved on the device. Stars have no purchase or redemption flow. This version adds no ad SDK, account sign-in, tracking or network permission. Reassess the privacy disclosure and store requirements before adding any ad provider.
+The new lighting, flame shader, city models and shoreline motion use local code. Cards are earned through in-game orders and saved on the device. Game rupees have no purchase or redemption flow. This version adds no ad SDK, account sign-in, tracking or network permission. Reassess the privacy disclosure and store requirements before adding any ad provider.

@@ -78,12 +78,12 @@ export function hud(sim) {
   if (!s) {
     text('location', 'Tawa Courtyard');
     text('stage', (state.sandbox ? 'TEST · ' : '') + 'NEW BUSINESS');
-    text('balance', state.unlimited ? '✦ ∞' : money(p.cash));
+    text('balance', state.unlimited ? '₹ ∞' : money(p.cash));
     text('introStep', 'Your first café');
     text('introName', 'Buy your first plot');
     text(
       'introNote',
-      'Stars ✦ are earned in game. Your remaining 150 Stars cover the three opening steps.',
+      'Rupees ₹ are game money, earned by serving guests. Your remaining ₹150 covers the three opening steps.',
     );
     text('deal', 'Buy land · ' + (state.unlimited ? 'Free' : money(350)));
     return;
@@ -123,7 +123,7 @@ export function hud(sim) {
   text('goalCount', ready ? String(ready) : '');
   $('#goals').classList.toggle('hot', !!ready);
   $('#walk').hidden = !streetOpen(p) || ui.mode === 'walk';
-  text('balance', state.unlimited ? '✦ ∞' : compact(p.cash));
+  text('balance', state.unlimited ? '₹ ∞' : compact(p.cash));
   html('collect', icon('cash') + 'Collect ' + compact(p.till));
   $('#collect').classList.toggle('hot', !!p.till);
   html(
