@@ -1,5 +1,13 @@
 // Project order is also the stable index used by the operations ledger.
-export const office = { title: 'Founder’s office', x: 0, z: 82 };
+// The city is drawn on a plan and then built at this scale, so that a person
+// in street view sees full-size roads, pavements and floors. Plan positions
+// start at the city line, just past the high street.
+export const cityScale = 2,
+  cityLine = 52.5;
+export const cityX = (x) => x * cityScale;
+export const cityZ = (z) => cityLine + (z - cityLine) * cityScale;
+export const onStreet = (d) => ({ ...d, x: cityX(d.x), z: cityZ(d.z) });
+export const office = onStreet({ title: 'Founder’s office', x: 0, z: 82 });
 export const districts = [
   {
     title: 'Harbour Homes',
@@ -61,7 +69,7 @@ export const districts = [
     yield: 380,
     detail: 'Open the international terminal. Earn another ₹550 on every export.',
   },
-];
+].map((d, i) => (i === 2 ? d : onStreet(d)));
 export const executives = [
   ['Neha', 'Arun'],
   ['Meera', 'Yash'],
@@ -109,6 +117,6 @@ export function buildLock(p) {
 }
 export const activeSite = (c) => (c.built > c.leads.length ? c.built - 1 : c.built);
 export function cityCentre(index) {
-  if (index === 5) return { x: 0, z: 105 };
+  if (index === 5) return onStreet({ x: 0, z: 105 });
   return districts[index] || office;
 }

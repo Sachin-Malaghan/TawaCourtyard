@@ -82,19 +82,23 @@ export function tower(p, x, z, n, height) {
   cyl(g, steel, 0.42, h + 2, 0, 0.063, 2);
   oval(g, red, 0.42, h + 3.03, 0, 0.13, 0.15);
 }
-export function bazaar(p) {
-  for (const [i, x] of [-5, 0, 5].entries()) {
-    block(p, x, -3, i + 1, 2);
+// Stall positions on the plan. The stalls are small enough for people.
+export const stalls = [-6, -3.6, -1.2, 1.2, 3.6, 6];
+export function bazaar(root) {
+  for (const [i, x] of [-5, 0, 5].entries()) block(root, x, -3, i + 1, 2);
+  for (const [i, at] of stalls.entries()) {
+    const p = group(root, at, 0, 1.6);
+    p.scale.setScalar(0.56);
     for (let j = -3; j <= 3; j++)
-      box(p, j % 2 ? white : [red, mint, sun][i], x + j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x =
+      box(p, j % 2 ? white : [red, mint, sun][i % 3], j * 0.52, 2.41, 2.7, 0.52, 0.19, 2.9).rotation.x =
         0.2;
-    for (const side of [-1, 1]) cyl(p, wood, x + side * 1.62, 1.07, 3.82, 0.075, 2.14);
-    box(p, wood, x, 0.4, 3.38, 3.43, 0.83, 1.16);
+    for (const side of [-1, 1]) cyl(p, wood, side * 1.62, 1.07, 3.82, 0.075, 2.14);
+    box(p, wood, 0, 0.4, 3.38, 3.43, 0.83, 1.16);
     for (let k = -3; k <= 3; k++)
       for (let r = -1; r <= 1; r++)
-        oval(p, [sun, 0x69bc44, red][(k + 3) % 3], x + k * 0.43, 0.94, 3.38 + r * 0.32, 0.21, 0.19);
+        oval(p, [sun, 0x69bc44, red][(k + i + 3) % 3], k * 0.43, 0.92, 3.38 + r * 0.32, 0.15, 0.14);
   }
-  sign(p, 'MARKET ROW', 0, 3.18, 3.3, 5, 1.08);
+  sign(root, 'MARKET ROW', 0, 3.6, -0.55, 5, 1.08);
 }
 function seat(p, x, z, dir) {
   box(p, navy, x, 0.45, z, 0.68, 0.19, 0.64);

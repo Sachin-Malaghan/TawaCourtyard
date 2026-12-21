@@ -1,11 +1,11 @@
 {
   "name": "tawa-courtyard",
   "private": true,
-  "version": "0.22.0",
+  "version": "0.23.0",
   "description": "An offline café and estate management game",
   "scripts": {
     "build": "node build.cjs",
-    "test": "node tests/trade.cjs && node tests/engagement.cjs && node tests/engagement-view.cjs && node tests/metropolis.cjs && node tests/city.cjs && node tests/rewards-view.cjs && node tests/operations.cjs && node tests/first-shift.cjs && node tests/completions.cjs && node tests/projects.cjs && node tests/gameplay.cjs && node tests/flow.cjs && node tests/free-movement.cjs && node tests/day-night.cjs && node tests/slow-phone.cjs && node tests/mixed-tables.cjs && node tests/upkeep.cjs && node tests/upkeep-view.cjs && node tests/requirements.cjs && node tests/requirements-view.cjs && node tests/pantry.cjs && node tests/pantry-view.cjs && node tests/street.cjs && node tests/grid-touch.cjs && node tests/land-view.cjs && node tests/inspection.cjs && node tests/mobile.cjs && node tests/resort.cjs && node tests/resort-view.cjs",
+    "test": "node tests/trade.cjs && node tests/engagement.cjs && node tests/engagement-view.cjs && node tests/metropolis.cjs && node tests/city.cjs && node tests/rewards-view.cjs && node tests/operations.cjs && node tests/first-shift.cjs && node tests/completions.cjs && node tests/projects.cjs && node tests/gameplay.cjs && node tests/flow.cjs && node tests/free-movement.cjs && node tests/day-night.cjs && node tests/buttons.cjs && node tests/roam.cjs && node tests/slow-phone.cjs && node tests/mixed-tables.cjs && node tests/upkeep.cjs && node tests/upkeep-view.cjs && node tests/requirements.cjs && node tests/requirements-view.cjs && node tests/pantry.cjs && node tests/pantry-view.cjs && node tests/street.cjs && node tests/grid-touch.cjs && node tests/land-view.cjs && node tests/inspection.cjs && node tests/mobile.cjs && node tests/resort.cjs && node tests/resort-view.cjs",
     "format": "prettier --write src tests build.cjs"
   },
   "devDependencies": {

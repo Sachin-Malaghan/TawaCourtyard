@@ -454,10 +454,16 @@ export function draw(sim, dt) {
   }
   const street = ui.mode === 'walk';
   if (p.shops.length)
-    walking(street ? ui.walker : sim.player, venues[0], p.shops[0], dt, street ? [] : p.bag);
+    walking(
+      street || ui.away ? ui.walker : sim.player,
+      venues[0],
+      p.shops[0],
+      dt,
+      street || ui.away ? [] : p.bag,
+    );
   // Distance haze closes the horizon that only the street camera can see.
-  scene.fog.near = street ? 55 : 400;
-  scene.fog.far = street ? 175 : 500;
+  scene.fog.near = street ? 90 : 400;
+  scene.fog.far = street ? 290 : 500;
   scene.fog.color.copy(scene.background);
   for (const list of models.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
   const c = sim.shifts[0]?.courier ?? { phase: 'away', x: 0 };
@@ -477,8 +483,8 @@ export function draw(sim, dt) {
     z = visuals.cameraTarget.y;
   sun.position.set(x - 10, 26, z + 13);
   sun.target.position.set(x, 0, z);
-  const urban = ui.mode === 'city' && visuals.radius < 96;
-  const span = urban ? Math.min(44, Math.max(20, visuals.radius * 0.59)) : 19;
+  const urban = ui.mode === 'city' && visuals.radius < 130;
+  const span = urban ? Math.min(70, Math.max(20, visuals.radius * 0.59)) : 19;
   const sc = sun.shadow.camera;
   if (sc.right !== span) {
     Object.assign(sc, { left: -span, right: span, top: span, bottom: -span });

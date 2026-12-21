@@ -78,7 +78,7 @@ for (let built = 0; built <= 6; built++) {
     ]) {
       const u = x + a,
         v = z + b;
-      if (v < 41 || seen.has(id(u, v)) || !g.strollable(sim, blocks, u, v)) continue;
+      if (v < -24 || seen.has(id(u, v)) || !g.strollable(sim, blocks, u, v)) continue;
       seen.add(id(u, v));
       queue.push([u, v]);
     }

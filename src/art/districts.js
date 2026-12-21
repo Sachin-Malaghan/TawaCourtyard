@@ -3,7 +3,7 @@ import { tree, white, navy, blue, mint, sun, red, headquarters, block, tower, ba
 import { buildPort } from './port.js';
 import { metro, terminal } from './transit.js';
 import { vehicle } from './vehicles.js';
-import { cafeCount, districts } from '../content/districts.js';
+import { cafeCount, districts, cityScale, cityLine, cityZ } from '../content/districts.js';
 import { visuals, interfaceState as ui } from '../core/session.js';
 import { person } from './people.js';
 import { club } from '../core/engagement.js';
@@ -13,8 +13,6 @@ const road = 0x394559,
   grass = 0x8bdc4f;
 function streets(p) {
   box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
-  box(p, road, -52, -0.16, 24, 5, 0.26, 62);
-  for (let j = -2; j <= 20; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
   for (let i = -2; i <= 2; i++) {
     const x = i * 21;
     for (const z of [55, 73, 91]) {
@@ -29,6 +27,12 @@ function streets(p) {
       for (const z of [64, 82])
         for (let j = -2; j <= 2; j++) box(p, white, x + 10.5, -0.054, z + 2.37 * j, 0.097, 0.021, 1.18);
   }
+}
+// The harbour road joins the port to the high street at the size of both.
+function harbourRoad(p) {
+  box(p, road, -52, -0.16, 24, 7, 0.26, 62);
+  for (let j = -2; j <= 20; j++) box(p, white, -52, -0.01, j * 2.55, 0.113, 0.022, 1.18);
+  for (const side of [-1, 1]) box(p, 0xbcc5bd, -52 + side * 4.9, -0.1, 24, 2.8, 0.24, 41);
 }
 function plaza(g) {
   box(g, grass, 0, 0.035, 0, 15.6, 0.058, 11.85);
@@ -69,10 +73,17 @@ function residences(g, i) {
   }
 }
 function campus(root, phase, staff) {
-  const p = group(root),
-    moving = group(root),
+  const town = group(root, 0, 0, cityLine * (1 - cityScale));
+  town.scale.setScalar(cityScale);
+  const p = group(town),
+    moving = group(town),
+    // People and cars keep their own size.
+    street = group(root),
     steps = [];
   streets(p);
+  const link = group(root);
+  harbourRoad(link);
+  bake(link);
   for (const i of [-2, -1, 0, 1, 2])
     for (const z of [64, 82]) {
       const g = group(p, i * 21, 0, z);
@@ -82,8 +93,14 @@ function campus(root, phase, staff) {
         cyl(g, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
         box(g, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
       }
-      if (i === 0 && z === 82 && staff) headquarters(group(root, 0, 0, z), staff);
-      else if (i === -1 && z === 82 && phase >= 1) residences(g, 2);
+      if (i === 0 && z === 82 && staff) {
+        // The open office stands in front of its own tower.
+        const office = group(town, 0, 0.02, z + 2.4);
+        office.scale.setScalar(1 / cityScale);
+        headquarters(office, staff);
+        tower(g, 0, -3.4, 0, 9);
+        for (const side of [-1, 1]) block(g, side * 5.2, -3.4, side + 2, 3);
+      } else if (i === -1 && z === 82 && phase >= 1) residences(g, 2);
       else if (i === 1 && z === 82 && phase >= 2) bazaar(g);
       else if (i === 0 && z === 64 && phase >= 4) bank(g);
       else if (i === 1 && z === 64 && phase >= 5) station(g);
@@ -107,14 +124,14 @@ function campus(root, phase, staff) {
   }
   bake(p);
   // Residents keep to the kerbs of the two avenues.
-  for (let j = 0; j < 10; j++) {
-    const g = person(moving, j + 2),
+  for (let j = 0; j < 16; j++) {
+    const g = person(street, j + 2),
       dir = j % 2 ? 1 : -1,
-      z = [57.6, 70.3, 75.6, 88.4][j % 4];
+      z = cityZ([57.6, 70.3, 75.6, 88.4][j % 4]);
     g.rotation.y = (dir * Math.PI) / 2;
     steps.push((t, dt) => {
-      const x = dir * (((t * 1.4 + j * 10.4) % 100) - 50);
-      g.visible = visuals.radius < 45;
+      const x = dir * (((t * 1.4 + j * 12.4) % 200) - 100);
+      g.visible = visuals.radius < 60;
       if (!g.visible) return;
       g.position.set(x, 0, z);
       g.gait = 0.86;
@@ -124,19 +141,18 @@ function campus(root, phase, staff) {
   }
   const cars = [];
   for (let j = 0; j < 20; j++) {
-    const { g, axles, radius, coach } = vehicle(moving, j % 8);
+    const { g, axles, radius, coach } = vehicle(street, j % 8);
     const dir = j % 2 ? 1 : -1,
-      speed = 4 + (j % 2) * 0.47;
-    g.scale.setScalar(0.72);
+      speed = 7 + (j % 2) * 0.8;
     g.rotation.y = dir === 1 ? 0 : Math.PI;
-    const car = { dir, speed, delay: 0, half: coach ? 2.9 : 1.7, x: 99, z: 0 };
+    const car = { dir, speed, delay: 0, half: coach ? 3.9 : 2.2, x: 99, z: 0 };
     cars.push(car);
     steps.push((t) => {
       const run = t * speed - car.delay;
-      car.x = dir * (((((run + Math.floor(j / 4) * 21.6 + (j % 4) * 8) % 108) + 108) % 108) - 54);
-      car.z = (j % 4 < 2 ? 73 : 55) + dir * 1.02;
-      g.position.set(car.x, -0.06, car.z);
-      for (const a of axles) a.rotation.z = -run / (radius * 0.72);
+      car.x = dir * (((((run + Math.floor(j / 4) * 43.2 + (j % 4) * 16) % 216) + 216) % 216) - 108);
+      car.z = cityZ(j % 4 < 2 ? 73 : 55) + dir * 2.2;
+      g.position.set(car.x, -0.15, car.z);
+      for (const a of axles) a.rotation.z = -run / radius;
     });
   }
   steps.push((t, dt) => yieldTraffic(cars, ui.mode === 'walk' && ui.walker, dt));
@@ -146,7 +162,7 @@ let stamp, city, port, steps, rings;
 function visits(world, p, t) {
   rings ??= districts.map(() => {
     const m = new T.Mesh(
-      new T.RingGeometry(0.95, 1.35, 36),
+      new T.RingGeometry(1.5, 2, 36),
       new T.MeshBasicMaterial({ color: 0xffc628, side: T.DoubleSide }),
     );
     m.rotation.x = -Math.PI / 2;
@@ -174,7 +190,7 @@ export function drawCity(world, sim, dt) {
   }
   const { x, y: z } = visuals.cameraTarget;
   // The low street camera looks along the ground, far past its target.
-  const range = ui.mode === 'walk' ? 160 : visuals.radius * 1.35;
+  const range = ui.mode === 'walk' ? 260 : visuals.radius * 1.35;
   visits(world, p, sim.time);
   city.visible = z + range > 48 || x - range < -46;
   if (city.visible) for (const step of steps) step(sim.time, dt);

@@ -1,9 +1,9 @@
 import { cafeLevel, refinements, refinable } from '../content/expansion.js';
 import { openingPlan } from '../content/opening.js';
-import { isOpen, balanceDue, openingStep } from '../content/opening.js';
+import { isOpen, balanceDue, openingStep, recruiting } from '../content/opening.js';
 import { venues, rank, fixtureInfo, maxRank } from '../content/venues.js';
 import { firstAt, seatAt, tableWidth, fixturesAt, materialName } from '../content/layouts.js';
-import { durationText, secondsFor, clearing } from '../content/projects.js';
+import { durationText, secondsFor, clearing, crews, crewPrice, crewTime } from '../content/projects.js';
 import { upgradeNeeds } from '../core/requirements.js';
 import { checklist } from './needs.js';
 import { extras, restoring, refitting } from '../content/expansion.js';
@@ -42,8 +42,12 @@ export function pickFixture(p, s, x, z) {
 }
 
 // The beach project under a tap: the next one to build in that part of the sand.
-export function coastAt(s, x) {
+export function coastAt(s, x, z) {
   if (!s?.beach) return 'beach';
+  if (z < -20.5) return x > 14 ? 'lighthouse' : x > 9.5 ? 'pier' : x > -9 ? 'floating' : 'boats';
+  if (x > 32) return 'kiosk';
+  if (x < -10.5 && x > -18) return 'boats';
+  if (x > 10.5 && x < 13.5) return 'pier';
   if (x < -18) return s.poolPlot ? 'pool' : 'poolPlot';
   return x > 13 ? 'lodge' : 'terrace';
 }
@@ -119,7 +123,19 @@ export function itemPanel(m, item) {
   const q = quote(p, !isOpen(s) && r ? { ...s, step: openingPlan(s).length } : s, key, index);
   const can = !!job && (!table || r || canPlace(s, index));
   const amount = job ? balanceDue(s, job) : q.cost;
-  const seconds = free ? 0 : secondsFor(job || { id: s.id, key, index }, level(p));
+  const seconds = free ? 0 : secondsFor(job || { id: s.id, key, index, rank: r }, level(p), s);
+  const extra = free || recruiting(key) ? 0 : crews(s);
+  if (extra)
+    copy(
+      host,
+      extra +
+        (extra > 1 ? ' jobs are' : ' job is') +
+        ' already running here, so this one costs ' +
+        Math.round(100 * crewPrice * extra) +
+        '% more and takes ' +
+        Math.round(100 * crewTime * extra) +
+        '% longer.',
+    ).className = 'crew-note';
   const next = job?.refit
     ? 'Refit ' + (1 + refinements(s, key, index)) + ' · +3% base earnings'
     : (!person && materialName(v, key, r + 1)) || name;

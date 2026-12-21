@@ -12,6 +12,39 @@ export const coast = {
     23,
     -11.75,
   ],
+  kiosk: [
+    'Juice kiosk',
+    'Sell fresh juice at the east end of the sand.',
+    3200,
+    35.5,
+    -16.4,
+    35.5,
+    -12.6,
+  ],
+  pier: ['Timber pier', 'Build a walkway out over the water.', 5600, 11.8, -23, 11.8, -14.6],
+  boats: ['Boat rides', 'Add a jetty and rowing boats around the bay.', 6400, -14.5, -23, -14.5, -14],
+  floating: ['Floating restaurant', 'Serve dinner on a deck in the bay.', 9800, -1.4, -28, 11.8, -28],
+  lighthouse: [
+    'Lighthouse',
+    'Raise a lighthouse on its own island. Its beam turns at night.',
+    8200,
+    24.4,
+    -31,
+    11.8,
+    -31.5,
+  ],
+};
+// Each project opens after another one, and gives [seconds per visit, income].
+export const coastAfter = {
+  terrace: 'beach',
+  poolPlot: 'terrace',
+  pool: 'poolPlot',
+  lodge: 'terrace',
+  kiosk: 'terrace',
+  pier: 'terrace',
+  boats: 'pier',
+  floating: 'boats',
+  lighthouse: 'pier',
 };
 export const coastKeys = Object.keys(coast);
 export const extras = {
@@ -68,7 +101,7 @@ export function expansionLock(p, s, key, r, i, refit) {
     if (s.id !== 0) return 'Visit Tawa House';
     if (p.shops.length < 6 || p.shops.some((x) => !x.cooks || !x.server || cafeLevel(x) < 3))
       return '6 cafés at level 3 with servers';
-    const requires = { terrace: 'beach', poolPlot: 'terrace', pool: 'poolPlot', lodge: 'terrace' }[key];
+    const requires = coastAfter[key];
     if (requires && !s[requires]) return coast[requires][0] + ' first';
   }
   return '';

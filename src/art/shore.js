@@ -17,6 +17,7 @@ import {
 import { person } from './people.js';
 import { runtime, visuals } from '../core/session.js';
 import { meal } from './kitchen.js';
+import { boat, boards, bush, drawHarbour, fence, lifeRing, rock } from './harbour.js';
 
 // One animated surface for the shallows and open water. No texture downloads.
 const uniforms = { clock: { value: 0 }, night: { value: 0 } };
@@ -34,15 +35,23 @@ function sea(p) {
  float x=world.x,z=world.y,t=clock;
  float d=-z-20.5+0.37*sin(.7*x+t)+0.55*sin(.18*x-t*.63)+.39*cos(t*1.4);
  if(d<0.0)discard;
- float r=sin(x*2.3+z*7.0+t)+sin(z*4.6-t*2.1+x*.39)+cos(x*3.0+sin(z*9.0-t));
- float wave=sin(d*2.7+.24*r+t*2.);
- float foam=1.-smoothstep(.10,.65,d-.12*r);
- foam+=.32*smoothstep(.81,1.,wave)*exp(-d*.21);
- vec3 blue=mix(vec3(.19,.88,.81),vec3(.024,.36,.62),smoothstep(0.,17.,d));
- blue+=.021*r+.033*wave;
+ // Broad, soft swells with drawn highlights, like a painted sea.
+ float bend=1.3*sin(z*.31+t*.4)+.6*sin(x*.21-t*.2);
+ float c=sin(x*.62+bend)+sin(z*1.15-t*.8+1.2*sin(x*.33+t*.15));
+ float c2=sin(x*1.45-t*.5+1.4*sin(z*.8+t*.3))+sin(z*2.3+t*.9+sin(x*.9));
+ float edge=.22*sin(x*1.7+t*.6)+.16*sin(x*3.9-t);
+ float foam=1.-smoothstep(.28,.62,d+edge);
+ float second=d-2.1-.5*sin(t*.7+x*.12)+edge;
+ foam+=.62*(1.-smoothstep(.06,.24,abs(second)));
+ vec3 blue=mix(vec3(.66,.95,.84),vec3(.21,.86,.83),smoothstep(.3,4.,d));
+ blue=mix(blue,vec3(.05,.67,.80),smoothstep(4.,19.,d));
+ blue=mix(blue,vec3(.03,.50,.74),smoothstep(22.,75.,d));
+ blue+=.026*c;
+ float far=1.-smoothstep(24.,70.,d);
+ blue=mix(blue,vec3(.72,.98,.95),far*(.34*smoothstep(1.52,1.72,c)*step(1.2,d)+.2*smoothstep(1.66,1.84,c2)));
  blue=mix(blue,vec3(.016,.10,.24)+blue*.23,night);
- vec3 crest=mix(vec3(.94,1.,.97),vec3(.5,.86,.98),night);
- gl_FragColor=vec4(mix(blue,crest,clamp(foam+smoothstep(2.42,2.96,r),0.,1.)),1.);
+ vec3 crest=mix(vec3(1.,1.,.98),vec3(.5,.86,.98),night);
+ gl_FragColor=vec4(mix(blue,crest,clamp(foam,0.,1.)),1.);
  }`,
     }),
   );
@@ -91,7 +100,7 @@ function palm(p, x, z, h) {
   for (let j = 0; j < 9; j++)
     cyl(
       p,
-      j % 2 ? 0x94502a : 0xac713a,
+      j % 2 ? 0xa8673a : 0xc98a4f,
       x + j * 0.055,
       (h * (j + 0.5)) / 9,
       z,
@@ -107,7 +116,7 @@ function palm(p, x, z, h) {
     for (let k = 0; k < 3; k++) {
       oval(
         stem,
-        [0x1c6552, 0x379653, 0x5caa4c][j % 3],
+        [0x2f8f4e, 0x55b84c, 0x86d052][j % 3],
         0.42 + k * 0.69,
         0.21 - 0.22 * k * k,
         0,
@@ -119,9 +128,10 @@ function palm(p, x, z, h) {
   }
   for (let j = -1; j <= 1; j++) oval(crown, 0x794225, j * 0.21, -0.17, 0.22, 0.165, 0.2);
 }
-function guest(p, id, x, z, mode) {
+function guest(p, id, x, z, mode, turn = 0) {
   const g = person(p, id);
   g.position.set(x, 0, z);
+  g.rotation.y = turn;
   g.lower = 1;
   g.sit(true);
   g.waiting = mode !== 'eat';
@@ -132,10 +142,7 @@ function guest(p, id, x, z, mode) {
 
   people.push({ g, x, z, mode, id });
 }
-function deck(p, x, z, w, d) {
-  box(p, timber, x, 0.018, z, w, 0.124, d);
-  for (let i = 0; i < w; i++) box(p, 0x8a5838, x - w / 2 + i, 0.082, z, 0.019, 0.008, d);
-}
+const deck = boards;
 function terrace(parent) {
   const p = group(parent);
   for (const x of [-9, -3, 3, 9]) {
@@ -162,6 +169,7 @@ function terrace(parent) {
       if (x * side < 0) guest(parent, (x + 11) % 12, u, -18.88, 'rest');
     }
   }
+  for (const a of [-1, 1]) fence(p, a * 6, -12.72, 8.2);
   for (let j = -12; j <= 12; j += 6) lamp(p, j, 2.4, -16.69);
   for (let n = -11; n < 12; n++) {
     const y = 2.54 - 0.58 * Math.abs(Math.sin((n * Math.PI) / 6));
@@ -176,15 +184,19 @@ function terrace(parent) {
 function hotel(p) {
   for (let x = 16; x <= 30; x += 7) {
     deck(p, x, -15.76, 6, 6);
-    box(p, 0xd79c60, x, 1.47, -16.2, 5.32, 2.86, 4.7);
+    box(p, 0xfff0d6, x, 1.47, -16.2, 5.32, 2.86, 4.7);
     for (let n = -3; n <= 3; n++) box(p, wood, x + n * 0.84, 1.51, -13.83, 0.096, 2.91, 0.14);
     for (const a of [-1, 1]) {
-      box(p, 0x184e54, x + a * 1.68, 1.56, -13.749, 1.53, 1.49, 0.122);
+      box(p, 0x2a7f8c, x + a * 1.68, 1.56, -13.749, 1.53, 1.49, 0.122);
       box(p, cream, x + a * 1.68, 1.56, -13.671, 0.052, 1.53, 0.08);
       for (let j = 0; j < 6; j++)
         box(
           p,
-          j % 2 ? 0x9e582c : 0xae6c34,
+          [
+            [0xff7d66, 0xf36a55],
+            [0x2bb5ad, 0x1fa39c],
+            [0xffc34a, 0xf4b238],
+          ][Math.round((x - 16) / 7)][j % 2],
           x + a * (0.32 + j * 0.547),
           4.32 - 0.301 * j,
           -16,
@@ -234,13 +246,63 @@ function pool(parent) {
       if (!j) guest(parent, x < -20 ? 4 : 7, x, z - 0.18, 'rest');
     }
 }
+// Green headlands, small islands and beach things around the free plots.
+function scenery(p) {
+  for (const a of [-1, 1]) {
+    if (a > 0) fence(p, 39.3, -15.4, 7, true);
+    for (const [x, z, r] of [
+      [50, -15, 9],
+      [62, -18, 11],
+      [75, -14, 9],
+    ]) {
+      if (a < 0) continue;
+      oval(p, 0xf6d69a, x, -0.7, z - 1, r * 1.12, 1, r * 0.72);
+      oval(p, 0x7cc651, x, -0.5, z, r, 1.5, r * 0.56);
+      oval(p, 0x93d45c, x - 2, 0, z + 1, r * 0.62, 1.6, r * 0.36);
+      palm(p, x + 2, z - 2, 6);
+      bush(p, x - 4, z + 1.5, 1.3, 0.6);
+      bush(p, x + 5, z + 1, 1, 0.3);
+      rock(p, x - r * 0.7, z - 5, 1.2);
+    }
+  }
+  for (const [x, z, r] of [
+    [-30, -74, 10],
+    [6, -84, 15],
+    [44, -70, 11],
+  ]) {
+    oval(p, 0xf6d69a, x, -0.4, z, r * 1.2, 0.9, r * 0.5);
+    oval(p, 0x7cc651, x, 0, z, r, 2.3, r * 0.4);
+    oval(p, 0x5cb04b, x + r * 0.25, 1, z - 1, r * 0.55, 3, r * 0.27);
+    palm(p, x - r * 0.4, z, 7);
+    palm(p, x + r * 0.5, z + 1, 6);
+  }
+  // A bucket, a sandcastle and shells.
+  cyl(p, 0xff6f59, 13.9, 0.2, -12.6, 0.3, 0.46, 1.25);
+  cyl(p, 0xffe3ab, 13.9, 0.44, -12.6, 0.33, 0.06);
+  cyl(p, 0x2f8fd8, 14, 0.62, -12.6, 0.035, 0.6).rotation.z = -0.3;
+  for (const [x, z, h] of [
+    [-12.6, -12.7, 0.5],
+    [-13.2, -12.5, 0.36],
+    [-12.2, -12.3, 0.36],
+  ]) {
+    cyl(p, 0xf3cd8b, x, h / 2, z, 0.3, h, 0.8);
+    cyl(p, 0xe9bd76, x, h + 0.13, z, 0.22, 0.28, 0.1);
+  }
+  for (let i = 0; i < 9; i++)
+    rock(p, 38 * Math.sin(i * 2.1 + 1), -19.7 - 0.3 * (i % 3), 0.2 + 0.07 * (i % 3));
+  // Two boats rest on the sand at the quiet ends.
+  const old = boat(p, 0x2f8fd8);
+  old.position.set(-36.6, 0.1, -18.6);
+  old.rotation.set(0, 0.5, 0.1);
+  lifeRing(p, 38.9, 0.55, -12.2, 0.2);
+}
 export function setupBeach(world) {
   const p = group(world);
-  box(p, 0xf6cd88, 0, -0.293, -15.4, 164, 0.42, 13.4);
+  box(p, 0xffe3ab, 0, -0.293, -15.4, 164, 0.42, 13.4);
   for (let j = 0; j < 230; j++)
     oval(
       p,
-      j % 3 ? 0xffdfa6 : 0xd4ac73,
+      j % 3 ? 0xfff0cb : 0xeac68c,
       Math.sin(j * 2.53) * 39,
       -0.082,
       -15.5 + 5.9 * Math.cos(j * 1.72),
@@ -248,18 +310,20 @@ export function setupBeach(world) {
       0.017,
       0.058,
     );
-  for (let x of [-38, -31, -14, -12, 12, 14, 32, 38])
+  for (let x of [-38, -33, -16.9, -11.3, 14.3, 32.6, 38.6])
     palm(p, x, -17.5 + Math.sin(x) * 1.76, 4.19 + 0.96 * Math.cos(x));
   for (let j = 0; j < 16; j++) {
     const g = person(world, j);
     walkers.push({ g, start: -39 + Math.floor(j / 2) * 10 + (j % 2) * 4, dir: j % 2 ? 1 : -1 });
   }
-  for (let a of [-1, 1])
+  {
     for (let i = 0; i < 3; i++) {
-      const x = a * (34 + i * 1.63);
+      const x = -34 - i * 1.63;
       box(p, i % 2 ? 0xff926c : 0xfff0b6, x, 0.01, -15.03, 0.97, 0.04, 2.04);
       for (let b of [-1, 1]) box(p, 0x128a87, x, 0.04, -15.03 + 0.79 * b, 0.97, 0.022, 0.096);
     }
+  }
+  scenery(p);
   for (let i = 0; i < 24; i++) {
     const x = 37 * Math.sin(i * 2.399),
       z = -19.4 + Math.sin(i * 1.137) * 0.4;
@@ -316,6 +380,7 @@ export function drawBeach(sim, dt) {
   blend(scene.background, 0x74d3f5, 0x15284b);
   warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
   warm.intensity = 22 * k;
+  drawHarbour(visuals.world, s, { lamp, palm, guest, dish: (p, i) => meal(p, i, 0) });
   for (const k in lots) lots[k].visible = !!s?.[k];
   lots.poolPlot.visible = lots.poolPlot.visible && !s?.pool;
   for (const { g, start, dir } of walkers) {

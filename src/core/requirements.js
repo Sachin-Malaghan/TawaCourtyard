@@ -9,7 +9,15 @@ import {
   maxRank,
   fixtureInfo,
 } from '../content/venues.js';
-import { busy, extras, coast, cafeLevel, refinable, nextRefit } from '../content/expansion.js';
+import {
+  busy,
+  extras,
+  coast,
+  coastAfter,
+  cafeLevel,
+  refinable,
+  nextRefit,
+} from '../content/expansion.js';
 import { isOpen, openingPlan, plotInProgress, helperOrders } from '../content/opening.js';
 import { districts, cafeCount } from '../content/districts.js';
 import { goals, dispatchOpen } from './economy.js';
@@ -128,7 +136,8 @@ export function districtNeeds(p, i) {
   }
   rows.push(
     row('Cafés with a CEO', cafeCount(p), d.cafes, 'Appoint CEOs for your cafés in City operations.', {
-      to: 'city',
+      to: p.shops.some((s) => !s.ceo) ? 'ceo' : 'land',
+      id: p.shops.findIndex((s) => !s.ceo) >= 0 ? p.shops.findIndex((s) => !s.ceo) : p.shops.length,
     }),
   );
   if (d.trades)
@@ -197,7 +206,7 @@ export function upgradeNeeds(p, s, key, index) {
       to: 'land',
       id: p.shops.length,
     });
-    const before = { terrace: 'beach', poolPlot: 'terrace', pool: 'poolPlot', lodge: 'terrace' }[key];
+    const before = coastAfter[key];
     if (before)
       add(coast[before][0], !!s[before], 1, 'Build this first.', {
         to: 'item',

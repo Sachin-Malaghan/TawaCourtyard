@@ -44,15 +44,29 @@ export function clearFloor(shop, x, z) {
   for (const b of shop.blocks) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return false;
   return true;
 }
+// The owner can stroll along finished piers and jetties.
+function overWater(s, x, z) {
+  if (s.pier && Math.abs(x - 11.8) < 0.85 && z > -33) return true;
+  if (s.boats && Math.abs(x + 14.5) < 0.7 && z > -27) return true;
+  if (s.floating && x > 4 && x < 11.8 && Math.abs(z + 28) < 0.7) return true;
+  return !!s.lighthouse && x > 11.8 && x < 20.4 && Math.abs(z + 31.5) < 0.7;
+}
 export function walkable(sim, x, z) {
   if (Math.abs(x) > 38.45 || z > 40.3) return false;
   if (z < -8) {
     const s = sim.p.shops[0];
-    if (!s?.beach || z < -19.6 || x < -34.5) return false;
-    if (z < -11 && x < -18 && !s.poolPlot) return false;
+    if (!s?.beach || x < -34.5) return false;
+    if (z < -19.6) return overWater(s, x, z);
+    if (s.kiosk && x > 33 && z < -14.6) return false;
     if (s.pool && x < -20.5 && x > -29.5 && z < -12 && z > -18) return false;
     if (s.lodge && x > 15 && x < 31 && z < -13.3) return false;
-    if (s.terrace && Math.abs(x) < 10 && z < -13) return false;
+    if (s.terrace && Math.abs(x) < 10.4) {
+      // Only the fence, tables and loungers are solid. The sand between is open.
+      if (Math.abs(z + 12.72) < 0.35 && Math.abs(x) > 1.6) return false;
+      const u = Math.abs(Math.abs(Math.abs(x) - 6) - 3);
+      if (u < 1.6 && z > -15.7 && z < -13.5) return false;
+      if (u < 1.6 && z < -17.1) return false;
+    }
     return true;
   }
   const v = originOf(x, z);
@@ -152,6 +166,6 @@ export function resetGrid(sim) {
     sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
     for (const w of sh.workers) w.path = null;
   }
-  sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -20.5, 159, 124);
+  sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -34.5, 159, 152);
   sim.player.path = null;
 }

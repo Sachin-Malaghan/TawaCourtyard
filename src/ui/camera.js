@@ -1,4 +1,5 @@
-import { districts, portOpen, cityCentre } from '../content/districts.js';
+import { coastAfter } from '../content/expansion.js';
+import { districts, portOpen, cityCentre, cityScale } from '../content/districts.js';
 import { pickFixture, coastAt } from './items.js';
 import { clearing } from '../content/projects.js';
 import { isOpen, openingStep } from '../content/opening.js';
@@ -15,7 +16,7 @@ import { venues, originOf, spot } from '../content/venues.js';
 import { hasLead } from '../core/economy.js';
 import { streetDown, streetMove, streetUp, streetRelease } from './street.js';
 import { clearDistance } from '../sim/stroll.js';
-import { visit, walkToJob, menu, target, follow, overview } from './menus.js';
+import { visit, walkToJob, menu, target, follow, findPlayer, overview } from './menus.js';
 import { routeTo } from '../sim/shift.js';
 import { distance } from '../sim/grid.js';
 
@@ -64,10 +65,14 @@ function streetCamera(sim, dt) {
   const k = 1 - Math.exp(-dt * 14);
   ct.x += (w.x - ct.x) * k;
   ct.y += (w.z - ct.y) * k;
+  // Inside a café the camera moves in and up, over the counters and awnings.
+  const room = originOf(ct.x, ct.y);
+  view.indoors =
+    (view.indoors ?? Number(!!room)) + (Number(!!room) - (view.indoors ?? 0)) * (1 - Math.exp(-dt * 5));
   const look = view.angle,
-    want = camera.aspect < 0.8 ? 9.4 : 7.4;
-  view.pitch = view.tilt;
-  const reach = clearDistance(w.blocks, ct.x, ct.y, look, want * Math.cos(view.pitch));
+    want = (camera.aspect < 0.8 ? 9.4 : 7.4) * (1 - 0.3 * view.indoors);
+  view.pitch = Math.max(view.tilt, 0.62 * view.indoors);
+  const reach = clearDistance(w.walls, ct.x, ct.y, look, want * Math.cos(view.pitch));
   const flat = Math.min(reach, (view.reach ?? reach) + dt * 9);
   view.reach = flat;
   view.radius = want;
@@ -83,7 +88,7 @@ export function cameraStep(sim, dt) {
   if (ui.mode === 'walk') return streetCamera(sim, dt);
   if (view.street) {
     view.street = false;
-    view.reach = undefined;
+    view.reach = view.indoors = undefined;
     yaw = 0;
   }
   if (!sim.p.shops.length) {
@@ -128,18 +133,15 @@ export function cameraStep(sim, dt) {
           ? player
           : ui.tracked;
   const a = camera.aspect;
+  // City views are framed on the plan and then scaled with the city.
+  const at = ui.tracked?.site,
+    pick = (whole, port, airport, towers, other) =>
+      at === 2
+        ? port
+        : cityScale * (at === -1 ? whole : at === 5 ? airport : at === 3 || at === 4 ? towers : other);
   const width = {
-    city:
-      ui.tracked?.site === -1
-        ? Math.min(63, 69 * a)
-        : ui.tracked?.site === 2
-          ? 29
-          : ui.tracked?.site === 5
-            ? 49
-            : ui.tracked?.site === 3 || ui.tracked?.site === 4
-              ? 24
-              : 17,
-    shore: Math.min(72, 42 * a),
+    city: pick(Math.min(63, 69 * a), 29, 49, 24, 17),
+    shore: Math.min(72, 52 * a),
     resort: 17,
     survey: 27,
     dining: 18,
@@ -151,16 +153,7 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
-    city:
-      ui.tracked?.site === -1
-        ? 54
-        : ui.tracked?.site === 2
-          ? 27
-          : ui.tracked?.site === 5
-            ? 33
-            : ui.tracked?.site === 3 || ui.tracked?.site === 4
-              ? 32
-              : 18,
+    city: pick(54, 27, 33, 32, 18),
     shore: 29,
     resort: 18,
     survey: 30,
@@ -195,7 +188,9 @@ export function cameraStep(sim, dt) {
           ? 0.436
           : ui.mode === 'restaurant'
             ? 1.01
-            : 0.758;
+            : ui.mode === 'shore'
+              ? 0.6
+              : 0.758;
   const k = view.radius ? 1 - Math.exp(-dt * 6.7) : 1;
   const r = span / (2 * Math.tan((camera.fov * Math.PI) / 360));
 
@@ -298,7 +293,9 @@ function tap(x, y) {
     const i =
       pos.z > 95 && Math.abs(pos.x) < 39
         ? 5
-        : districts.findIndex((d) => Math.abs(d.x - pos.x) < 9 && Math.abs(d.z - pos.z) < 8);
+        : districts.findIndex(
+            (d) => Math.abs(d.x - pos.x) < 9 * cityScale && Math.abs(d.z - pos.z) < 8 * cityScale,
+          );
     if ((i === 2 && c.built > 2) || (pos.x < -40 && pos.z < -9))
       menu('city', undefined, undefined, portOpen(c) ? 'trade' : undefined);
     else if (i >= 0 && i < c.built && i >= c.leads.length) menu('city', undefined, undefined, 6 + i);
@@ -313,9 +310,13 @@ function tap(x, y) {
     return;
   }
   if (pos.z < -9 && (ui.mode === 'land' || ui.mode === 'shore' || !sim.p.shops[0]?.beach)) {
-    const key = coastAt(sim.p.shops[0], pos.x);
-    if (sim.p.shops[0] && !sim.p.shops[0][key]) menu('item', 0, null, { key });
-    else menu('shore', 0);
+    const key = coastAt(sim.p.shops[0], pos.x, pos.z);
+    const s = sim.p.shops[0];
+    if (s && !s[key] && (!s.beach || s[coastAfter[key]])) menu('item', 0, null, { key });
+    else if (s?.beach && ui.mode === 'shore') {
+      follow();
+      routeTo(sim, pos);
+    } else menu('shore', 0);
     return;
   }
   const v = originOf(pos.x, pos.z);
@@ -390,10 +391,11 @@ function tap(x, y) {
   }
   if (clearing(sim.p.shops[0])) return;
   if (ui.mode !== 'follow') follow();
+  sim.crossing = pos.z > 40.5;
   routeTo(sim, pos);
 }
 export function wireCamera() {
-  $('#land').onclick = () => (ui.mode === 'follow' ? overview() : follow());
+  $('#land').onclick = () => (ui.mode === 'follow' ? overview() : findPlayer());
   const canvas = $('canvas');
   $('#resultMark').innerHTML = icon('check');
   $('#resultSkip').innerHTML = icon('close');
@@ -401,9 +403,10 @@ export function wireCamera() {
   let dismissTap = false;
   // The return button hands its finger to the canvas, so the same press that
   // brings the view back can keep dragging as the joystick.
-  $('#return').onclick = follow;
+  $('#return').onclick = findPlayer;
   $('#return').onpointerdown = (e) => {
     if (state.paused) return;
+    if (ui.away) return;
     release();
     follow();
     canvas.setPointerCapture(e.pointerId);
@@ -459,7 +462,11 @@ export function wireCamera() {
     }
     if (!drag || (distance(point, drag) < 7 && !drag.moved)) return;
     drag.moved = true;
-    if (ui.mode === 'land' || ui.mode === 'city') {
+    if (ui.mode === 'shore') {
+      const f = (view.radius * 0.83) / innerHeight;
+      ui.tracked.x = T.MathUtils.clamp(ui.tracked.x + (prev.x - point.x) * f, -34, 36);
+      ui.tracked.z = T.MathUtils.clamp(ui.tracked.z + (prev.z - point.z) * f, -36, -8);
+    } else if (ui.mode === 'land' || ui.mode === 'city') {
       const f = (view.radius * 0.83) / innerHeight,
         c = Math.cos(view.angle),
         s = Math.sin(view.angle);
@@ -467,8 +474,8 @@ export function wireCamera() {
         dz = (prev.z - point.z) * f;
       const city = ui.mode === 'city',
         pt = city ? ui.tracked : ui.pan;
-      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -68 : -38, city ? 52 : 38);
-      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 117 : 66);
+      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -108 : -38, city ? 104 : 38);
+      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 182 : 66);
       if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
     } else {
       if (!['follow', 'walk'].includes(ui.mode)) follow();

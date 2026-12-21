@@ -1,5 +1,5 @@
 import { T, box, cyl, oval, group, steel, cream, gold, wood, bake } from './engine.js';
-import { works } from '../content/expansion.js';
+import { coast, works } from '../content/expansion.js';
 import { siteFor } from '../content/opening.js';
 import { remaining, clearedFraction, debris } from '../content/projects.js';
 const sites = [];
@@ -108,7 +108,7 @@ function fitters(root) {
     const lift =
       key === 'table' ||
       key === 'restroom' ||
-      ['pool', 'lodge', 'poolPlot', 'beach', 'terrace'].includes(key) ||
+      key in coast ||
       key === 'style' ||
       work.job.step !== undefined ||
       ['kitchen', 'counter'].includes(key)

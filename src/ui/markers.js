@@ -2,7 +2,7 @@ import { T, camera, $ } from '../art/engine.js';
 import { interfaceState as ui } from '../core/session.js';
 import { isOpen, siteFor, learningService } from '../content/opening.js';
 import { cleanupJob, remaining, durationText, clearing } from '../content/projects.js';
-import { restoring, works } from '../content/expansion.js';
+import { coast, coastAfter, coastKeys, restoring, works } from '../content/expansion.js';
 import { seatAt, plan } from '../content/layouts.js';
 import { quote } from '../core/economy.js';
 import { stockFrom } from '../core/pantry.js';
@@ -11,7 +11,7 @@ import { canPlace } from './items.js';
 import { club } from '../core/engagement.js';
 import { districts, cityCentre } from '../content/districts.js';
 import { venues } from '../content/venues.js';
-import { landNeeds, districtNeeds, missing } from '../core/requirements.js';
+import { upgradeNeeds, landNeeds, districtNeeds, missing } from '../core/requirements.js';
 import { doorstep } from '../sim/stroll.js';
 import { compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
@@ -81,6 +81,20 @@ function saleSigns(sim) {
         v.id > p.shops.length && 'plot ' + v.id,
         () => menu('expand', undefined, undefined, v.id),
       );
+  if (ui.mode === 'shore' && p.shops[0]?.beach)
+    for (const key of coastKeys) {
+      const s = p.shops[0],
+        [name, , , x, z] = coast[key];
+      if (s[key] || !s[coastAfter[key]] || restoring(s, key)) continue;
+      sign(
+        'coast-' + key,
+        name,
+        () => upgradeNeeds(p, s, key),
+        { x, z },
+        '',
+        () => menu('item', 0, null, { key }),
+      );
+    }
   if (ui.mode === 'city')
     districts.forEach((d, i) => {
       if (i >= p.city.built)
@@ -96,7 +110,7 @@ function saleSigns(sim) {
 }
 export function drawMarkers(sim) {
   frame++;
-  if (['land', 'city'].includes(ui.mode) && !sim.highlight) saleSigns(sim);
+  if (['land', 'city', 'shore'].includes(ui.mode) && !sim.highlight) saleSigns(sim);
   if (ui.mode === 'city' && sim.p.city.voyage) {
     const trip = sim.p.city.voyage;
     pin(

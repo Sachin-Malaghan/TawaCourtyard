@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.22 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.23 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -92,3 +92,17 @@ A café keeps its first job in `work` and further jobs in `more`, so older saves
 ## Small and slow phones
 
 [quality.js](../src/art/quality.js) picks the graphics level. Automatic starts at Medium and steps down to Low when frames stay slow, then remembers that in `slow` for the next launch. Upgrades rebuild a café model, so `draw` rebuilds one café at a time and only near the view, and `bake` must stay free of copies. Keep the near plane tied to the camera distance, or floors flicker on phones. Do not blur the live canvas with `backdrop-filter`. Old system web views lack newer drawing calls, so test for them before use. Run [slow phone tests](../tests/slow-phone.cjs).
+
+## Harbour, full-size city and one owner
+
+[harbour.js](../src/art/harbour.js) draws the kiosk, pier, boats, floating restaurant, lighthouse and the buoys around free plots. A model is made when first needed. `coastAfter` in [expansion.js](../src/content/expansion.js) sets the order, `resortRates` the income, and `overWater` in [grid.js](../src/sim/grid.js) the walkable decks. Beach designs are original. Do not copy art from other games.
+
+The city is drawn on a plan and built at `cityScale` from `cityLine` in [districts.js](../src/content/districts.js). Convert plan positions with `cityX`, `cityZ` or `onStreet`. People, vehicles, market stalls and the head office keep their own size.
+
+`follow` and `stroll` in [menus.js](../src/ui/menus.js) hand the owner's position between the property player and `ui.walker`. `ui.away` is true while the owner is out. Never start a view from a fixed point. Buttons used beside the stick must act on `pointerup`, because phones send no click for a second finger. A car beside the owner drives on, so it cannot block a crossing. Sound levels come from `hear` in [audio.js](../src/art/audio.js). Run [roaming tests](../tests/roam.cjs).
+
+## Upgrade pacing and button checks
+
+`secondsFor` in [projects.js](../src/content/projects.js) and `fixturePrice` in [economy.js](../src/core/economy.js) set time and price from player level, item rank, earlier refits and other jobs in the café. Interiors close the café, so their time has a low limit. A started job stores its end time in `until`, so a later rewarded-ad speed-up only needs to move that value. No ad SDK is included. Adding one changes the offline and privacy statements.
+
+[buttons.cjs](../tests/buttons.cjs) taps every button on every panel and checks the live screens at three phone sizes. It fails when a button is covered, too small or does nothing. Run it after any interface change. [taps.js](../src/ui/taps.js) makes buttons work while another finger is down.

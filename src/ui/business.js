@@ -1,3 +1,4 @@
+import { office } from '../content/districts.js';
 import { landNeeds, missing, upgradeNeeds } from '../core/requirements.js';
 import { checklist } from './needs.js';
 import { giftCards } from './gifts.js';
@@ -59,8 +60,8 @@ function purchase(m, key, index) {
       (1 + refinements(s, key, index)) +
       ' · +3% base earnings. The footprint stays the same.';
   if (key === 'restroom') detail = 'Guests pay ' + money(fee(s)) + ' at the exit washroom.';
-  if (job && !free && secondsFor(job, level(p)))
-    detail += ' · ' + durationText(secondsFor(job, level(p)));
+  if (job && !free && secondsFor(job, level(p), s))
+    detail += ' · ' + durationText(secondsFor(job, level(p), s));
   // A locked upgrade opens its own page with everything it still needs.
   const needs = q.lock ? upgradeNeeds(p, s, key, index) : null,
     locked = !!needs && isOpen(s);
@@ -322,8 +323,7 @@ export function expansion(m, index) {
     button(host, 'Beach & lodging', () => m.go('shore', 0), 'wide hot');
     if (p.shops.length) {
       button(host, 'City operations · CEOs & trade', () => m.go('city'), 'wide hot').id = 'cityDesk';
-      button(host, 'View city', () => m.watch({ x: 0, z: 82, site: -1, view: 'city' })).id =
-        'cityPreview';
+      button(host, 'View city', () => m.watch({ ...office, site: -1, view: 'city' })).id = 'cityPreview';
     }
   };
   if (!v) {
@@ -363,7 +363,9 @@ export function expansion(m, index) {
   card(
     host,
     'Land purchase',
-    m.free ? 'Clearing skipped' : 'Clearing takes ' + durationText(secondsFor({ key: 'land' }, lv)),
+    m.free
+      ? 'Clearing skipped'
+      : 'Clearing takes ' + durationText(secondsFor({ key: 'land', id: p.shops.length }, lv)),
     money(price.land),
     null,
     'plot',

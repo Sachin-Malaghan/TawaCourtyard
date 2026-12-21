@@ -1,9 +1,12 @@
+import { firstAt } from '../content/layouts.js';
+import { cityZ } from '../content/districts.js';
+import { coastKeys } from '../content/expansion.js';
 import { modes, quality, rate, applyQuality } from '../art/quality.js';
 import { operations } from './city.js';
 import { goalsPanel } from './goals.js';
 import { turnSky } from '../core/clock.js';
 import { cityMap } from './minimap.js';
-import { streetOpen } from '../core/engagement.js';
+import { strollOpen } from '../core/engagement.js';
 import { beginStroll } from '../sim/stroll.js';
 import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
@@ -21,7 +24,7 @@ import { venues, spot } from '../content/venues.js';
 import { refresh, walkToGrid, routeTo } from '../sim/shift.js';
 import { upgrades, team, hr, expansion, report } from './business.js';
 import { button, copy, notify, card, element, money, text } from './components.js';
-import { audioOn, volumes, soundLevel } from '../art/audio.js';
+import { audioOn, volumes, soundLevel, sounds, soundMix } from '../art/audio.js';
 
 let live = [],
   tab = 'Dining',
@@ -41,6 +44,7 @@ const titles = {
   expand: 'Expand',
   progress: 'Business report',
   pause: 'Paused',
+  sound: 'Sound levels',
   dev: 'Developer tests',
   erase: 'Erase progress?',
 };
@@ -54,7 +58,17 @@ export function close() {
   $('#joystick').hidden = true;
   store(state);
 }
+// There is one owner. The street-level walker and the simulation player hand
+// their position to each other, so changing the view never moves anyone.
 export function follow() {
+  const { player, grid } = state.sim,
+    w = ui.walker;
+  if (w && (ui.mode === 'walk' || ui.away) && grid) {
+    // From the city, work on the property resumes at the nearest kerb.
+    const at = grid.closest({ x: Math.max(-37, Math.min(37, w.x)), z: Math.min(40, w.z) });
+    Object.assign(player, { x: at.x, z: at.z, angle: w.angle, path: null });
+  }
+  ui.away = false;
   ui.mode = 'follow';
   ui.tracked = null;
   ui.zoom = 1;
@@ -80,17 +94,26 @@ export function visit(id) {
   routeTo(state.sim, spot(venues[id], -2.5, -0.34));
 }
 // Hand the controls to the street-level owner. The cafés keep running.
-export function stroll() {
-  if (!streetOpen(state.sim.p)) return menu('goals');
+export function stroll(from) {
+  if (!strollOpen(state.sim.p)) return menu('goals');
   close();
   state.sim.goal = null;
-  ui.walker = beginStroll(state.sim);
+  const at = ui.away ? ui.walker : state.sim.player;
+  ui.walker = beginStroll(state.sim, from?.z ? from : { x: at.x, z: at.z, angle: at.angle });
+  ui.away = true;
   ui.mode = 'walk';
   ui.tracked = null;
   ui.zoom = 1;
   notify('Left thumb walks · Right thumb looks');
 }
+// Back to the owner, wherever they are.
+export function findPlayer() {
+  if (ui.away && ui.mode !== 'walk') stroll();
+  else follow();
+}
 function replace(p) {
+  ui.away = false;
+  ui.walker = null;
   state.restart(p);
   ui.focus = 0;
   follow();
@@ -127,12 +150,12 @@ function developer(host) {
         s.campaign = 90;
         s.restroom = 1;
       });
-      Object.assign(estate.shops[0], { beach: 1, terrace: 1, poolPlot: 1, pool: 1, lodge: 1 });
+      Object.assign(estate.shops[0], Object.fromEntries(coastKeys.map((k) => [k, 1])));
       estate.cards = ['manager', 'host', 'chef'];
       estate.night = !!state.progress.night;
       replace(estate);
       close();
-      target({ x: 0, z: -14 }, 'shore');
+      target({ x: 6, z: -23 }, 'shore');
     },
     'wide hot',
   ).id = 'unlockCoast';
@@ -155,7 +178,7 @@ function developer(host) {
       });
       replace(p);
       close();
-      target({ x: 0, z: 80, site: -1 }, 'city');
+      target({ x: 0, z: cityZ(80), site: -1 }, 'city');
     },
     'wide hot',
   ).id = 'unlockCity';
@@ -260,7 +283,7 @@ export function menu(id, focus, section, item) {
   if (s && !isOpen(s) && s.work && ['build', 'team', 'hr'].includes(id)) id = 'works';
   const opening = s && !isOpen(s) && ['build', 'hr', 'team'].includes(id);
   const training = s?.lesson && !hasLead(p, s) && id === 'team';
-  if (!s && !['help', 'pause', 'dev', 'erase', 'expand'].includes(id)) id = 'expand';
+  if (!s && !['help', 'pause', 'sound', 'dev', 'erase', 'expand'].includes(id)) id = 'expand';
   const host = $('#content');
   live = [];
   host.replaceChildren();
@@ -368,9 +391,14 @@ export function menu(id, focus, section, item) {
       }
       menu('team');
     },
+    beachWalk: () => {
+      close();
+      follow();
+      routeTo(state.sim, { x: 0, z: -13.6 });
+    },
     watch: (what) => {
       close();
-      if (what === 'beach') target({ x: 0, z: -14 }, 'shore');
+      if (what === 'beach') target({ x: 6, z: -23 }, 'shore');
       else if (what === 'room') target(spot(v, 0, 0), 'restaurant');
       else if (what === 'plot') target(spot(venues[p.shops.length], 0, 0), 'restaurant');
       else if (what === 'office') target(spot(v, -8, -6.46));
@@ -423,7 +451,12 @@ export function menu(id, focus, section, item) {
       p.sound ? volumes[soundLevel(p)] : 'Sound is off',
       'Change',
       () => {
-        p.music = (soundLevel(p) + 2) % 3;
+        // Choosing a level also turns the sound on.
+        if (p.sound) p.music = (soundLevel(p) + 2) % 3;
+        else {
+          p.sound = true;
+          if (!soundLevel(p)) p.music = 2;
+        }
         audioOn();
         menu('pause');
       },
@@ -444,15 +477,39 @@ export function menu(id, focus, section, item) {
     speed.id = 'graphics';
     speed.querySelector('p').textContent =
       (p.graphics ? '' : 'Now ' + quality().name + ' · ') + rate() + ' frames a second';
+    button(host, 'Sound levels', () => menu('sound')).id = 'soundMix';
     button(host, 'Player guide', () => menu('help'));
     button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
 
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.22 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.23 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
+  } else if (id === 'sound') {
+    copy(host, 'Sounds also fade as you move away from the sea, the cafés and the roads.');
+    for (const [key, [name, about]] of Object.entries(sounds)) {
+      const row = element(host, 'label', 'mix');
+      element(row, 'b', '', name);
+      element(row, 'small', '', about);
+      const range = element(row, 'input', '');
+      Object.assign(range, { type: 'range', min: 0, max: 100, step: 5, value: soundMix(p, key) * 100 });
+      range.id = 'mix-' + key;
+      range.setAttribute('aria-label', name);
+      range.oninput = () => {
+        (p.mix ??= {})[key] = range.value / 100;
+        $('#resetMix').disabled = false;
+        audioOn();
+      };
+    }
+    const reset = button(host, 'Reset levels', () => {
+      delete p.mix;
+      menu('sound');
+    });
+    reset.id = 'resetMix';
+    reset.disabled = !p.mix;
+    button(host, 'Done', () => menu('pause'), 'wide hot');
   } else if (id === 'erase') {
     copy(host, 'This permanently clears this property and older local saves on this device.');
     button(

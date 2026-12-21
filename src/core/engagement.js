@@ -1,3 +1,4 @@
+import { runtime } from './session.js';
 import { ranks, streetRank, goalsFrom, stampCard, stats, medals } from '../content/engagement.js';
 import { level, orderValue } from './revenue.js';
 import { portOpen } from '../content/districts.js';
@@ -16,6 +17,8 @@ export function nextRank(p) {
   return next ? { name: next[0], points: cityPoints(p), need: next[1] } : null;
 }
 export const streetOpen = (p) => cityRank(p) >= streetRank;
+// The master key opens the streets as well.
+export const strollOpen = (p) => runtime.sandbox || streetOpen(p);
 const unit = (p) => Math.max(20, ...p.shops.map((s) => orderValue(p, s)));
 const tidy = (n) => (n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 50) * 50);
 

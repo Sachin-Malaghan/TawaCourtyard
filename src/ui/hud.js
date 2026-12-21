@@ -4,7 +4,7 @@ import { isOpen, milestones, learningService } from '../content/opening.js';
 import { originOf, venues } from '../content/venues.js';
 import { $ } from '../art/engine.js';
 import { interfaceState as ui, runtime as state } from '../core/session.js';
-import { waiting, goalsOpen, streetOpen } from '../core/engagement.js';
+import { waiting, goalsOpen, strollOpen } from '../core/engagement.js';
 import { stroll, menu, close, updatePanel, firstPurchase } from './menus.js';
 import { icon, text, html, money, compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
@@ -122,7 +122,7 @@ export function hud(sim) {
   const ready = waiting(p);
   text('goalCount', ready ? String(ready) : '');
   $('#goals').classList.toggle('hot', !!ready);
-  $('#walk').hidden = !streetOpen(p) || ui.mode === 'walk';
+  $('#walk').hidden = !strollOpen(p) || ui.mode === 'walk';
   text('balance', state.unlimited ? '₹ ∞' : compact(p.cash));
   html('collect', icon('cash') + 'Collect ' + compact(p.till));
   $('#collect').classList.toggle('hot', !!p.till);

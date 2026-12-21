@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.22
+# Tawa Courtyard · offline preview 0.23
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -19,7 +19,7 @@ Rupees (₹) are game money earned in play. Starting land and all purchases use 
 * The map in the top right corner shows your cafés, building work (orange), VIP guests (purple) and the city. Tap a place to go there.
 * **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No money is earned while the game is closed.
 * Cafés, CEOs and districts raise your city through seven ranks. At rank 5, **Harbour City**, **Walk** opens a third-person street view. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
-* The game plays environment sound only: café chatter, waves, birds, traffic and crickets at night. A crowd cheers when you finish a build, claim a reward or reach a level or rank. Set the volume under **Pause → Environment sound**.
+* The game plays environment sound only: café chatter, waves, birds, traffic and crickets at night. A crowd cheers when you finish a build, claim a reward or reach a level or rank. Sounds fade as you move away from the sea, the cafés and the roads. Set the volume under **Pause → Environment sound**, and people, sea, traffic, birds and cheers one by one under **Pause → Sound levels**.
 * Twist two fingers to orbit while pinching to zoom. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
 * Each staffed kitchen makes 3, 8 or 12 meals per full batch at kitchen levels 1, 2 and 3 when all stoves have cooks. A supply timer counts down for 8, 6 or 4 seconds at the kitchen. Upgraded four-seat tables have two diners on each side.
 * Open free gifts in **HR & skills** at 5, 14 and 28 total orders. The Manager card unlocks recruitment. Spice master cuts the restock wait by a quarter. Festival host raises VIP earnings by 10%.
@@ -108,13 +108,17 @@ Build each project in sequence. After each purchase choose a district CEO to act
 
 [Watch a 15-second city tour](Tawa-City-tour.mp4) · [CEO desk](Operations.png) · [Founder’s office](Office.png) · [Mobile office](Founder-office.png) · [City on mobile](City-mobile.png) · [Mobile docks](Cargo-mobile.png) · [West Port](West-port.png) · [Airport](Airport.png)
 
+* There is one owner in every view. Street view starts where the owner stands, and leaving it keeps that spot. Once street view is open, walk off the south edge of the property, or tap the road, to cross into the city, and walk back the same way.
+
+* Upgrades take longer and cost more as your level and the item's rank rise. Prices also rise with every café you open. Each other job you have running in the same café adds 15% to the price and 30% to the time.
+
 ## Café growth and the beach
 
 Tap **Build** for the current café level. Every 18 orders earns a level. The third table, second cook and first interior renovation also contribute one level each. High-end upgrades require improvements elsewhere. A four-seat table needs café level 4, interior rank 2, two cooks and two counters. Diners leave a booth when work begins. After reaching the physical limit, refits become available at café level 5 and every two café levels thereafter for that fixture. They add 3% of base earnings per refit. HR and the premium interior are required.
 
 * Use **Build → Interior** for wall and corner booth renovations, the paid washroom and manual floor cleaning. Cleaners can mop automatically. The washroom charges ₹6–18 per visit based on café level.
 * Hire promoters through **HR & skills** after hiring HR and improving two tables to at least two seats. They hand out flyers for 90 seconds. Use **Team** to run another campaign. Larger wallets slow the normal arrival rate by increasing the interval by up to 42%. Later plots and fit-outs include a wallet adjustment capped at 38%.
-* Open **Expand → Beach & lodging**. Grow all six restaurants to café level 3 and staff each with a cook and server. Lease the beach, build the dining terrace, then buy the poolside lot before building a reflecting pool with daybeds. Cottages require the terrace. Coastal bookings deposit revenue in the same till on a timer. Shoreline walkers and beach diners are animated scenery, independent of restaurant queues.
+* Open **Expand → Beach & lodging**. Grow all six restaurants to café level 3 and staff each with a cook and server. Lease the beach, build the dining terrace, then buy the poolside lot before building a reflecting pool with daybeds. Cottages, the juice kiosk and the pier require the terrace. The pier leads to boat rides and the lighthouse, and boat rides to the floating restaurant. Ropes and buoys mark free plots. Once the beach is leased you can walk on all the open sand and on finished piers. Coastal bookings deposit revenue in the same till on a timer. Shoreline walkers and beach diners are animated scenery, independent of restaurant queues.
 * Anything still locked shows a checklist: what is done, what is missing and the money it needs. Tap a row to go where you can finish it. Checklists open from locked cards, from signs on locked plots and city sites, from the beach, and from the dotted spots for the next stove, counter or table.
 * Several upgrades can run in one café at the same time. Only the item under construction is busy.
 * From café level 4 the manager you hired also makes small upgrades alone: tables, counters, stoves with their cooks, and the sink. The manager runs one job at a time and never spends more than a quarter of your money on it. Interiors, refits and land stay your choice. Switch this off under **Team → Automatic upgrades**.

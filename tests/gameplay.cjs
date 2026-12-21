@@ -93,7 +93,7 @@ function install(job) {
     assert.ok(end > sim.now);
     assert.equal(project(p, s, job.key, job.index), null);
     assert.equal(contribute(p, job, 1), null);
-    until(() => !s.work, 80, 'Timed construction');
+    until(() => !s.work, 420, 'Timed construction');
     assert.ok(sim.now >= end);
   }
   assert.equal(netFunds(), before - (sim.unlimited ? 0 : due));

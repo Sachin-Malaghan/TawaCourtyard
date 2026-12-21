@@ -31,6 +31,7 @@ for (const night of [false, true])
   for (let i = 0; i < 240 / 0.04; i++) {
     p.night = true;
     p.skyTime = 0;
+    p.cash = 1e7;
     tick(sim, 0.04);
     for (const sh of sim.shifts) {
       for (const g of sh.guests) worst = Math.max(worst, g.blocked);
@@ -43,6 +44,8 @@ for (const night of [false, true])
       const job = n >= 0 && project(p, sh.s, 'table', n);
       if (job && contribute(p, job, job.cost, false, sim.now)?.done) {
         started++;
+        // Short jobs give more chances to interrupt a meal.
+        sh.s.work.until = sim.now + 40;
         require('./state.cjs').refresh(sim);
       }
     }

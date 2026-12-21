@@ -1,4 +1,4 @@
-# Rights and privacy review · test build 0.22
+# Rights and privacy review · test build 0.23
 
 ## Asset record
 

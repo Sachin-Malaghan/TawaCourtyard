@@ -1,3 +1,4 @@
+import { wireTaps } from './ui/taps.js';
 import { canvasState } from './art/engine.js';
 import { applyQuality, measure, startQuality } from './art/quality.js';
 import { venues } from './content/venues.js';
@@ -99,6 +100,7 @@ wireHUD();
 wireCamera();
 wireMinimap();
 wireStreet();
+wireTaps();
 document.addEventListener('pointerdown', audioOn, { passive: true });
 document.addEventListener('keydown', audioOn);
 const away = Date.now() - (state.progress.stamp || Date.now());

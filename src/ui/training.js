@@ -36,7 +36,7 @@ export function lesson(m, id) {
   element(host, 'h2', '', job.title);
   copy(host, s.soloOpening ? job.help : instructions[s.step]);
   const cost = m.free ? 'Free' : money(balanceDue(s, job)),
-    seconds = m.free ? 0 : secondsFor(job, level(m.p));
+    seconds = m.free ? 0 : secondsFor(job, level(m.p), s);
   const choose = () => {
     const walk = button(
       host,

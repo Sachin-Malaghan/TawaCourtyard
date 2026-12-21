@@ -39,7 +39,7 @@ const property = (cash) => {
     sim = initialize(saved),
     done = [];
   sim.effect = (key, job) => key === 'built' && done.push(job.key + job.index);
-  for (let i = 0; i < 40 * 90; i++) tick(sim, 0.025);
+  for (let i = 0; i < 40 * 420; i++) tick(sim, 0.025);
   const t = saved.shops[0];
   assert.equal(done.length, 7);
   assert.equal(new Set(done).size, 7);
@@ -64,7 +64,7 @@ const property = (cash) => {
   };
   const p = property(20000);
   delete p.shops[0].upkeep;
-  const log = run(p, 420);
+  const log = run(p, 900);
   assert.equal(log.keeper, 1, 'Announced once');
   assert.ok(log.length >= 5, 'Several upgrades: ' + log.length);
   for (const { job, paid, left } of log) {

@@ -1,9 +1,10 @@
 import { $ } from '../art/engine.js';
 import { interfaceState as ui, visuals as view, runtime as state } from '../core/session.js';
-import { club } from '../core/engagement.js';
+import { club, strollOpen } from '../core/engagement.js';
+import { streetRank } from '../content/engagement.js';
 import { districts } from '../content/districts.js';
-import { menu, follow } from './menus.js';
-import { icon, text, html } from './components.js';
+import { menu, follow, stroll, target } from './menus.js';
+import { icon, text, html, notify } from './components.js';
 
 // Two-thumb controls for the street view. The left side of the screen moves the
 // owner, the right side turns the camera. Both work at the same time.
@@ -65,13 +66,37 @@ export function wireStreet() {
     ui.walker.run = !ui.walker.run;
     drawStreet(state.sim);
   };
-  $('#leave').onclick = follow;
+  $('#leave').onclick = () => {
+    const w = ui.walker;
+    if (w.z <= 40.3) return follow();
+    // Out in the city, Exit rises to the city view over the same spot.
+    target({ x: w.x, z: w.z, site: -1 }, 'city');
+    ui.zoom = 0.6;
+  };
   $('#enter').onclick = () => {
     const i = ui.walker.nearby;
     if (i >= 0) menu('city', undefined, undefined, i === 2 ? 'trade' : 6 + i);
   };
 }
+// The property ends at the high street. Walking off its edge continues in
+// street view, where the whole city is open, and Exit works anywhere.
+const curb = 39.3;
+let told = -99;
+function crossing(sim) {
+  const { player } = sim;
+  if (ui.mode !== 'follow' || sim.highlight || player.z < curb) {
+    if (ui.mode !== 'follow') sim.crossing = false;
+    return;
+  }
+  if (!(sim.stick[1] > 0.35) && !sim.crossing) return;
+  sim.crossing = false;
+  if (strollOpen(sim.p)) return stroll({ x: player.x, z: 40.8 });
+  if (sim.time - told < 8) return;
+  told = sim.time;
+  notify('The city streets open at city rank ' + streetRank);
+}
 export function drawStreet(sim) {
+  crossing(sim);
   const on = ui.mode === 'walk';
   if ($('#street').hidden === on) {
     $('#street').hidden = !on;

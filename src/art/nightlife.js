@@ -1,4 +1,5 @@
 import { runtime, visuals, interfaceState as ui } from '../core/session.js';
+import { cityZ } from '../content/districts.js';
 import { person } from './people.js';
 
 // Extra people who come out after dark: along the beach, on both pavements of
@@ -6,7 +7,7 @@ import { person } from './people.js';
 const lanes = [
   { z: [-10.12, -11.21], half: 40, count: 14 },
   { z: [40.9, 50.2], half: 42, count: 16 },
-  { z: [57.6, 70.3, 75.6, 88.4], half: 50, count: 16, city: true },
+  { z: [57.6, 70.3, 75.6, 88.4].map(cityZ), half: 90, count: 20, city: true },
 ];
 const pace = 1.43;
 let crowd = null,

@@ -13,11 +13,12 @@ import {
 } from '../content/expansion.js';
 import { level, ordersLeft } from './revenue.js';
 export { level, orderValue } from './revenue.js';
-import { clock, beginWork, secondsFor } from '../content/projects.js';
+import { clock, beginWork, secondsFor, crews, crewPrice } from '../content/projects.js';
 import { pricedPlot, materialName } from '../content/layouts.js';
 import {
   beginSite,
   openingStep,
+  recruiting,
   plotInProgress,
   isOpen,
   balanceDue,
@@ -75,13 +76,22 @@ export const bagCap = (p) => 3 + Math.floor(p.skill / 2);
 
 // Equipment, labour and real estate use the same progress curve.
 const scale = (cost, lv) => Math.round(cost * (1 + 0.065 * (lv - 1)));
-function fixturePrice(s, key, rank, lv) {
+function fixturePrice(s, key, rank, lv, cafes) {
   const base = fixtureInfo[key][2];
   // Tables under construction count too, so starting several at once is no cheaper.
   const count = s.tables.filter((t, i) => t || restoring(s, 'table', i)).length;
-  const multiplier = key === 'table' && !rank ? 1 + 0.35 * count : 1 + 0.82 * rank;
+  // People cost a steady step more. Equipment climbs faster with every rank.
+  const multiplier =
+    key === 'table' && !rank
+      ? 1 + 0.35 * count
+      : recruiting(key)
+        ? 1 + 0.82 * rank
+        : 1 + 0.9 * rank + 0.4 * rank * rank;
   const plot = 1 + 0.52 * s.id;
-  return scale(base * multiplier * plot, lv);
+  // Income grows with every café, so upgrade prices follow the number open.
+  const late = recruiting(key) || !rank ? 1 : 1.6 ** Math.max(0, cafes - 1);
+  const rush = recruiting(key) ? 1 : 1 + crewPrice * crews(s);
+  return scale(base * multiplier * plot * rush * late, lv);
 }
 // Cap the cash component at 38% of base. Deposits protect the quote.
 function growthPrice(p, s, base) {
@@ -190,7 +200,7 @@ export function quote(p, s, key, index) {
     r +
     (refit ? '-' + refinements(s, key, index) : '');
   const base = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
-  const regular = key in coast ? info[2] : fixturePrice(s, key, r, lv);
+  const regular = key in coast ? info[2] : fixturePrice(s, key, r, lv, p.shops.length);
   const cost = s.payments?.[token]
     ? (s.prices?.[token] ?? base)
     : growthPrice(p, s, Math.round(regular * (refit ? 1.3 + refinements(s, key, index) * 0.42 : 1)));
@@ -252,6 +262,8 @@ export function project(p, s, key, i) {
     index,
     name,
     title: who ? title : name,
+    rank: r,
+    refits: refit ? refinements(s, key, index) : 0,
     refit,
     cost: q.cost,
     help: fixtureInfo[key][1],
@@ -277,7 +289,7 @@ export function contribute(p, job, amount, free = false, now = clock()) {
   delete s.payments[latest.token];
 
   delete s.prices[latest.token];
-  const seconds = free ? 0 : secondsFor(latest, level(p));
+  const seconds = free ? 0 : secondsFor(latest, level(p), s);
   if (seconds) {
     beginWork(s, latest, now, seconds);
     return { paid, done: true, started: true };
