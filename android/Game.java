@@ -3,6 +3,7 @@ import android.app.Activity;
 import android.os.Bundle;
 import android.webkit.*;
 import android.view.*;
+import android.widget.FrameLayout;
 import java.io.*;
 public class Game extends Activity {
  private WebView web;
@@ -10,8 +11,13 @@ public class Game extends Activity {
  public void onCreate(Bundle b){
   super.onCreate(b);
   web=new WebView(this);
-  web.setOnApplyWindowInsetsListener((v,insets)->{
-   v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets;
+  // A WebView ignores its own padding when it lays out a page. Pad a container
+  // instead, so the status and navigation bars never cover the controls.
+  FrameLayout frame=new FrameLayout(this);
+  frame.setBackgroundColor(0xFF083746);
+  frame.addView(web,new FrameLayout.LayoutParams(-1,-1));
+  frame.setOnApplyWindowInsetsListener((v,insets)->{
+   v.setPadding(insets.getSystemWindowInsetLeft(),insets.getSystemWindowInsetTop(),insets.getSystemWindowInsetRight(),insets.getSystemWindowInsetBottom());return insets.consumeSystemWindowInsets();
   });
   WebSettings settings=web.getSettings();
   settings.setAllowFileAccess(false);settings.setAllowContentAccess(false);
@@ -29,7 +35,7 @@ public class Game extends Activity {
     return new WebResourceResponse("text/plain","UTF-8",null);
    }
   });
-  setContentView(web);
+  setContentView(frame);
   web.loadUrl(BASE+"index.html");
  }
  protected void onPause(){web.evaluateJavascript("if(typeof save==='function')save()",null);web.onPause();super.onPause();}

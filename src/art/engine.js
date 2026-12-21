@@ -8,13 +8,14 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 1.36));
 export const scene = new T.Scene(),
   camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
 
-scene.background = new T.Color(0x8cc4d1);
+scene.background = new T.Color(0x74d3f5);
+scene.fog = new T.Fog(0x74d3f5, 400, 500);
 
 camera.position.set(0, 28, 20);
 
 camera.lookAt(0, 0, 0);
 
-export const sun = new T.DirectionalLight(0xffefdc, 1.87);
+export const sun = new T.DirectionalLight(0xfff0d2, 2.06);
 
 renderer.shadowMap.enabled = true;
 

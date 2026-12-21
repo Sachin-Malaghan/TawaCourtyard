@@ -4,7 +4,7 @@ import { decal } from './floors.js';
 // Neighbouring plots stay unmarked. All sale information lives in Expand.
 export function vacant(parent, v, next) {
   const mat = surface('grass-' + next, 1024, 896, (c, w, h) => {
-    c.fillStyle = next ? '#7eab68' : '#789877';
+    c.fillStyle = next ? '#86cf5a' : '#7fbb6a';
     c.fillRect(0, 0, w, h);
     for (let j = 0; j < 14; j++) {
       c.fillStyle = j % 2 ? '#fbfec40a' : '#36532b0d';

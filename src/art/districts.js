@@ -3,10 +3,14 @@ import { tree, white, navy, blue, mint, sun, red, headquarters, block, tower, ba
 import { buildPort } from './port.js';
 import { metro, terminal } from './transit.js';
 import { vehicle } from './vehicles.js';
-import { cafeCount } from '../content/districts.js';
-import { visuals } from '../core/session.js';
+import { cafeCount, districts } from '../content/districts.js';
+import { visuals, interfaceState as ui } from '../core/session.js';
+import { person } from './people.js';
+import { club } from '../core/engagement.js';
+import { doorstep, yieldTraffic } from '../sim/stroll.js';
+import { T } from './engine.js';
 const road = 0x394559,
-  grass = 0x86ce55;
+  grass = 0x8bdc4f;
 function streets(p) {
   box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
   box(p, road, -52, -0.16, 24, 5, 0.26, 62);
@@ -102,24 +106,61 @@ function campus(root, phase, staff) {
     if (phase < 6) for (let j = 0; j < 3; j++) tree(p, x + Math.sin(i + j) * 3, 97 + j * 6 + (i % 4), i);
   }
   bake(p);
+  // Residents keep to the kerbs of the two avenues.
+  for (let j = 0; j < 10; j++) {
+    const g = person(moving, j + 2),
+      dir = j % 2 ? 1 : -1,
+      z = [57.6, 70.3, 75.6, 88.4][j % 4];
+    g.rotation.y = (dir * Math.PI) / 2;
+    steps.push((t, dt) => {
+      const x = dir * (((t * 1.4 + j * 10.4) % 100) - 50);
+      g.visible = visuals.radius < 45;
+      if (!g.visible) return;
+      g.position.set(x, 0, z);
+      g.gait = 0.86;
+      g.phase = (t * 1.4 * 2 * Math.PI) / 1.52 + j;
+      g.pose(dt, false);
+    });
+  }
+  const cars = [];
   for (let j = 0; j < 20; j++) {
-    const { g, axles, radius } = vehicle(moving, j % 8);
+    const { g, axles, radius, coach } = vehicle(moving, j % 8);
     const dir = j % 2 ? 1 : -1,
       speed = 4 + (j % 2) * 0.47;
     g.scale.setScalar(0.72);
     g.rotation.y = dir === 1 ? 0 : Math.PI;
+    const car = { dir, speed, delay: 0, half: coach ? 2.9 : 1.7, x: 99, z: 0 };
+    cars.push(car);
     steps.push((t) => {
-      g.position.set(
-        dir * (((t * speed + Math.floor(j / 4) * 21.6 + (j % 4) * 8) % 108) - 54),
-        -0.06,
-        (j % 4 < 2 ? 73 : 55) + dir * 1.02,
-      );
-      for (const a of axles) a.rotation.z = (-t * speed) / (radius * 0.72);
+      const run = t * speed - car.delay;
+      car.x = dir * (((((run + Math.floor(j / 4) * 21.6 + (j % 4) * 8) % 108) + 108) % 108) - 54);
+      car.z = (j % 4 < 2 ? 73 : 55) + dir * 1.02;
+      g.position.set(car.x, -0.06, car.z);
+      for (const a of axles) a.rotation.z = -run / (radius * 0.72);
     });
   }
+  steps.push((t, dt) => yieldTraffic(cars, ui.mode === 'walk' && ui.walker, dt));
   return steps;
 }
-let stamp, city, port, steps;
+let stamp, city, port, steps, rings;
+function visits(world, p, t) {
+  rings ??= districts.map(() => {
+    const m = new T.Mesh(
+      new T.RingGeometry(0.95, 1.35, 36),
+      new T.MeshBasicMaterial({ color: 0xffc628, side: T.DoubleSide }),
+    );
+    m.rotation.x = -Math.PI / 2;
+    world.add(m);
+    return m;
+  });
+  rings.forEach((m, i) => {
+    m.visible = ui.mode === 'walk' && i < p.city.leads.length && !club(p).seen.includes(i);
+    if (!m.visible) return;
+    const at = doorstep(i);
+    m.position.set(at.x, 0.09, at.z);
+    m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
+  });
+}
 export function drawCity(world, sim, dt) {
   const p = sim.p,
     c = p.city,
@@ -132,9 +173,11 @@ export function drawCity(world, sim, dt) {
     stamp = key;
   }
   const { x, y: z } = visuals.cameraTarget;
-  const range = visuals.radius * 1.35;
+  // The low street camera looks along the ground, far past its target.
+  const range = ui.mode === 'walk' ? 160 : visuals.radius * 1.35;
+  visits(world, p, sim.time);
   city.visible = z + range > 48 || x - range < -46;
-  if (city.visible) for (const step of steps) step(sim.time);
+  if (city.visible) for (const step of steps) step(sim.time, dt);
   if (c.built >= 3 && !port) port = buildPort(world);
   if (port) {
     port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;

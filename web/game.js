@@ -7,10 +7,11 @@
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.36));
   var scene = new T.Scene();
   var camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
-  scene.background = new T.Color(9225425);
+  scene.background = new T.Color(7656437);
+  scene.fog = new T.Fog(7656437, 400, 500);
   camera.position.set(0, 28, 20);
   camera.lookAt(0, 0, 0);
-  var sun = new T.DirectionalLight(16773084, 1.87);
+  var sun = new T.DirectionalLight(16773330, 2.06);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   sun.castShadow = true;
@@ -121,10 +122,10 @@
     });
     shape(p, geo.p, m, x, y, z, w, h, 1).rotation.x = -0.42;
   }
-  function bake(root) {
-    root.updateWorldMatrix(true, true);
-    let inv = root.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
-    root.traverse((o) => {
+  function bake(root2) {
+    root2.updateWorldMatrix(true, true);
+    let inv = root2.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
+    root2.traverse((o) => {
       if (!o.isMesh) return;
       let m = o.material, key2 = m.map ? m : m.metalness ? "metal" : "paint";
       if (!sets.has(key2)) sets.set(key2, { position: [], normal: [], uv: [], color: [], index: [] });
@@ -134,7 +135,7 @@
         out.color.push(m.color.r, m.color.g, m.color.b);
       for (let i of g2.index.array) out.index.push(i + start);
     });
-    root.clear();
+    root2.clear();
     for (let [key2, data] of sets) {
       let g2 = new T.BufferGeometry();
       g2.setIndex(data.index);
@@ -148,15 +149,15 @@
       let mesh = new T.Mesh(g2, m);
       mesh.castShadow = mesh.receiveShadow = !m.transparent;
       mesh.userData.baked = true;
-      root.add(mesh);
+      root2.add(mesh);
     }
-    return root;
+    return root2;
   }
-  function dispose(root) {
-    root.traverse((o) => {
+  function dispose(root2) {
+    root2.traverse((o) => {
       if (o.userData.baked) o.geometry.dispose();
     });
-    root.removeFromParent();
+    root2.removeFromParent();
   }
   function resize() {
     const ratio = innerWidth / innerHeight;
@@ -454,8 +455,8 @@
         "Copper supper suite",
         "Gilded honeycomb suite"
       ][v.id];
-    const names2 = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
-    return names2 == null ? void 0 : names2[rank2 - 1];
+    const names3 = plan(v)[key2 === "kitchen" ? "cook" : key2 === "counter" ? "pass" : key2];
+    return names3 == null ? void 0 : names3[rank2 - 1];
   }
   var tableWidth = (v, rank2) => rank2 === 4 ? 2.32 : rank2 === 3 ? 2.38 : [1.85, 1.68, 2.35, 1.65, 2.18, 1.71][v.id] * (0.75 + 0.083 * rank2);
   function pricedPlot(v) {
@@ -716,8 +717,8 @@
     const [key2, slot, amount, name, help2] = steps2[n];
     const index = key2 === "table" && n === s.step ? s.tableChoice ?? (s.tables[slot] ? s.tables.indexOf(0) : slot) : slot;
     const total = pricedPlot(venues[s.id]).open;
-    const spent = steps2.slice(0, n).reduce((sum, m) => sum + m[2], 0);
-    const proportional = (budget, base) => Math.round(budget * (spent + amount) / base) - Math.round(budget * spent / base);
+    const spent = steps2.slice(0, n).reduce((sum2, m) => sum2 + m[2], 0);
+    const proportional = (budget, base2) => Math.round(budget * (spent + amount) / base2) - Math.round(budget * spent / base2);
     const cost = s.soloOpening ? proportional(s.fitOut ?? 150, 150) : s.fitOut === void 0 ? proportional(total, 150) : recruiting(key2) ? amount : proportional(s.fitOut - 45, 105);
     const title2 = key2 === "server" ? "Hire " + crew[5 * s.id] + " \xB7 Server" : key2 === "cook" ? "Hire a cook" : "Build " + name.toLowerCase();
     return { id: s.id, key: key2, index, cost, name, title: title2, help: help2, step: n, token: "opening-" + n };
@@ -986,10 +987,10 @@
   var maturity = (s) => Math.min(1, s.orders / (24 + 8 * s.id));
   var reputation = (s) => 1 + Math.floor(maturity(s) * 4);
   function orderValue(p, s) {
-    const base = venues[s.id].price;
+    const base2 = venues[s.id].price;
     const growth2 = 0.56 + 0.24 * maturity(s);
     return Math.round(
-      base * growth2 * (1 + 0.03 * (s.refits || 0) + 0.15 * (s.style - 1) + 0.06 * p.skill + 0.012 * (level(p) - 1))
+      base2 * growth2 * (1 + 0.03 * (s.refits || 0) + 0.15 * (s.style - 1) + 0.06 * p.skill + 0.012 * (level(p) - 1))
     );
   }
   var vipRate = (p, s) => Math.round(
@@ -1058,16 +1059,16 @@
   var bagCap = (p) => 3 + Math.floor(p.skill / 2);
   var scale = (cost, lv) => Math.round(cost * (1 + 0.065 * (lv - 1)));
   function fixturePrice(s, key2, rank2, lv) {
-    const base = fixtureInfo[key2][2];
+    const base2 = fixtureInfo[key2][2];
     const count = s.tables.filter(Boolean).length;
     const multiplier = key2 === "table" && !rank2 ? 1 + 0.35 * count : 1 + 0.82 * rank2;
     const plot = 1 + 0.52 * s.id;
-    return scale(base * multiplier * plot, lv);
+    return scale(base2 * multiplier * plot, lv);
   }
-  function growthPrice(p, s, base) {
-    if (!s.id) return base;
+  function growthPrice(p, s, base2) {
+    if (!s.id) return base2;
     return Math.round(
-      base * (1 + Math.min(0.38, 0.12 + 0.035 * s.id + 0.16 * p.cash / (base * 10 + p.cash)))
+      base2 * (1 + Math.min(0.38, 0.12 + 0.035 * s.id + 0.16 * p.cash / (base2 * 10 + p.cash)))
     );
   }
   function landPrice(p, v) {
@@ -1162,9 +1163,9 @@
     else if (["hire", "hr", "training"].includes(key2) && !hasLead(p, s)) lock = "Hire manager";
     else if ((key2 === "training" || key2 === "hire" && s.hires > 0) && !hasHR(p, s)) lock = "Hire HR";
     const token = key2 + "-" + (key2 === "table" ? index : r) + "-" + r + (refit ? "-" + refinements(s, key2, index) : "");
-    const base = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
+    const base2 = Math.round(info[2] * (1 + s.id * 0.52) * (1 + r * 0.82));
     const regular = key2 in coast ? info[2] : fixturePrice(s, key2, r, lv);
-    const cost = ((_a = s.payments) == null ? void 0 : _a[token]) ? ((_b = s.prices) == null ? void 0 : _b[token]) ?? base : growthPrice(p, s, Math.round(regular * (refit ? 1.3 + refinements(s, key2, index) * 0.42 : 1)));
+    const cost = ((_a = s.payments) == null ? void 0 : _a[token]) ? ((_b = s.prices) == null ? void 0 : _b[token]) ?? base2 : growthPrice(p, s, Math.round(regular * (refit ? 1.3 + refinements(s, key2, index) * 0.42 : 1)));
     return { label: info[0], cost, lock };
   }
   function buy(p, s, key2, index, free = false, now = clock()) {
@@ -1351,6 +1352,8 @@
     table: "M3 9h18v4H3zM6 13v7m12-7v7M7 6h10",
     kitchen: "M2 13h18l-3 7H6zM6 10q3-2 0-4m6 3q3-3 0-6m6 7q3-2 0-4",
     next: "M5 12h14m-6-6 6 6-6 6",
+    goals: "M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z",
+    walk: "M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M12 8v6l3 7M12 14l-4 7M7 12l5-4 4 4h2",
     check: "M4 12l5 6L21 5"
   };
   var icon = (id) => '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="' + paths[id] + '"/></svg>';
@@ -1365,6 +1368,27 @@
     if (el.dataset.html !== s) {
       el.dataset.html = s;
       el.innerHTML = s;
+    }
+  }
+  function burst(n = 12) {
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+    const to = $("#balance").getBoundingClientRect(), tx = to.left + to.width / 2, ty = to.top + to.height / 2;
+    for (let i = 0; i < n; i++) {
+      const e = document.createElement("i");
+      e.className = "spark";
+      e.textContent = "\u2726";
+      e.style.color = ["#ffd23e", "#ff7a59", "#37e0c4", "#fff3b8"][i % 4];
+      document.body.append(e);
+      const a = i * 2.4, r = 50 + i % 5 * 22, x = innerWidth / 2, y = innerHeight * 0.52;
+      const at = (u, v, s) => "translate(" + u + "px," + v + "px) scale(" + s + ")";
+      e.animate(
+        [
+          { transform: at(x, y, 0.3), opacity: 0 },
+          { transform: at(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.5), opacity: 1, offset: 0.42 },
+          { transform: at(tx, ty, 0.6), opacity: 0.9 }
+        ],
+        { duration: 780 + i % 6 * 70, easing: "cubic-bezier(.3,.7,.4,1)" }
+      ).onfinish = () => e.remove();
     }
   }
   var timeout;
@@ -1510,6 +1534,561 @@
     button(host, "Back to game", m.close);
   }
 
+  // src/content/engagement.js
+  var ranks = [
+    ["Street Corner", 0],
+    ["Caf\xE9 Lane", 2],
+    ["Courtyard Quarter", 5],
+    ["Market Town", 9],
+    ["Harbour City", 14],
+    ["Skyline City", 19],
+    ["Metropolis", 24]
+  ];
+  var streetRank = 5;
+  var goalsFrom = 9;
+  var stampCard = 7;
+  var sum = (list, fn) => list.reduce((n, x) => n + fn(x), 0);
+  var upgrades = (s) => sum(s.tables, (n) => n) + s.kitchen + s.cooks + s.counter + s.wash + s.style + s.training + s.hires + s.delivery + (s.refits || 0);
+  var stats = {
+    orders: (p) => p.orders,
+    sales: (p) => p.sales,
+    vip: (p) => sum(p.shops, (s) => s.vipOrders || 0),
+    build: (p) => sum(p.shops, upgrades),
+    parcels: (p) => sum(p.shops, (s) => s.deliveries || 0),
+    cargo: (p) => p.city.imports + p.city.exports,
+    cafes: (p) => p.shops.filter((s) => s.server !== false && s.cooks).length,
+    ceos: (p) => p.shops.filter((s) => s.ceo).length,
+    districts: (p) => p.city.leads.length,
+    rounds: (p) => {
+      var _a;
+      return ((_a = p.club) == null ? void 0 : _a.rounds) || 0;
+    }
+  };
+  var medals = [
+    ["orders", "cash", "Meals served", [25, 100, 300, 700, 1200]],
+    ["vip", "team", "VIP guests", [5, 25, 75, 200]],
+    ["build", "build", "Improvements", [15, 45, 90, 160]],
+    ["cafes", "open", "Caf\xE9s open", [2, 4, 6]],
+    ["ceos", "hr", "CEOs appointed", [1, 3, 6]],
+    ["districts", "plot", "City districts", [1, 3, 6]],
+    ["cargo", "chart", "Voyages completed", [2, 8, 20]],
+    ["parcels", "next", "Courier parcels", [5, 20, 60]],
+    ["rounds", "walk", "Street visits", [3, 12, 30]]
+  ];
+
+  // src/core/engagement.js
+  var today = (d = /* @__PURE__ */ new Date()) => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, "0")).join("-");
+  function club(p) {
+    return p.club ??= { day: "", tasks: [], stamps: 0, cards: 0, medals: {}, rounds: 0, seen: [] };
+  }
+  var cityPoints = (p) => stats.cafes(p) + stats.ceos(p) + 2 * stats.districts(p);
+  var cityRank = (p) => ranks.filter(([, need]) => cityPoints(p) >= need).length;
+  function nextRank(p) {
+    const next = ranks[cityRank(p)];
+    return next ? { name: next[0], points: cityPoints(p), need: next[1] } : null;
+  }
+  var streetOpen = (p) => cityRank(p) >= streetRank;
+  var unit = (p) => Math.max(20, ...p.shops.map((s) => orderValue(p, s)));
+  var tidy = (n) => n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 50) * 50;
+  function choices(p) {
+    const lv = level(p), open = p.shops.filter((s) => s.server !== false && s.cooks);
+    const list = [
+      ["sales", tidy(unit(p) * (8 + lv * 0.8))],
+      ["vip", 2 + Math.floor(lv / 8)]
+    ];
+    if (open.some((s) => s.tables.some((r) => r < 4))) list.push(["build", 2]);
+    if (lv >= 10) list.push(["parcels", 1]);
+    if (portOpen(p.city)) list.push(["cargo", 2]);
+    if (streetOpen(p) && p.city.leads.length) list.push(["rounds", Math.min(3, p.city.leads.length)]);
+    return list;
+  }
+  var goalsOpen = (p) => p.orders >= goalsFrom && !!p.shops.length;
+  function refreshGoals(p, day = today()) {
+    if (!goalsOpen(p)) return false;
+    const c = club(p);
+    if (day <= c.day) return false;
+    c.day = day;
+    c.seen = [];
+    const list = choices(p), start = [...day].reduce((n, ch) => n * 7 + ch.charCodeAt(0), 0) % list.length;
+    const picks = [["orders", 8 + 2 * level(p)], list[start], list[(start + 1) % list.length]];
+    c.tasks = picks.map(([key2, need]) => ({ key: key2, need, from: stats[key2](p), reward: tidy(unit(p) * 3) }));
+    return true;
+  }
+  var taskCount = (p, t) => Math.max(0, Math.min(t.need, stats[t.key](p) - t.from));
+  var taskReady = (p, t) => !t.claimed && taskCount(p, t) >= t.need;
+  var cardReward = (p) => tidy(unit(p) * 20);
+  function claimTask(p, i) {
+    const c = club(p), t = c.tasks[i];
+    if (!t || !taskReady(p, t)) return null;
+    t.claimed = true;
+    let paid = t.reward, card2 = false;
+    if (c.tasks.every((x) => x.claimed)) {
+      c.stamps++;
+      if (c.stamps >= stampCard) {
+        c.stamps = 0;
+        c.cards++;
+        card2 = true;
+        paid += cardReward(p);
+      }
+    }
+    p.cash += paid;
+    return { paid, card: card2, stamped: c.tasks.every((x) => x.claimed) };
+  }
+  function medalState(p, [key2, , , tiers]) {
+    const tier = club(p).medals[key2] || 0, n = stats[key2](p), need = tiers[tier];
+    return { tier, n, need, max: tiers.length, ready: need !== void 0 && n >= need };
+  }
+  var medalReward = (p, tier) => tidy(unit(p) * 5 * (tier + 1));
+  function claimMedal(p, key2) {
+    const row = medals.find((m) => m[0] === key2);
+    if (!row) return 0;
+    const { tier, ready } = medalState(p, row);
+    if (!ready) return 0;
+    const paid = medalReward(p, tier);
+    club(p).medals[key2] = tier + 1;
+    p.cash += paid;
+    return paid;
+  }
+  function waiting(p) {
+    if (!goalsOpen(p)) return 0;
+    return club(p).tasks.filter((t) => taskReady(p, t)).length + medals.filter((m) => medalState(p, m).ready).length;
+  }
+  function greet(p, index) {
+    const c = club(p);
+    if (!streetOpen(p) || index >= p.city.leads.length || c.seen.includes(index)) return 0;
+    c.seen.push(index);
+    c.rounds++;
+    const paid = tidy(unit(p) * 1.5);
+    p.cash += paid;
+    return paid;
+  }
+
+  // src/sim/grid.js
+  var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  var gap = 0.71;
+  function fixtures(p, s) {
+    var _a;
+    const blocks = [];
+    function rect2(x, z, w, d) {
+      blocks.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
+    }
+    if (s.kitchen) rect2(0, -8.46, 17.9, 1.9);
+    if (s.style > 1) for (const side of [-1, 1]) rect2(side * 11.25, 0, 0.36, 18.4);
+    for (const [x, z] of fixturesAt(s, "kitchen")) rect2(x, z, 3.55, 1.13);
+    for (const [x, z] of fixturesAt(s, "counter")) rect2(x, z, 3.39, 1.13);
+    if (s.wash) rect2(-8, -2.85, 1.52, 1.24);
+    if (s.counter) rect2(8, -2.85, 1.5, 1.24);
+    if (s.restroom) rect2(-8.25, wcZ(s), 1.64, 1.58);
+    if (hasLead(p, s) || s.counter) rect2(-8, -6.8, 2, 3.6);
+    if (dispatchOpen(p, s)) rect2(8, -6.8, 1.62, 2);
+    s.tables.forEach((rank2, i) => {
+      if (!rank2) return;
+      const [x, z] = seatAt(venues[s.id], i);
+      rect2(x, z, tableWidth(venues[s.id], rank2), 1.23);
+      if (rank2 === 4) {
+        for (const side of [-1, 1]) rect2(x, z + side * 0.9, 2.08, 0.66);
+        return;
+      }
+      rect2(x, z - 0.9, rank2 >= 3 ? rank2 * 0.79 : rank2 === 2 ? 1.55 : 1.32, 0.72);
+    });
+    const job = (_a = s.work) == null ? void 0 : _a.job;
+    if (job && ["kitchen", "counter", "table", "wash"].includes(job.key)) {
+      const v = venues[s.id], at = siteFor(job).at;
+      rect2(at.x - v.x, at.z - v.z, job.key === "table" ? 1.8 : job.key === "wash" ? 1.52 : 3.5, 1.22);
+    }
+    return blocks;
+  }
+  function clearFloor(shop, x, z) {
+    for (const b of shop.blocks) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return false;
+    return true;
+  }
+  function walkable(sim, x, z) {
+    if (Math.abs(x) > 38.45 || z > 40.3) return false;
+    if (z < -8) {
+      const s = sim.p.shops[0];
+      if (!(s == null ? void 0 : s.beach) || z < -19.6 || x < -34.5) return false;
+      if (z < -11 && x < -18 && !s.poolPlot) return false;
+      if (s.pool && x < -20.5 && x > -29.5 && z < -12 && z > -18) return false;
+      if (s.lodge && x > 15 && x < 31 && z < -13.3) return false;
+      if (s.terrace && Math.abs(x) < 10 && z < -13) return false;
+      return true;
+    }
+    const v = originOf(x, z);
+    if (!v) return true;
+    const shop = sim.shifts[v.id];
+    return !!shop && !clearing(shop.s) && clearFloor(shop, x - v.x, z - v.z);
+  }
+  var dirs = [
+    [0, 1],
+    [0, -1],
+    [1, 0],
+    [-1, 0],
+    [1, 1],
+    [-1, 1],
+    [1, -1],
+    [-1, -1]
+  ];
+  function makeGrid(test, left, top, w, h) {
+    const cells = new Uint8Array(w * h);
+    const coord = (i) => ({ x: left + i % w * 0.5, z: top + Math.floor(i / w) * 0.5 });
+    const index = (a) => Math.round((a.x - left) * 2) + w * Math.round((a.z - top) * 2);
+    for (let i = 0; i < cells.length; i++) {
+      const p = coord(i);
+      if (i % w > 0 && i % w < w - 1 && i >= w && i < cells.length - w && test(p.x, p.z)) cells[i] = 1;
+    }
+    const queue = new Int32Array(w * h), parent = new Int32Array(w * h);
+    function closest(a) {
+      let id = index(a);
+      if (cells[id] && distance(a, coord(id)) <= 0.36) return id;
+      let best = Infinity;
+      for (let i = 0; i < cells.length; i++)
+        if (cells[i]) {
+          const r = distance(a, coord(i));
+          if (r < best) {
+            best = r;
+            id = i;
+          }
+        }
+      return id;
+    }
+    function find(a, b, others = []) {
+      let start = closest(a), end = closest(b);
+      if (start === end) return [coord(start)];
+      parent.fill(-1);
+      for (const o of others)
+        if (o !== a) {
+          const mid = index(o);
+          for (let i = -2; i <= 2; i++)
+            for (let j = -2; j <= 2; j++) {
+              let k = mid + i * w + j;
+              if (cells[k] && distance(o, coord(k)) < gap + 0.085) parent[k] = -2;
+            }
+        }
+      parent[start] = start;
+      queue[0] = start;
+      let last2 = 1, nearest = start, d = Infinity;
+      for (let t = 0; t < last2; t++) {
+        let i = queue[t];
+        const delta = (i % w - end % w) ** 2 + (Math.floor(i / w) - Math.floor(end / w)) ** 2;
+        if (delta < d) {
+          nearest = i;
+          d = delta;
+        }
+        if (i === end) break;
+        for (const [dx, dz] of dirs) {
+          const j = i + dx + dz * w;
+          if (!cells[j] || parent[j] !== -1) continue;
+          if (dx && dz && (!cells[i + dx] || !cells[i + dz * w] || parent[i + dx] === -2 || parent[i + dz * w] === -2))
+            continue;
+          parent[j] = i;
+          queue[last2++] = j;
+        }
+      }
+      const out = [];
+      for (let i = nearest, step2 = 0; i !== start; i = parent[i]) {
+        if (i - parent[i] !== step2) out.push(coord(i));
+        step2 = i - parent[i];
+      }
+      return out.reverse();
+    }
+    return { find, closest: (a) => coord(closest(a)) };
+  }
+  function resetGrid(sim) {
+    for (const sh of sim.shifts) {
+      const v = sh.v;
+      sh.blocks = fixtures(sim.p, sh.s);
+      sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
+      for (const w of sh.workers) w.path = null;
+    }
+    sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -20.5, 159, 124);
+    sim.player.path = null;
+  }
+
+  // src/sim/navigation.js
+  function actor(point, kind, id) {
+    return { ...point, kind, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: "Ready" };
+  }
+  function face(o, a, dt) {
+    let d = a - o.angle;
+    o.angle += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 15));
+  }
+  function startMotion(o) {
+    o.lastX = o.x;
+    o.lastZ = o.z;
+  }
+  function endMotion(o, dt) {
+    if (!(dt > 0)) return;
+    const dx = o.x - o.lastX, dz = o.z - o.lastZ, d = Math.hypot(dx, dz);
+    if (!Number.isFinite(o.gait)) o.gait = 0;
+    o.gait += (Math.min(1, d / dt / 2.25) - o.gait) * (1 - Math.exp(-dt * 19));
+    o.phase += d * (2 * Math.PI / 1.52);
+    if (d > 1e-3) face(o, Math.atan2(dx, dz), dt);
+  }
+  function obstacle(group2, o, x, z, margin = gap) {
+    for (const a of group2) if (o !== a && (a.x - x) ** 2 + (a.z - z) ** 2 < margin * margin) return a;
+  }
+  var angles = [0, 0.39, -0.39, 0.85, -0.85, 1.22, -1.22, 1.52, -1.52];
+  function move(sim, o, dx, dz, others, slip = true) {
+    for (const r of angles) {
+      const u = o.x + dx * Math.cos(r) + dz * Math.sin(r), v = o.z + dz * Math.cos(r) - dx * Math.sin(r);
+      if (walkable(sim, u, v) && !obstacle(others, o, u, v)) {
+        o.x = u;
+        o.z = v;
+        return true;
+      }
+      if (!slip) break;
+    }
+    return false;
+  }
+  function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
+    var _a;
+    if (o.yieldUntil > sim.time) return false;
+    if (o.kind === "staff" && sim.goal && (o.backUntil > sim.time || o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09)) {
+      if (!(o.backUntil > sim.time)) {
+        o.backUntil = sim.time + 0.67;
+        o.backSign = o.z > sim.player.z ? 1 : -1;
+      }
+      move(sim, o, 0, o.backSign * speed * dt, others);
+      o.path = null;
+      return false;
+    }
+    const d = distance(o, to);
+    if (d < range) {
+      o.path = null;
+      return true;
+    }
+    const retry = (o.retry || 0) <= sim.time && (o.stall > 0.29 || !((_a = o.path) == null ? void 0 : _a.length));
+    if (o.to !== to || retry || !o.path) {
+      o.to = to;
+      o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
+      o.retry = sim.time + 0.46;
+      o.stall = 0;
+    }
+    while (o.path.length && distance(o, o.path[0]) < (o.kind === "owner" && o.path.length > 1 ? 0.29 : 0.11))
+      o.path.shift();
+    const next = o.path[0] || to;
+    let before = distance(o, next);
+    const k = Math.min(1, speed * dt / Math.max(1e-3, before));
+    move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
+    if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
+    else o.stall = 0;
+    const owner2 = sim.player;
+    if (o.kind === "staff" && o.job && o.stall > 0.14 && !sim.goal && !sim.selected && !sim.stick[0] && !sim.stick[1] && distance(owner2, o) < 1.05) {
+      const r = distance(owner2, o) || 1;
+      move(sim, owner2, (owner2.x - o.x) * dt * 2.6 / r, (owner2.z - o.z) * dt * 2.6 / r, others);
+    }
+    return distance(o, to) < range;
+  }
+  function giveWay(sim, blocker, g2, dx, dz, people2, dt, depth = 0) {
+    if (blocker.movedAt === sim.time || depth > 3) return;
+    if (g2.blocked > 0.8 && blocker.kind === "staff") {
+      for (let r = 0.24; r < 2.6; r += 0.16)
+        for (let i = 0; i < 24; i++) {
+          const x = blocker.x + r * Math.cos(i * Math.PI / 12), z = blocker.z + r * Math.sin(i * Math.PI / 12);
+          if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z, 0.79)) continue;
+          if (Math.abs((x - g2.x) * dz - (z - g2.z) * dx) < 0.85) continue;
+          Object.assign(blocker, { x, z, yieldUntil: sim.time + 0.62, path: null, movedAt: sim.time });
+          return;
+        }
+    }
+    const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
+    const ahead = obstacle(people2, blocker, advancePoint.x, advancePoint.z);
+    if (ahead && ahead !== g2 && ahead.kind !== "guest" && (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0) {
+      giveWay(sim, ahead, blocker, dx, dz, people2, dt, depth + 1);
+    }
+    const cross = (blocker.x - g2.x) * dz - (blocker.z - g2.z) * dx;
+    const side = cross < 0 ? -1 : 1;
+    const step2 = dt * 3.4;
+    for (const sign2 of [side, -side]) {
+      for (const advance of [0.45, 1.2, 2, 0, 12, 1e4, -0.35, -0.75, -1.25, -3, -12]) {
+        let f = step2 / Math.hypot(advance, 1);
+        const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
+        if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z)) continue;
+        blocker.movedAt = sim.time;
+        blocker.x = x;
+        blocker.z = z;
+        blocker.yieldUntil = sim.time + 0.38;
+        blocker.path = null;
+        return;
+      }
+    }
+  }
+  function lane(sim, g2, people2, dt) {
+    const a = g2.path[0];
+    if (!a) return true;
+    const d = distance(a, g2), len2 = Math.min(d, dt * (g2.stage === "leave" ? 2.95 : 2.57));
+    if (d < 1e-4) {
+      g2.path.shift();
+      return !g2.path.length;
+    }
+    if (g2.stage === "leave" && (g2.path.length === 4 || g2.path.length === 3)) {
+      const joinsRow = g2.path.length === 4;
+      const stopAt = joinsRow ? 0.727 : 1.28;
+      if (d >= stopAt && d - len2 < stopAt) {
+        const conflict = people2.some(
+          (o) => o !== g2 && o.kind === "guest" && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
+        );
+        if (conflict) {
+          g2.blocked += dt;
+          return false;
+        }
+      }
+    }
+    const dx = (a.x - g2.x) / d, dz = (a.z - g2.z) / d;
+    const x = g2.x + dx * len2, z = g2.z + dz * len2;
+    for (const other of people2) {
+      if (other === g2 || other.stage !== "leave") continue;
+      const n = other.path.length;
+      if (n !== 3 && n !== 4) continue;
+      const merge = other.path[0];
+      if (distance(other, merge) >= (n === 4 ? 0.727 : 1.28)) continue;
+      const crossing = n === 3 ? Math.abs(g2.x - merge.x) < 0.01 : Math.abs(g2.z - merge.z) < 0.01;
+      if (crossing && distance({ x, z }, merge) < 0.8 && distance(g2, merge) > distance({ x, z }, merge)) {
+        g2.blocked += dt;
+        return false;
+      }
+    }
+    if (dx < -0.99 && people2.some(
+      (other) => {
+        var _a;
+        return other.kind === "guest" && other.stage === "arrive" && ((_a = other.path) == null ? void 0 : _a.length) === 1 && other !== g2 && other.x < g2.x && g2.x - other.x < 2.06 && Math.abs(other.z - g2.z) < 0.94;
+      }
+    )) {
+      g2.blocked += dt;
+      return false;
+    }
+    const block3 = obstacle(people2, g2, x, z);
+    if (block3) {
+      if (block3.kind !== "guest") giveWay(sim, block3, g2, dx, dz, people2, dt);
+      g2.blocked += dt;
+      return false;
+    }
+    g2.blocked = 0;
+    g2.x = x;
+    g2.z = z;
+    if (d <= len2 + 1e-5) g2.path.shift();
+    return !g2.path.length;
+  }
+  function settle(sim) {
+    const group2 = [];
+    for (const sh of sim.shifts) group2.push(...sh.guests);
+    for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
+      if (!walkable(sim, o.x, o.z) || obstacle(group2, o, o.x, o.z)) {
+        search: for (let n = 1; n < 22; n++)
+          for (let i = 0; i < 18; i++) {
+            let x = o.x + n * 0.25 * Math.sin(i * 0.35), z = o.z + n * 0.25 * Math.cos(i * 0.35);
+            if (walkable(sim, x, z) && !obstacle(group2, o, x, z)) {
+              o.x = x;
+              o.z = z;
+              break search;
+            }
+          }
+        o.path = null;
+      }
+      group2.push(o);
+    }
+  }
+
+  // src/sim/stroll.js
+  var box2 = (x, z, w, d) => [x - w / 2, z - d / 2, x + w / 2, z + d / 2];
+  function obstacles(p) {
+    const c = p.city, list = [];
+    const homes = (x, z) => list.push(box2(x, z - 2.06, 14.6, 5.2));
+    const fountain = (x, z) => list.push(box2(x, z, 5, 5));
+    for (const i of [-2, -1, 0, 1, 2])
+      for (const z of [64, 82]) {
+        const x = i * 21;
+        if (i === 0 && z === 82) {
+          if (stats.ceos(p)) {
+            list.push(box2(x, z - 5.2, 14.2, 0.6));
+            for (const a of [-1, 1]) list.push(box2(x + a * 6.9, z, 0.5, 10.6));
+            for (const u of [-4.6, -1.55, 1.55, 4.6])
+              for (const t of u > 0 ? [-2] : [-2, 2.31]) list.push(box2(x + u, z + t - 0.3, 2.6, 2));
+            list.push(box2(x + 3.28, z + 2.85, 4.6, 3.4));
+          } else fountain(x, z);
+        } else if (i === -1 && z === 82 && c.built >= 1) homes(x, z);
+        else if (i === 1 && z === 82 && c.built >= 2) {
+          list.push(box2(x, z - 3, 14.6, 5.2));
+          for (const u of [-5, 0, 5]) list.push(box2(x + u, z + 3.4, 3.7, 1.5));
+        } else if (i === 0 && z === 64 && c.built >= 4) list.push(box2(x, z + 0.6, 12.8, 9.8));
+        else if (i === 1 && z === 64 && c.built >= 5) list.push(box2(x, z + 0.5, 13, 9));
+        else if (i === -1 && z === 64 && c.built >= 6) list.push(box2(x, z, 16.4, 8.4));
+        else if (Math.abs(i) === 2 && c.built >= (i < 0 ? 1 : 2) + (z === 64 ? 2 : 0)) homes(x, z);
+        else fountain(x, z);
+      }
+    return list;
+  }
+  var inside = (b, x, z, r) => x > b[0] - r && z > b[1] - r && x < b[2] + r && z < b[3] + r;
+  function strollable(sim, blocks, x, z) {
+    if (z <= 40.3) return walkable(sim, x, z);
+    if (Math.abs(x) > 51 || z > 94) return false;
+    if (sim.p.city.built >= 5 && Math.abs(z - 91) < 0.7 && Math.abs((x + 52) % 8 - 4) > 3.3)
+      return false;
+    return !blocks.some((b) => inside(b, x, z, 0.38));
+  }
+  var doorstep = (i) => {
+    const d = districts[i];
+    return i === 2 ? { x: -47, z: 73 } : i === 5 ? { x: -10.5, z: 91 } : { x: d.x, z: d.z + 7.6 };
+  };
+  function beginStroll(sim) {
+    const start = { x: 7.9, z: 79 };
+    return Object.assign(actor(start, "owner", 0), { angle: Math.PI, blocks: obstacles(sim.p) });
+  }
+  function yieldTraffic(cars, w, dt) {
+    if (!w) return;
+    const near = (c) => {
+      const gap2 = c.dir * (w.x - c.x);
+      return gap2 > -1 && gap2 < c.half + 2.6 && Math.abs(w.z - c.z) < 1.9;
+    };
+    const held = new Set(cars.filter(near));
+    for (let more = held.size > 0; more; ) {
+      more = false;
+      for (const c of cars) {
+        if (held.has(c)) continue;
+        for (const o of held)
+          if (o.z === c.z && o.dir === c.dir) {
+            const gap2 = c.dir * (o.x - c.x);
+            if (gap2 > 0 && gap2 < c.half + o.half + 0.9) {
+              held.add(c);
+              more = true;
+              break;
+            }
+          }
+      }
+    }
+    for (const c of held) c.delay += c.speed * dt;
+    w.traffic = (w.traffic || []).concat(
+      cars.map((c) => [c.x - c.half, c.z - 0.95, c.x + c.half, c.z + 0.95])
+    );
+  }
+  function strollStep(sim, w, stick, dt) {
+    w.blocks = w.stamp === sim.p.city.built ? w.blocks : obstacles(sim.p);
+    w.stamp = sim.p.city.built;
+    startMotion(w);
+    const speed = w.fast ? 7.8 : 4.4;
+    const dx = stick[0] * speed * dt, dz = stick[1] * speed * dt;
+    const cars = (w.traffic || []).filter((b) => !inside(b, w.x, w.z, 0.38));
+    w.traffic = [];
+    const free = (x, z) => strollable(sim, w.blocks, x, z) && !cars.some((b) => inside(b, x, z, 0.38));
+    if (free(w.x + dx, w.z + dz)) {
+      w.x += dx;
+      w.z += dz;
+    } else if (free(w.x + dx, w.z)) w.x += dx;
+    else if (free(w.x, w.z + dz)) w.z += dz;
+    endMotion(w, dt);
+    w.nearby = -1;
+    for (let i = 0; i < sim.p.city.leads.length; i++) {
+      const d = doorstep(i);
+      if (Math.hypot(d.x - w.x, d.z - w.z) < 2.1) w.nearby = i;
+    }
+  }
+  function clearDistance(blocks, x, z, angle, want) {
+    for (let d = 0.5; d < want; d += 0.25)
+      if (blocks.some((b) => inside(b, x + d * Math.sin(angle), z + d * Math.cos(angle), 0.25)))
+        return Math.max(1.6, d - 0.4);
+    return want;
+  }
+
   // src/sim/city.js
   function handoffLock(p, s) {
     if (!isOpen(s) || s.work) return "Finish construction";
@@ -1623,147 +2202,6 @@
     }
   }
 
-  // src/sim/grid.js
-  var distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
-  var gap = 0.71;
-  function fixtures(p, s) {
-    var _a;
-    const blocks = [];
-    function rect(x, z, w, d) {
-      blocks.push([x - w / 2 - 0.34, z - d / 2 - 0.34, x + w / 2 + 0.34, z + d / 2 + 0.34]);
-    }
-    if (s.kitchen) rect(0, -8.46, 17.9, 1.9);
-    if (s.style > 1) for (const side of [-1, 1]) rect(side * 11.25, 0, 0.36, 18.4);
-    for (const [x, z] of fixturesAt(s, "kitchen")) rect(x, z, 3.55, 1.13);
-    for (const [x, z] of fixturesAt(s, "counter")) rect(x, z, 3.39, 1.13);
-    if (s.wash) rect(-8, -2.85, 1.52, 1.24);
-    if (s.counter) rect(8, -2.85, 1.5, 1.24);
-    if (s.restroom) rect(-8.25, wcZ(s), 1.64, 1.58);
-    if (hasLead(p, s) || s.counter) rect(-8, -6.8, 2, 3.6);
-    if (dispatchOpen(p, s)) rect(8, -6.8, 1.62, 2);
-    s.tables.forEach((rank2, i) => {
-      if (!rank2) return;
-      const [x, z] = seatAt(venues[s.id], i);
-      rect(x, z, tableWidth(venues[s.id], rank2), 1.23);
-      if (rank2 === 4) {
-        for (const side of [-1, 1]) rect(x, z + side * 0.9, 2.08, 0.66);
-        return;
-      }
-      rect(x, z - 0.9, rank2 >= 3 ? rank2 * 0.79 : rank2 === 2 ? 1.55 : 1.32, 0.72);
-    });
-    const job = (_a = s.work) == null ? void 0 : _a.job;
-    if (job && ["kitchen", "counter", "table", "wash"].includes(job.key)) {
-      const v = venues[s.id], at = siteFor(job).at;
-      rect(at.x - v.x, at.z - v.z, job.key === "table" ? 1.8 : job.key === "wash" ? 1.52 : 3.5, 1.22);
-    }
-    return blocks;
-  }
-  function clearFloor(shop, x, z) {
-    for (const b of shop.blocks) if (x > b[0] && z > b[1] && x < b[2] && z < b[3]) return false;
-    return true;
-  }
-  function walkable(sim, x, z) {
-    if (Math.abs(x) > 38.45 || z > 40.3) return false;
-    if (z < -8) {
-      const s = sim.p.shops[0];
-      if (!(s == null ? void 0 : s.beach) || z < -19.6 || x < -34.5) return false;
-      if (z < -11 && x < -18 && !s.poolPlot) return false;
-      if (s.pool && x < -20.5 && x > -29.5 && z < -12 && z > -18) return false;
-      if (s.lodge && x > 15 && x < 31 && z < -13.3) return false;
-      if (s.terrace && Math.abs(x) < 10 && z < -13) return false;
-      return true;
-    }
-    const v = originOf(x, z);
-    if (!v) return true;
-    const shop = sim.shifts[v.id];
-    return !!shop && !clearing(shop.s) && clearFloor(shop, x - v.x, z - v.z);
-  }
-  var dirs = [
-    [0, 1],
-    [0, -1],
-    [1, 0],
-    [-1, 0],
-    [1, 1],
-    [-1, 1],
-    [1, -1],
-    [-1, -1]
-  ];
-  function makeGrid(test, left, top, w, h) {
-    const cells = new Uint8Array(w * h);
-    const coord = (i) => ({ x: left + i % w * 0.5, z: top + Math.floor(i / w) * 0.5 });
-    const index = (a) => Math.round((a.x - left) * 2) + w * Math.round((a.z - top) * 2);
-    for (let i = 0; i < cells.length; i++) {
-      const p = coord(i);
-      if (i % w > 0 && i % w < w - 1 && i >= w && i < cells.length - w && test(p.x, p.z)) cells[i] = 1;
-    }
-    const queue = new Int32Array(w * h), parent = new Int32Array(w * h);
-    function closest(a) {
-      let id = index(a);
-      if (cells[id] && distance(a, coord(id)) <= 0.36) return id;
-      let best = Infinity;
-      for (let i = 0; i < cells.length; i++)
-        if (cells[i]) {
-          const r = distance(a, coord(i));
-          if (r < best) {
-            best = r;
-            id = i;
-          }
-        }
-      return id;
-    }
-    function find(a, b, others = []) {
-      let start = closest(a), end = closest(b);
-      if (start === end) return [coord(start)];
-      parent.fill(-1);
-      for (const o of others)
-        if (o !== a) {
-          const mid = index(o);
-          for (let i = -2; i <= 2; i++)
-            for (let j = -2; j <= 2; j++) {
-              let k = mid + i * w + j;
-              if (cells[k] && distance(o, coord(k)) < gap + 0.085) parent[k] = -2;
-            }
-        }
-      parent[start] = start;
-      queue[0] = start;
-      let last2 = 1, nearest = start, d = Infinity;
-      for (let t = 0; t < last2; t++) {
-        let i = queue[t];
-        const delta = (i % w - end % w) ** 2 + (Math.floor(i / w) - Math.floor(end / w)) ** 2;
-        if (delta < d) {
-          nearest = i;
-          d = delta;
-        }
-        if (i === end) break;
-        for (const [dx, dz] of dirs) {
-          const j = i + dx + dz * w;
-          if (!cells[j] || parent[j] !== -1) continue;
-          if (dx && dz && (!cells[i + dx] || !cells[i + dz * w] || parent[i + dx] === -2 || parent[i + dz * w] === -2))
-            continue;
-          parent[j] = i;
-          queue[last2++] = j;
-        }
-      }
-      const out = [];
-      for (let i = nearest, step = 0; i !== start; i = parent[i]) {
-        if (i - parent[i] !== step) out.push(coord(i));
-        step = i - parent[i];
-      }
-      return out.reverse();
-    }
-    return { find, closest: (a) => coord(closest(a)) };
-  }
-  function resetGrid(sim) {
-    for (const sh of sim.shifts) {
-      const v = sh.v;
-      sh.blocks = fixtures(sim.p, sh.s);
-      sh.grid = makeGrid((x, z) => clearFloor(sh, x - v.x, z - v.z), v.x - 9.5, v.z - 9.5, 39, 39);
-      for (const w of sh.workers) w.path = null;
-    }
-    sim.grid = makeGrid((x, z) => walkable(sim, x, z), -39.5, -20.5, 159, 124);
-    sim.player.path = null;
-  }
-
   // src/sim/construction.js
   function currentJob(sim) {
     if (sim.selected) return sim.selected;
@@ -1809,10 +2247,10 @@
       return false;
     }
     if (((_b = sim.dwell) == null ? void 0 : _b.token) !== job.token) sim.dwell = { token: job.token, elapsed: 0, next: 0.32 };
-    const timer = sim.dwell;
-    timer.elapsed += dt;
-    if (timer.elapsed < timer.next) return false;
-    timer.next += 0.12;
+    const timer2 = sim.dwell;
+    timer2.elapsed += dt;
+    if (timer2.elapsed < timer2.next) return false;
+    timer2.next += 0.12;
     const result = contribute(sim.p, job, Math.ceil(job.cost / 7), sim.unlimited, sim.now);
     if (!result) return false;
     if (result.done) {
@@ -1822,191 +2260,6 @@
     }
     sim.effect(result.started ? "started" : result.done ? "built" : "fund", job, result.opened);
     return result.done;
-  }
-
-  // src/sim/navigation.js
-  function actor(point, kind, id) {
-    return { ...point, kind, id, angle: 0, gait: 0, phase: 0, load: 0, blocked: 0, task: "Ready" };
-  }
-  function face(o, a, dt) {
-    let d = a - o.angle;
-    o.angle += Math.atan2(Math.sin(d), Math.cos(d)) * (1 - Math.exp(-dt * 15));
-  }
-  function startMotion(o) {
-    o.lastX = o.x;
-    o.lastZ = o.z;
-  }
-  function endMotion(o, dt) {
-    if (!(dt > 0)) return;
-    const dx = o.x - o.lastX, dz = o.z - o.lastZ, d = Math.hypot(dx, dz);
-    if (!Number.isFinite(o.gait)) o.gait = 0;
-    o.gait += (Math.min(1, d / dt / 2.25) - o.gait) * (1 - Math.exp(-dt * 19));
-    o.phase += d * (2 * Math.PI / 1.52);
-    if (d > 1e-3) face(o, Math.atan2(dx, dz), dt);
-  }
-  function obstacle(group2, o, x, z, margin = gap) {
-    for (const a of group2) if (o !== a && (a.x - x) ** 2 + (a.z - z) ** 2 < margin * margin) return a;
-  }
-  var angles = [0, 0.39, -0.39, 0.85, -0.85, 1.22, -1.22, 1.52, -1.52];
-  function move(sim, o, dx, dz, others, slip = true) {
-    for (const r of angles) {
-      const u = o.x + dx * Math.cos(r) + dz * Math.sin(r), v = o.z + dz * Math.cos(r) - dx * Math.sin(r);
-      if (walkable(sim, u, v) && !obstacle(others, o, u, v)) {
-        o.x = u;
-        o.z = v;
-        return true;
-      }
-      if (!slip) break;
-    }
-    return false;
-  }
-  function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
-    var _a;
-    if (o.yieldUntil > sim.time) return false;
-    if (o.kind === "staff" && sim.goal && (o.backUntil > sim.time || o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09)) {
-      if (!(o.backUntil > sim.time)) {
-        o.backUntil = sim.time + 0.67;
-        o.backSign = o.z > sim.player.z ? 1 : -1;
-      }
-      move(sim, o, 0, o.backSign * speed * dt, others);
-      o.path = null;
-      return false;
-    }
-    const d = distance(o, to);
-    if (d < range) {
-      o.path = null;
-      return true;
-    }
-    const retry = (o.retry || 0) <= sim.time && (o.stall > 0.29 || !((_a = o.path) == null ? void 0 : _a.length));
-    if (o.to !== to || retry || !o.path) {
-      o.to = to;
-      o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
-      o.retry = sim.time + 0.46;
-      o.stall = 0;
-    }
-    while (o.path.length && distance(o, o.path[0]) < (o.kind === "owner" && o.path.length > 1 ? 0.29 : 0.11))
-      o.path.shift();
-    const next = o.path[0] || to;
-    let before = distance(o, next);
-    const k = Math.min(1, speed * dt / Math.max(1e-3, before));
-    move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
-    if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
-    else o.stall = 0;
-    const owner2 = sim.player;
-    if (o.kind === "staff" && o.job && o.stall > 0.14 && !sim.goal && !sim.selected && !sim.stick[0] && !sim.stick[1] && distance(owner2, o) < 1.05) {
-      const r = distance(owner2, o) || 1;
-      move(sim, owner2, (owner2.x - o.x) * dt * 2.6 / r, (owner2.z - o.z) * dt * 2.6 / r, others);
-    }
-    return distance(o, to) < range;
-  }
-  function giveWay(sim, blocker, g2, dx, dz, people2, dt, depth = 0) {
-    if (blocker.movedAt === sim.time || depth > 3) return;
-    if (g2.blocked > 0.8 && blocker.kind === "staff") {
-      for (let r = 0.24; r < 2.6; r += 0.16)
-        for (let i = 0; i < 24; i++) {
-          const x = blocker.x + r * Math.cos(i * Math.PI / 12), z = blocker.z + r * Math.sin(i * Math.PI / 12);
-          if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z, 0.79)) continue;
-          if (Math.abs((x - g2.x) * dz - (z - g2.z) * dx) < 0.85) continue;
-          Object.assign(blocker, { x, z, yieldUntil: sim.time + 0.62, path: null, movedAt: sim.time });
-          return;
-        }
-    }
-    const advancePoint = { x: blocker.x + dx * dt * 3.4, z: blocker.z + dz * dt * 3.4 };
-    const ahead = obstacle(people2, blocker, advancePoint.x, advancePoint.z);
-    if (ahead && ahead !== g2 && ahead.kind !== "guest" && (ahead.x - blocker.x) * dx + (ahead.z - blocker.z) * dz > 0) {
-      giveWay(sim, ahead, blocker, dx, dz, people2, dt, depth + 1);
-    }
-    const cross = (blocker.x - g2.x) * dz - (blocker.z - g2.z) * dx;
-    const side = cross < 0 ? -1 : 1;
-    const step = dt * 3.4;
-    for (const sign2 of [side, -side]) {
-      for (const advance of [0.45, 1.2, 2, 0, 12, 1e4, -0.35, -0.75, -1.25, -3, -12]) {
-        let f = step / Math.hypot(advance, 1);
-        const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
-        if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z)) continue;
-        blocker.movedAt = sim.time;
-        blocker.x = x;
-        blocker.z = z;
-        blocker.yieldUntil = sim.time + 0.38;
-        blocker.path = null;
-        return;
-      }
-    }
-  }
-  function lane(sim, g2, people2, dt) {
-    const a = g2.path[0];
-    if (!a) return true;
-    const d = distance(a, g2), len = Math.min(d, dt * (g2.stage === "leave" ? 2.95 : 2.57));
-    if (d < 1e-4) {
-      g2.path.shift();
-      return !g2.path.length;
-    }
-    if (g2.stage === "leave" && (g2.path.length === 4 || g2.path.length === 3)) {
-      const joinsRow = g2.path.length === 4;
-      const stopAt = joinsRow ? 0.727 : 1.28;
-      if (d >= stopAt && d - len < stopAt) {
-        const conflict = people2.some(
-          (o) => o !== g2 && o.kind === "guest" && (joinsRow ? Math.abs(o.z - a.z) < 0.75 && Math.abs(o.x - a.x) < 1.62 : Math.abs(o.x - a.x) < 0.76 && Math.abs(o.z - a.z) < 1.85)
-        );
-        if (conflict) {
-          g2.blocked += dt;
-          return false;
-        }
-      }
-    }
-    const dx = (a.x - g2.x) / d, dz = (a.z - g2.z) / d;
-    const x = g2.x + dx * len, z = g2.z + dz * len;
-    for (const other of people2) {
-      if (other === g2 || other.stage !== "leave") continue;
-      const n = other.path.length;
-      if (n !== 3 && n !== 4) continue;
-      const merge = other.path[0];
-      if (distance(other, merge) >= (n === 4 ? 0.727 : 1.28)) continue;
-      const crossing = n === 3 ? Math.abs(g2.x - merge.x) < 0.01 : Math.abs(g2.z - merge.z) < 0.01;
-      if (crossing && distance({ x, z }, merge) < 0.8 && distance(g2, merge) > distance({ x, z }, merge)) {
-        g2.blocked += dt;
-        return false;
-      }
-    }
-    if (dx < -0.99 && people2.some(
-      (other) => {
-        var _a;
-        return other.kind === "guest" && other.stage === "arrive" && ((_a = other.path) == null ? void 0 : _a.length) === 1 && other !== g2 && other.x < g2.x && g2.x - other.x < 2.06 && Math.abs(other.z - g2.z) < 0.94;
-      }
-    )) {
-      g2.blocked += dt;
-      return false;
-    }
-    const block3 = obstacle(people2, g2, x, z);
-    if (block3) {
-      if (block3.kind !== "guest") giveWay(sim, block3, g2, dx, dz, people2, dt);
-      g2.blocked += dt;
-      return false;
-    }
-    g2.blocked = 0;
-    g2.x = x;
-    g2.z = z;
-    if (d <= len + 1e-5) g2.path.shift();
-    return !g2.path.length;
-  }
-  function settle(sim) {
-    const group2 = [];
-    for (const sh of sim.shifts) group2.push(...sh.guests);
-    for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
-      if (!walkable(sim, o.x, o.z) || obstacle(group2, o, o.x, o.z)) {
-        search: for (let n = 1; n < 22; n++)
-          for (let i = 0; i < 18; i++) {
-            let x = o.x + n * 0.25 * Math.sin(i * 0.35), z = o.z + n * 0.25 * Math.cos(i * 0.35);
-            if (walkable(sim, x, z) && !obstacle(group2, o, x, z)) {
-              o.x = x;
-              o.z = z;
-              break search;
-            }
-          }
-        o.path = null;
-      }
-      group2.push(o);
-    }
   }
 
   // src/sim/guests.js
@@ -2242,9 +2495,9 @@
       return ((_a2 = a.job) == null ? void 0 : _a2.kind) === kind && a.job.i === i;
     });
     const can = (role) => auto || s.role === role || s.role === "Service";
-    const waiting = waitingGuests(sh);
-    const pending = waiting.find((g2) => !reserved("serve", g2.seat));
-    const needStock = s.stock < Math.max(2, waiting.length + 1);
+    const waiting2 = waitingGuests(sh);
+    const pending = waiting2.find((g2) => !reserved("serve", g2.seat));
+    const needStock = s.stock < Math.max(2, waiting2.length + 1);
     const canStock = auto || s.role === "Stock";
     const deliverable = !restoring(s, "delivery") && !(((_a = s.work) == null ? void 0 : _a.job.refit) && restoring(s, "kitchen")) && dispatchOpen(sim.p, s) && sh.courier.phase === "waiting" && s.ready > 0 && !count("pack");
     function job(kind, to, i, extra) {
@@ -2292,7 +2545,7 @@
     }
     if (supply()) return;
     w.idle = true;
-    w.task = s.role === "Break" && !auto ? "On break" : waiting.length && !s.stock ? "Waiting for food" : "Available";
+    w.task = s.role === "Break" && !auto ? "On break" : waiting2.length && !s.stock ? "Waiting for food" : "Available";
   }
   function finish(sim, sh, w) {
     const j = w.job, s = sh.s, v = sh.v;
@@ -2516,7 +2769,7 @@
         s.spill = null;
         sim.effect("cleanfloor", o);
       }
-      const waiting = waitingGuests(sh).find((g2) => distance(g2, o) < 2.55);
+      const waiting2 = waitingGuests(sh).find((g2) => distance(g2, o) < 2.55);
       if (((_a = s.work) == null ? void 0 : _a.job.refit) && (counter2 && restoring(s, "counter") || kitchen2 && restoring(s, "kitchen")))
         continue;
       const dirty = s.dirty.findIndex((d, i) => d && distance(o, spot(v, ...seatAt(v, i))) < 2.55);
@@ -2529,10 +2782,10 @@
       if (!restoring(s, "wash") && close2(-8, -2.85) && p.bag.includes(-1)) {
         p.bag.splice(p.bag.indexOf(-1), 1);
         trigger();
-      } else if (index >= 0 && waiting && (!solo || plated)) {
+      } else if (index >= 0 && waiting2 && (!solo || plated)) {
         if (plated) delete p.plated;
         p.bag.splice(index, 1);
-        serve(sim, sh, waiting, o);
+        serve(sim, sh, waiting2, o);
         trigger();
       } else if (!solo && !plated && index >= 0 && close2(8, -6.8, 2.24) && sh.courier.phase === "waiting") {
         sh.courier.packed++;
@@ -2884,6 +3137,553 @@
     button(host, "Restaurant expansion", () => m.go("expand"));
   }
 
+  // src/art/music.js
+  var root = 146.83;
+  var hz = (semi) => root * 2 ** (semi / 12);
+  var moods = {
+    court: {
+      beat: 0.6,
+      chords: [
+        [0, 7, 16],
+        [9, 16, 24],
+        [5, 12, 21],
+        [7, 14, 23]
+      ],
+      lead: [
+        [24, 0, 28, 31, 0, 28, 26, 0],
+        [33, 0, 31, 28, 0, 24, 26, 28],
+        [29, 0, 33, 31, 0, 29, 28, 0],
+        [26, 0, 31, 0, 35, 33, 31, 0]
+      ],
+      flute: 0.5,
+      drum: 0.8,
+      pluck: 1
+    },
+    shore: {
+      beat: 0.78,
+      chords: [
+        [0, 12, 19],
+        [5, 12, 21],
+        [9, 16, 24],
+        [5, 12, 19]
+      ],
+      lead: [
+        [31, 0, 0, 28, 0, 0, 24, 0],
+        [33, 0, 0, 31, 0, 29, 0, 0],
+        [28, 0, 0, 31, 0, 0, 33, 0],
+        [31, 0, 29, 0, 28, 0, 0, 0]
+      ],
+      flute: 0.75,
+      drum: 0,
+      pluck: 0.7
+    },
+    city: {
+      beat: 0.5,
+      chords: [
+        [0, 7, 16],
+        [7, 14, 23],
+        [9, 16, 24],
+        [5, 12, 21]
+      ],
+      lead: [
+        [28, 31, 0, 36, 0, 35, 31, 0],
+        [26, 31, 0, 35, 0, 33, 31, 0],
+        [28, 33, 0, 36, 0, 35, 33, 31],
+        [29, 0, 33, 0, 36, 33, 31, 29]
+      ],
+      flute: 0.6,
+      drum: 1,
+      pluck: 0.9
+    },
+    night: {
+      beat: 0.85,
+      chords: [
+        [9, 16, 24],
+        [5, 12, 21],
+        [0, 7, 16],
+        [7, 14, 21]
+      ],
+      lead: [
+        [24, 0, 0, 0, 28, 0, 0, 0],
+        [21, 0, 0, 24, 0, 0, 0, 0],
+        [28, 0, 0, 0, 26, 0, 24, 0],
+        [23, 0, 0, 0, 26, 0, 0, 0]
+      ],
+      flute: 0.45,
+      drum: 0,
+      pluck: 0.6
+    }
+  };
+  var volumes = ["Off", "Soft", "Full"];
+  var musicLevel = (p) => p.music ?? 2;
+  var rig = null;
+  var step = 0;
+  var bar2 = 0;
+  var nextAt = 0;
+  var current = "court";
+  var timer = 0;
+  function build(ctx3) {
+    const master = ctx3.createGain();
+    master.gain.value = 0;
+    const limit = ctx3.createDynamicsCompressor();
+    limit.threshold.value = -16;
+    master.connect(limit).connect(ctx3.destination);
+    const n = Math.floor(ctx3.sampleRate * 1.9), impulse = ctx3.createBuffer(2, n, ctx3.sampleRate);
+    for (let k = 0; k < 2; k++) {
+      const d = impulse.getChannelData(k);
+      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2;
+    }
+    const reverb = ctx3.createConvolver();
+    reverb.buffer = impulse;
+    const wet = ctx3.createGain();
+    wet.gain.value = 0.3;
+    const music = ctx3.createGain();
+    music.connect(master);
+    music.connect(reverb).connect(wet).connect(master);
+    const noise = ctx3.createBuffer(1, ctx3.sampleRate * 3, ctx3.sampleRate), data = noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const bed = (type, freq, q) => {
+      const src = ctx3.createBufferSource(), filter = ctx3.createBiquadFilter(), gain = ctx3.createGain();
+      src.buffer = noise;
+      src.loop = true;
+      filter.type = type;
+      filter.frequency.value = freq;
+      filter.Q.value = q;
+      gain.gain.value = 0;
+      src.connect(filter).connect(gain).connect(master);
+      src.start();
+      return gain;
+    };
+    return { ctx: ctx3, master, music, waves: bed("lowpass", 620, 0.4), air: bed("bandpass", 190, 0.6) };
+  }
+  function note(freq, at, length, peak, type, attack = 6e-3, cutoff = 0) {
+    const { ctx: ctx3, music } = rig, o = ctx3.createOscillator(), g2 = ctx3.createGain();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, at);
+    g2.gain.setValueAtTime(1e-4, at);
+    g2.gain.exponentialRampToValueAtTime(peak, at + attack);
+    g2.gain.exponentialRampToValueAtTime(1e-4, at + length);
+    if (cutoff) {
+      const f = ctx3.createBiquadFilter();
+      f.type = "lowpass";
+      f.frequency.value = cutoff;
+      o.connect(f).connect(g2).connect(music);
+    } else o.connect(g2).connect(music);
+    o.start(at);
+    o.stop(at + length + 0.03);
+    return o;
+  }
+  function pluck(semi, at, power) {
+    const f = hz(semi);
+    note(f, at, 1.5, 0.075 * power, "triangle", 4e-3);
+    note(f * 2.003, at, 0.62, 0.026 * power, "sine", 3e-3);
+    note(f * 3.01, at, 0.2, 0.012 * power, "sine", 2e-3);
+  }
+  function flute(semi, at, length, power) {
+    const { ctx: ctx3 } = rig, o = note(hz(semi), at, length, 0.05 * power, "sine", 0.09);
+    const v = ctx3.createOscillator(), g2 = ctx3.createGain();
+    v.frequency.value = 4.9;
+    g2.gain.value = 5;
+    v.connect(g2).connect(o.detune);
+    v.start(at + 0.16);
+    v.stop(at + length);
+  }
+  function pad(chord, at, length) {
+    for (const semi of chord)
+      for (const cents of [-5, 5])
+        note(hz(semi), at, length, 0.03, "sawtooth", length * 0.34, 740).detune.value = cents;
+    note(hz(chord[0] - 12), at, length, 0.06, "sine", 0.08);
+  }
+  function drum(at, low, power) {
+    const o = note(low ? 128 : 236, at, low ? 0.32 : 0.13, (low ? 0.16 : 0.055) * power, "sine", 2e-3);
+    o.frequency.exponentialRampToValueAtTime(low ? 66 : 190, at + 0.1);
+  }
+  function bird(at) {
+    const f = 2300 + Math.random() * 1300;
+    for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
+      const t = at + i * 0.13;
+      note(f, t, 0.1, 9e-3, "sine", 0.02).frequency.linearRampToValueAtTime(
+        f * (1.12 + Math.random() * 0.2),
+        t + 0.09
+      );
+    }
+  }
+  function mood() {
+    var _a;
+    if (runtime.progress.night) return "night";
+    if (["shore", "resort"].includes(interfaceState.mode)) return "shore";
+    if (interfaceState.mode === "city") return ((_a = interfaceState.tracked) == null ? void 0 : _a.site) === 2 ? "shore" : "city";
+    return interfaceState.mode === "walk" ? "city" : "court";
+  }
+  function schedule() {
+    const { ctx: ctx3 } = rig;
+    if (nextAt < ctx3.currentTime) nextAt = ctx3.currentTime + 0.08;
+    while (nextAt < ctx3.currentTime + 0.5) {
+      if (step === 0) current = mood();
+      const m = moods[current], chord = m.chords[bar2 % 4], phrase = Math.floor(bar2 / 4) % 4;
+      if (step === 0) pad(chord, nextAt, m.beat * 4.5);
+      const lead = m.lead[bar2 % 4][step];
+      if (phrase !== 3) pluck(chord[step % 3] + 12, nextAt, 0.42 * m.pluck);
+      else if (step % 4 === 0) pluck(chord[step / 4] + 12, nextAt, 0.5 * m.pluck);
+      if (lead && phrase === 1) pluck(lead, nextAt, m.pluck);
+      if (lead && phrase === 2) flute(lead, nextAt, m.beat * 1.25, m.flute);
+      if (m.drum && phrase !== 3) {
+        if (step === 0 || step === 5) drum(nextAt, true, m.drum);
+        if ([2, 3, 6].includes(step)) drum(nextAt, false, m.drum);
+      }
+      if (current !== "night" && step === 3 && Math.random() < 0.3) bird(nextAt);
+      nextAt += m.beat / 2;
+      if (++step === 8) {
+        step = 0;
+        bar2++;
+      }
+    }
+  }
+  function balance() {
+    const { ctx: ctx3, master, waves, air } = rig, t = ctx3.currentTime, p = runtime.progress;
+    const gain = p.sound ? [0, 0.85, 1.9][musicLevel(p)] : 0;
+    master.gain.setTargetAtTime(gain, t, 0.4);
+    const place = mood();
+    const sea2 = place === "shore" || ["shore", "resort"].includes(interfaceState.mode) ? 0.06 : 0.01;
+    waves.gain.setTargetAtTime(sea2 * (0.62 + 0.38 * Math.sin(t * 0.74)), t, 0.5);
+    air.gain.setTargetAtTime(place === "city" ? 0.045 : 0.012, t, 0.8);
+    return gain;
+  }
+  function startMusic() {
+    const ctx3 = interfaceState.audioContext;
+    if (!ctx3 || timer) return;
+    rig ??= build(ctx3);
+    const tick2 = () => {
+      if (ctx3.state === "running" && balance() > 0) schedule();
+    };
+    tick2();
+    timer = setInterval(tick2, 160);
+  }
+  function stopMusic() {
+    clearInterval(timer);
+    timer = 0;
+  }
+
+  // src/art/audio.js
+  function bell(f, delay, peak, length) {
+    const ctx3 = interfaceState.audioContext;
+    if (!runtime.progress.sound || !ctx3 || ctx3.state !== "running") return;
+    const at = ctx3.currentTime + delay;
+    for (const [ratio, amount, decay] of [
+      [1, 1, 1],
+      [2.01, 0.34, 0.6]
+    ]) {
+      const a = ctx3.createOscillator(), g2 = ctx3.createGain();
+      a.frequency.value = f * ratio;
+      g2.gain.setValueAtTime(1e-4, at);
+      g2.gain.exponentialRampToValueAtTime(peak * amount, at + 5e-3);
+      g2.gain.exponentialRampToValueAtTime(1e-4, at + length * decay);
+      a.connect(g2).connect(ctx3.destination);
+      a.start(at);
+      a.stop(at + length + 0.02);
+    }
+  }
+  var sound = (f) => bell(f, 0, 0.045, 0.24);
+  var cues = {
+    coins: [880, 1174.7, 1479.98],
+    reward: [587.3, 740, 880, 1174.7],
+    fanfare: [587.3, 587.3, 880, 740, 880, 1174.7, 1480]
+  };
+  function cue(name) {
+    const gap2 = name === "coins" ? 0.055 : name === "reward" ? 0.085 : 0.12;
+    cues[name].forEach((f, i) => bell(f, i * gap2, 0.05, name === "coins" ? 0.26 : 0.6));
+  }
+  function audioOn() {
+    if (!runtime.progress.sound) return;
+    try {
+      interfaceState.audioContext ??= new AudioContext();
+      if (interfaceState.audioContext.state === "suspended") interfaceState.audioContext.resume();
+      startMusic();
+    } catch {
+    }
+  }
+  function audioOff() {
+    var _a;
+    stopMusic();
+    (_a = interfaceState.audioContext) == null ? void 0 : _a.suspend();
+  }
+
+  // src/ui/goals.js
+  var names2 = {
+    orders: (n) => "Serve " + n + " meals",
+    sales: (n) => "Earn " + money(n) + " in sales",
+    vip: (n) => "Serve " + n + " VIP guests",
+    build: (n) => "Complete " + n + " improvements",
+    parcels: (n) => "Send " + n + " courier parcel" + (n > 1 ? "s" : ""),
+    cargo: (n) => "Complete " + n + " voyages",
+    rounds: (n) => "Visit " + n + " district" + (n > 1 ? "s" : "") + " on foot"
+  };
+  function goalsPanel(m) {
+    const { host, p } = m, c = club(p), rank2 = cityRank(p), next = nextRank(p);
+    text("subtitle", "City rank " + rank2 + " of " + ranks.length);
+    text("heading", ranks[rank2 - 1][0]);
+    if (next) bar(host, "Next \xB7 " + next.name, next.points, next.need);
+    copy(
+      host,
+      next ? "Open caf\xE9s, appoint CEOs and build districts to raise your city." : "Your city has reached the highest rank."
+    );
+    if (streetOpen(p))
+      button(host, icon("walk") + "Walk the city streets", m.stroll, "wide hot").id = "openWalk";
+    else copy(host, "Street view unlocks at " + ranks[streetRank - 1][0] + " \xB7 rank " + streetRank + ".");
+    const done = () => {
+      store(runtime);
+      m.go("goals");
+    };
+    if (goalsOpen(p)) {
+      element(host, "small", "", "Today\u2019s goals");
+      c.tasks.forEach((t, i) => {
+        const ready = taskReady(p, t), n = taskCount(p, t);
+        const row = element(host, "div", "goal-row" + (t.claimed ? " done" : ready ? " ready" : ""), "");
+        bar(row, names2[t.key](t.need), n, t.need, t.key === "sales");
+        const b = button(
+          row,
+          t.claimed ? "Claimed" : ready ? "Claim " + money(t.reward) : "Reward " + money(t.reward),
+          () => {
+            const won = claimTask(p, i);
+            if (!won) return;
+            cue(won.card ? "fanfare" : "reward");
+            burst(won.card ? 34 : 16);
+            notify(
+              won.card ? "Stamp card complete \xB7 " + money(won.paid) : won.stamped ? "All goals done \xB7 New stamp \xB7 " + money(won.paid) : money(won.paid) + " added to your wallet"
+            );
+            done();
+          },
+          ready ? "hot" : ""
+        );
+        b.disabled = !ready;
+        b.id = "claim" + i;
+      });
+      const stamps = element(host, "div", "stamps", "");
+      stamps.setAttribute("role", "img");
+      stamps.setAttribute("aria-label", c.stamps + " of " + stampCard + " stamps");
+      for (let i = 0; i < stampCard; i++)
+        element(stamps, "i", i < c.stamps ? "on" : "", i < c.stamps ? "\u2605" : "");
+      copy(
+        host,
+        "Finish all three goals for a stamp. " + stampCard + " stamps pay " + money(cardReward(p)) + ". Stamps never expire, so take days off whenever you like. New goals arrive each calendar day."
+      );
+    } else copy(host, "Daily goals open after 9 orders.");
+    element(host, "small", "", "Medals");
+    const rows = medals.map((row) => [row, medalState(p, row)]);
+    rows.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
+    for (const [[key2, ic, title2], s] of rows) {
+      const full = s.need === void 0;
+      const el = card(
+        host,
+        title2 + ' <span class="tiers">' + "\u2605".repeat(s.tier) + "\u2606".repeat(s.max - s.tier) + "</span>",
+        full ? s.n.toLocaleString("en-US") + " \xB7 Complete" : Math.min(s.n, s.need) + " / " + s.need,
+        full ? "Gold" : s.ready ? "Claim " + money(medalReward(p, s.tier)) : money(medalReward(p, s.tier)),
+        s.ready ? () => {
+          const paid = claimMedal(p, key2);
+          if (!paid) return;
+          cue("reward");
+          burst(20);
+          notify(title2 + " medal \xB7 " + money(paid));
+          done();
+        } : null,
+        ic,
+        s.ready
+      );
+      el.id = "medal-" + key2;
+    }
+  }
+
+  // src/ui/minimap.js
+  var small = 132;
+  var ctx;
+  var cam;
+  var size;
+  var dial;
+  var hex = (n) => "#" + n.toString(16).padStart(6, "0");
+  function frame(p) {
+    const grown = cafeCount(p) > 0 || p.city.built > 0;
+    if (interfaceState.mode === "walk") return { x: interfaceState.walker.x, z: interfaceState.walker.z, span: 62, turn: visuals.angle || 0 };
+    if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: -7, z: 44, span: 146, turn: 0 };
+    return { x: 0, z: 17, span: 84, turn: 0 };
+  }
+  var px = (x) => ((x - cam.x) / cam.span + 0.5) * size;
+  var pz = (z) => ((z - cam.z) / cam.span + 0.5) * size;
+  var len = (n) => n / cam.span * size;
+  function rect(color, x, z, w, d, r = 2) {
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.roundRect(px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
+    ctx.fill();
+  }
+  function dot(color, x, z, r, ring2 = "#fff8df") {
+    ctx.beginPath();
+    ctx.arc(px(x), pz(z), r, 0, 7);
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = ring2;
+    ctx.stroke();
+  }
+  var sites = districts.map(
+    (d, i) => i === 5 ? { title: d.title, x: 0, z: 105, w: 60, h: 14 } : { title: d.title, x: d.x, z: d.z, w: i === 2 ? 28 : 15, h: i === 2 ? 16 : 12 }
+  );
+  var tints = ["#ff8a5c", "#ffb92e", "#1f9fe0", "#3f6fe0", "#16b8a6", "#8f6bea"];
+  function paint(sim, labels) {
+    var _a;
+    const p = sim.p, c = p.city;
+    ctx.save();
+    ctx.clearRect(0, 0, size, size);
+    ctx.translate(size / 2, size / 2);
+    ctx.rotate(cam.turn);
+    ctx.translate(-size / 2, -size / 2);
+    rect("#8ed45a", cam.x, cam.z, cam.span * 1.6, cam.span * 1.6, 0);
+    rect("#2cc3e6", 0, -70, 400, 99, 0);
+    rect("#ffdc93", 0, -15, 164, 13, 0);
+    rect("#f3dfb4", 0, 16, 80, 50, 0);
+    rect("#4b5872", 0, 45.5, 150, 7, 0);
+    for (const z of [55, 73, 91]) rect("#4b5872", 0, z, 107, 4, 0);
+    for (const x of [-52, -31.5, -10.5, 10.5, 31.5]) rect("#4b5872", x, 73, 4, 40, 0);
+    for (const v of venues) {
+      const s = p.shops[v.id];
+      rect(s ? hex(v.accent) : "#a8c493", v.x, v.z, 22, 19, 3);
+      if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
+    }
+    sites.forEach((d, i) => rect(i < c.built ? tints[i] : "#bcd9a4", d.x, d.z, d.w, d.h, 3));
+    if (cafeCount(p)) rect("#0f8f83", 0, 82, 15, 12, 3);
+    for (const s of p.shops) {
+      const v = venues[s.id];
+      if (s.work) dot("#ff7a2f", v.x + 7, v.z + 5, 3.4);
+      if ((_a = sim.shifts[s.id]) == null ? void 0 : _a.guests.some((g2) => g2.vip && !["leave", "washroom"].includes(g2.stage)))
+        dot("#b43bd6", v.x - 7, v.z + 5, 3.4);
+    }
+    const walk = interfaceState.mode === "walk";
+    if (walk) {
+      for (let i = 0; i < c.leads.length; i++)
+        if (!club(p).seen.includes(i)) dot("#ffd23e", doorstep(i).x, doorstep(i).z, 4.6, "#7b3d00");
+    }
+    if (labels) {
+      ctx.font = "800 10px system-ui";
+      ctx.textAlign = "center";
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#073442";
+      ctx.fillStyle = "#fff6e1";
+      const named = [
+        ...venues.filter((v) => p.shops[v.id]).map((v) => [v.name, v.x, v.z + 2]),
+        ...sites.map((d) => [d.title, Math.max(d.x, -48), d.z + 1])
+      ];
+      for (const [name, x, z] of named) {
+        ctx.strokeText(name, px(x), pz(z));
+        ctx.fillText(name, px(x), pz(z));
+      }
+    }
+    if (interfaceState.mode !== "follow" && !walk) {
+      const r = len(Math.min(visuals.radius * 0.42, 40));
+      ctx.strokeStyle = "#ffffffd9";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(px(visuals.cameraTarget.x) - r / 2, pz(visuals.cameraTarget.y) - r / 2, r, r);
+    }
+    const me = walk ? interfaceState.walker : sim.player;
+    ctx.translate(px(me.x), pz(me.z));
+    ctx.rotate(-me.angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 8);
+    ctx.lineTo(5.6, -5);
+    ctx.lineTo(0, -2.2);
+    ctx.lineTo(-5.6, -5);
+    ctx.closePath();
+    ctx.fillStyle = "#ff3d55";
+    ctx.fill();
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = "#fff";
+    ctx.stroke();
+    ctx.restore();
+  }
+  function sheet(c, n) {
+    c.width = c.height = n * 2;
+    const context = c.getContext("2d");
+    context.scale(2, 2);
+    return context;
+  }
+  var corner;
+  function drawMinimap(sim) {
+    const el = $("#minimap"), p = sim.p;
+    const show = !!p.shops.length && isOpen(p.shops[0]);
+    el.hidden = !show;
+    if (!show) return;
+    corner ??= sheet($("#mapView"), small);
+    ctx = corner;
+    size = small;
+    cam = frame(p);
+    paint(sim, false);
+    if (interfaceState.mode === "walk") compass(p);
+  }
+  function cityMap(canvas2) {
+    ctx = sheet(canvas2, 400);
+    size = 400;
+    cam = { x: -7, z: 44, span: 148, turn: 0 };
+    paint(runtime.sim, true);
+  }
+  var points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  var around = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function compass(p) {
+    const c = $("#compass"), w = c.clientWidth, h = 34;
+    if (!w) return;
+    if (c.width !== w * 2) {
+      c.width = w * 2;
+      c.height = h * 2;
+    }
+    dial = c.getContext("2d");
+    dial.setTransform(2, 0, 0, 2, 0, 0);
+    dial.clearRect(0, 0, w, h);
+    const heading = -(visuals.angle || 0), scale2 = w / 2.5;
+    dial.textAlign = "center";
+    dial.fillStyle = "#fff6e1";
+    for (let i = 0; i < 24; i++) {
+      const x = w / 2 + around(i * Math.PI / 12 - heading) * scale2;
+      if (x < 6 || x > w - 6) continue;
+      if (i % 3 === 0) {
+        dial.font = (i % 6 ? "700 10px" : "900 14px") + " system-ui";
+        dial.fillText(points[i / 3], x, 15);
+      } else dial.fillRect(x - 0.75, 7, 1.5, 7);
+    }
+    for (let i = 0; i < p.city.leads.length; i++) {
+      if (club(p).seen.includes(i)) continue;
+      const d = doorstep(i), dx = d.x - interfaceState.walker.x, dz = d.z - interfaceState.walker.z;
+      const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale2;
+      if (x < 8 || x > w - 8) continue;
+      dial.fillStyle = "#ffd23e";
+      dial.font = "900 12px system-ui";
+      dial.fillText("\u25C6", x, 29);
+    }
+    dial.fillStyle = "#ff5a6d";
+    dial.beginPath();
+    dial.moveTo(w / 2 - 5, 0);
+    dial.lineTo(w / 2 + 5, 0);
+    dial.lineTo(w / 2, 6);
+    dial.fill();
+  }
+  function wireMinimap() {
+    $("#minimap").onclick = (e) => {
+      if (!cam) return;
+      if (interfaceState.mode === "walk") return menu("map");
+      const p = runtime.sim.p, b = $("#mapView").getBoundingClientRect();
+      if (!e.clientX && !e.clientY) return overview();
+      cam = frame(p);
+      const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
+      if (z > 48 || x < -40 && z < -8) {
+        if (!cafeCount(p) && !p.city.built) return overview();
+        const site = z > 48 ? -1 : 2;
+        return target(site === 2 ? { x: -55, z: -21, site } : { x, z: Math.max(60, z), site }, "city");
+      }
+      if (z < -9) return menu("shore", 0);
+      const v = venues.reduce(
+        (a, o) => Math.hypot(o.x - x, o.z - z) < Math.hypot(a.x - x, a.z - z) ? o : a
+      );
+      if (p.shops[v.id]) visit(v.id);
+      else overview();
+    };
+  }
+
   // src/ui/shore.js
   function shorePanel(m) {
     var _a, _b, _c;
@@ -2900,11 +3700,11 @@
       const [title2, info, , x, z] = coast[key2], rate = resortRates[key2];
       const earning = rate ? " \xB7 " + money(rate.income) + " every " + rate.time + "s" : "";
       if (s[key2]) {
-        const visits = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
+        const visits2 = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
         card(
           host,
           title2,
-          info + earning + (rate ? " \xB7 " + visits + " bookings" : ""),
+          info + earning + (rate ? " \xB7 " + visits2 + " bookings" : ""),
           "View",
           () => m.watch({ x, z, view: "resort" }),
           "plot",
@@ -2915,8 +3715,8 @@
       const job = project(p, s, key2), q = quote(p, s, key2);
       const price = job ? balanceDue(s, job) : q.cost;
       const label = ((_c = s.work) == null ? void 0 : _c.job.key) === key2 ? "Building" : q.lock || (m.free ? "Free" : money(price));
-      const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
-      const b = card(host, title2, info + earning + note, label, () => m.pay(key2), "build", !!job);
+      const note2 = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
+      const b = card(host, title2, info + earning + note2, label, () => m.pay(key2), "build", !!job);
       b.disabled = !job;
     }
     if (p.till) button(host, "Collect " + money(p.till), m.collect);
@@ -3087,7 +3887,7 @@
     if (learningService(m.s) || (site == null ? void 0 : site.soloOpening) && !site.id) {
       copy(
         host,
-        "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers, tap \u21BB or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
+        "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
       );
       return;
     }
@@ -3219,7 +4019,7 @@
   function venuesPicker(m) {
     picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
   }
-  function upgrades(m) {
+  function upgrades2(m) {
     const { host, s, p, tab: tab2, seat: seat3 } = m;
     venuesPicker(m);
     element(host, "small", "", "Caf\xE9 level " + cafeLevel(s) + " \xB7 " + s.orders + " orders");
@@ -3515,33 +4315,14 @@
     button(host, "Next plot", () => m.go("expand"), "wide hot");
   }
 
-  // src/art/audio.js
-  function sound(f) {
-    if (!runtime.progress.sound || !interfaceState.audioContext) return;
-    let a = interfaceState.audioContext.createOscillator(), g2 = interfaceState.audioContext.createGain();
-    a.frequency.value = f;
-    g2.gain.setValueAtTime(0.045, interfaceState.audioContext.currentTime);
-    g2.gain.exponentialRampToValueAtTime(1e-4, interfaceState.audioContext.currentTime + 0.17);
-    a.connect(g2).connect(interfaceState.audioContext.destination);
-    a.start();
-    a.stop(interfaceState.audioContext.currentTime + 0.18);
-  }
-  function audioOn() {
-    if (runtime.progress.sound) {
-      try {
-        interfaceState.audioContext ??= new AudioContext();
-        if (interfaceState.audioContext.state === "suspended") interfaceState.audioContext.resume();
-      } catch {
-      }
-    }
-  }
-
   // src/ui/menus.js
   var live = [];
   var tab = "Dining";
   var seat = 0;
   var restore = null;
   var titles = {
+    goals: "Goals",
+    map: "City map",
     city: "City operations",
     shore: "Beach & lodging",
     item: "Site details",
@@ -3590,6 +4371,16 @@
       return;
     }
     routeTo(runtime.sim, spot(venues[id], -2.5, -0.34));
+  }
+  function stroll() {
+    if (!streetOpen(runtime.sim.p)) return menu("goals");
+    close();
+    runtime.sim.goal = null;
+    interfaceState.walker = beginStroll(runtime.sim);
+    interfaceState.mode = "walk";
+    interfaceState.tracked = null;
+    interfaceState.zoom = 1;
+    notify("Left thumb walks \xB7 Right thumb looks");
   }
   function replace(p) {
     runtime.restart(p);
@@ -3806,6 +4597,7 @@
         interfaceState.focus = s.id;
         target(spot(v, 0, 5), "dining");
       },
+      stroll,
       collect: () => {
         collect(sim);
         close();
@@ -3869,7 +4661,15 @@
       }
     };
     if (id === "city") operations(tools, item);
-    else if (id === "shore") shorePanel(tools);
+    else if (id === "goals") goalsPanel(tools);
+    else if (id === "map") {
+      const sheet2 = element(host, "canvas", "city-map", "");
+      sheet2.setAttribute("role", "img");
+      sheet2.setAttribute("aria-label", "Plan of your caf\xE9s and districts");
+      cityMap(sheet2);
+      copy(host, "The red arrow is you. Gold dots are districts you have not visited today.");
+      button(host, "Back to the street", close, "wide hot");
+    } else if (id === "shore") shorePanel(tools);
     else if (id === "item") itemPanel(tools, item);
     else if (opening2) lesson(tools, id);
     else if (training) roleLesson(tools);
@@ -3893,16 +4693,29 @@
         "Change",
         () => {
           p.sound = !p.sound;
+          audioOn();
           menu("pause");
         },
         "next"
       );
+      card(
+        host,
+        "Music and ambience",
+        p.sound ? volumes[musicLevel(p)] : "Sound is off",
+        "Change",
+        () => {
+          p.music = (musicLevel(p) + 2) % 3;
+          audioOn();
+          menu("pause");
+        },
+        "next"
+      ).id = "musicLevel";
       button(host, "Player guide", () => menu("help"));
       button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.18 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.19 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "erase") {
@@ -3918,14 +4731,14 @@
       );
       button(host, "Cancel", close, "wide hot");
     } else if (id === "dev") developer(host);
-    else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools);
+    else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools);
     updatePanel();
   }
 
   // src/ui/markers.js
   var pins = /* @__PURE__ */ new Map();
   var vec = new T.Vector3();
-  var frame = 0;
+  var frame2 = 0;
   function pin(id, css, point, height, label, action2, aria = label) {
     vec.set(point.x, height, point.z).project(camera);
     if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
@@ -3940,13 +4753,13 @@
     if (el.className !== css) el.className = css;
     if (el.textContent !== label) el.textContent = label;
     if (el.getAttribute("aria-label") !== aria) el.setAttribute("aria-label", aria);
-    el.frame = frame;
+    el.frame = frame2;
     if (action2) el.onclick = action2;
     el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
   }
   function drawMarkers(sim) {
     var _a;
-    frame++;
+    frame2++;
     if (interfaceState.mode === "city" && sim.p.city.voyage) {
       const trip = sim.p.city.voyage;
       pin(
@@ -3957,8 +4770,13 @@
         trip.type + " \xB7 " + durationText(trip.left)
       );
     }
+    if (interfaceState.mode === "walk") {
+      for (let i = 0; i < sim.p.city.leads.length; i++)
+        if (!club(sim.p).seen.includes(i))
+          pin("door-" + i, "work-clock visit", doorstep(i), 2.4, districts[i].title);
+    }
     for (const sh of sim.shifts) {
-      if (interfaceState.mode === "city") break;
+      if (["city", "walk"].includes(interfaceState.mode)) break;
       const { s, v } = sh, w = s.work;
       if (w) {
         const land = clearing(s), at = siteFor(w.job).at;
@@ -4050,7 +4868,7 @@
       }
     }
     for (const [id, el] of pins)
-      if (el.frame !== frame) {
+      if (el.frame !== frame2) {
         el.remove();
         pins.delete(id);
       }
@@ -4265,41 +5083,41 @@
       let ease2 = 1 - Math.exp(-dt * 10), phase = g2.phase || 0, walk = g2.gait || 0;
       g2.lower = (g2.lower || 0) + ((g2.seated ? 1 : 0) - (g2.lower || 0)) * ease2;
       g2.hold = (g2.hold || 0) + ((loaded ? 1 : 0) - (g2.hold || 0)) * ease2;
-      let sit = g2.lower, hold = g2.hold * (1 - sit), step = walk * (1 - sit), reach = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
+      let sit = g2.lower, hold = g2.hold * (1 - sit), step2 = walk * (1 - sit), reach2 = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
       let mouth = g2.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g2.mealTime || 0)) * 3.5));
-      pelvis.position.y = 0.79 - step * (0.06 + 0.048 * Math.cos(phase * 2)) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
+      pelvis.position.y = 0.79 - step2 * (0.06 + 0.048 * Math.cos(phase * 2)) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
       spine.rotation.set(
-        0.095 * step + 0.17 * reach + 0.14 * mouth,
-        0.115 * step * Math.sin(phase) * (1 - hold),
-        0.035 * step * Math.cos(phase)
+        0.095 * step2 + 0.17 * reach2 + 0.14 * mouth,
+        0.115 * step2 * Math.sin(phase) * (1 - hold),
+        0.035 * step2 * Math.cos(phase)
       );
-      if (g2.turn !== void 0 && reach > 0.01) {
+      if (g2.turn !== void 0 && reach2 > 0.01) {
         let delta = g2.turn - g2.rotation.y;
-        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach;
+        spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach2;
       }
-      head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
-      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
+      head.rotation.x = -0.065 * step2 + 0.23 * mouth + 0.08 * hold;
+      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step2);
       for (let { i, hip, knee, arm, elbow } of limbs) {
         const cycle = ((phase / (2 * Math.PI) + (i < 0 ? 0.5 : 0)) % 1 + 1) % 1;
         const u = Math.max(0, 2 * cycle - 1);
         const travel2 = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
-        const lift = 0.156 * Math.sin(Math.PI * u) * step;
+        const lift = 0.156 * Math.sin(Math.PI * u) * step2;
         const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift);
-        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel2 * step) / 0.72));
-        const swing = travel2 * step / 0.38;
-        hip.rotation.x = (-Math.atan2(travel2 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
+        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel2 * step2) / 0.72));
+        const swing = travel2 * step2 / 0.38;
+        hip.rotation.x = (-Math.atan2(travel2 * step2, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
         knee.rotation.x = bend * (1 - sit) + 1.32 * sit;
         let eat = i < 0 ? mouth : 0;
-        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach - 0.22 * eat;
+        arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach2 - 0.22 * eat;
         arm.rotation.z = i * (0.055 - 0.126 * hold - 0.12 * eat);
-        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach;
+        elbow.rotation.x = -0.23 - 0.9 * hold - 1.02 * sit - 0.97 * eat - 0.28 * reach2;
         if (i < 0 && eat > 0.13) {
           let pt = elbow.localToWorld(new T.Vector3(0, -0.265, 0.044));
           bite.position.copy(g2.worldToLocal(pt));
         }
       }
       bite.visible = mouth > 0.2 && mouth < 0.96;
-      g2.trayY = pelvis.position.y + 0.362 + 0.14 * reach;
+      g2.trayY = pelvis.position.y + 0.362 + 0.14 * reach2;
     };
     return g2;
   }
@@ -4311,7 +5129,7 @@
   var red = 15685697;
   var sun2 = 16757291;
   var mint = 569243;
-  var walls = [16025161, 16237146, 16017769, 4508593, 7504597, 16750943];
+  var walls = [16744504, 16762173, 16736107, 3135157, 7306751, 16740270];
   function tree(p, x, z, n = 0) {
     const h = 1.5 + 0.18 * (n % 3);
     cyl(p, wood, x, h / 2, z, 0.117, h, 0.7);
@@ -4502,7 +5320,7 @@
     return bake(ship);
   }
   function buildPort(world) {
-    const root = group(world, -55, 0, -21), p = group(root);
+    const root2 = group(world, -55, 0, -21), p = group(root2);
     box(p, 7043976, 0, -0.04, 6, 31, 0.61, 17);
     box(p, 11122361, 0, 0.285, 6, 31, 0.07, 17);
     for (let i = -15; i <= 15; i++) {
@@ -4552,16 +5370,16 @@
     }
     sign(p, "WEST PORT", -5, 4.32, 13.93, 7, 1.25);
     bake(p);
-    const ship = freighter(root), lift = group(root);
+    const ship = freighter(root2), lift = group(root2);
     box(lift, orange, 0, 0, 0, 3.25, 0.25, 1.45);
     cargo(lift, 0, -0.76, 0, 3);
     bake(lift);
-    const trolley = group(root);
+    const trolley = group(root2);
     box(trolley, ocean, 0, 7.99, 0, 5.88, 0.43, 1.49);
     bake(trolley);
-    const lines = [-1.25, 1.25].map((x) => box(root, dark, x, 0, 0, 0.058, 1, 0.062));
+    const lines = [-1.25, 1.25].map((x) => box(root2, dark, x, 0, 0, 0.058, 1, 0.062));
     const crew2 = [0, 1, 2].map((k) => {
-      const g2 = person(root, 2 * k, false, true, k === 1 ? 16020770 : yellow);
+      const g2 = person(root2, 2 * k, false, true, k === 1 ? 16020770 : yellow);
       const load2 = group(g2, 0, 1.03, 0.44);
       box(load2, 12943422, 0, 0, 0, 0.57, 0.49, 0.42);
       box(load2, white2, 0, 0, 0, 0.096, 0.51, 0.44);
@@ -4569,7 +5387,7 @@
       return { g: g2, load: load2 };
     });
     return {
-      root,
+      root: root2,
       step(t, dt, c) {
         const v = c.voyage, age = v ? 1 - v.left / v.duration : 0;
         const outbound = (v == null ? void 0 : v.type) === "export";
@@ -4698,10 +5516,10 @@
   }
 
   // src/art/vehicles.js
-  function shell(parent, paint2, rings) {
+  function shell(parent, paint3, rings2) {
     const positions = [], indices = [];
     const arcs = 4, count = 4 * (arcs + 1);
-    for (const [y, rear, front, width, r] of rings) {
+    for (const [y, rear, front, width, r] of rings2) {
       const start = positions.length / 3;
       for (let q = 0; q < 4; q++) {
         const x = q === 0 || q === 3 ? front - r : rear + r;
@@ -4717,13 +5535,13 @@
           indices.push(a - count, a, b, a - count, b, b - count);
         }
     }
-    for (const base of [0, (rings.length - 1) * count]) {
-      const [y, left, right] = rings[base ? rings.length - 1 : 0];
+    for (const base2 of [0, (rings2.length - 1) * count]) {
+      const [y, left, right] = rings2[base2 ? rings2.length - 1 : 0];
       const middle = positions.length / 3;
       positions.push((left + right) / 2, y, 0);
       for (let i = 0; i < count; i++) {
-        const a = base + i, b = base + (i + 1) % count;
-        if (base) indices.push(middle, b, a);
+        const a = base2 + i, b = base2 + (i + 1) % count;
+        if (base2) indices.push(middle, b, a);
         else indices.push(middle, a, b);
       }
     }
@@ -4732,7 +5550,7 @@
     g2.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(positions.length / 3 * 2), 2));
     g2.setIndex(indices);
     g2.computeVertexNormals();
-    shape(parent, g2, paint2, 0, 0, 0, 1, 1, 1);
+    shape(parent, g2, paint3, 0, 0, 0, 1, 1, 1);
   }
   var rubber = 1120547;
   var trim = 1651520;
@@ -4741,7 +5559,7 @@
   var wheels = /* @__PURE__ */ new Map();
   function axle(radius, width) {
     if (wheels.has(radius)) return wheels.get(radius);
-    const unit = new T.Group();
+    const unit2 = new T.Group();
     const tire = new T.LatheGeometry(
       [
         [0.1, -0.3],
@@ -4758,14 +5576,14 @@
     const disc = new T.CylinderGeometry(1, 1, 1, 20);
     for (const side of [-1, 1]) {
       const at = width - radius * 0.11;
-      shape(unit, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
+      shape(unit2, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
       for (const [r, z, c] of [
         [0.64, 0.304, steel],
         [0.51, 0.335, trim],
         [0.21, 0.38, 13950688]
       ]) {
         shape(
-          unit,
+          unit2,
           disc,
           c,
           0,
@@ -4778,7 +5596,7 @@
       }
       for (let k = 0; k < 3; k++) {
         box(
-          unit,
+          unit2,
           12438480,
           0,
           0,
@@ -4789,12 +5607,12 @@
         ).rotation.z = k * Math.PI / 3;
       }
     }
-    bake(unit);
-    wheels.set(radius, unit);
-    return unit;
+    bake(unit2);
+    wheels.set(radius, unit2);
+    return unit2;
   }
-  function car(body2, paint2, taxi) {
-    shell(body2, paint2, [
+  function car(body2, paint3, taxi) {
+    shell(body2, paint3, [
       [0.28, -1.9, 1.89, 0.75, 0.29],
       [0.34, -2.02, 2.02, 0.863, 0.32],
       [0.5, -2.083, 2.076, 0.897, 0.35],
@@ -4810,7 +5628,7 @@
       [1.315, -1.196, 0.704, 0.731, 0.28],
       [1.436, -1.016, 0.494, 0.659, 0.27]
     ]);
-    shell(body2, paint2, [
+    shell(body2, paint3, [
       [1.353, -1.16, 0.64, 0.725, 0.28],
       [1.434, -1.054, 0.505, 0.679, 0.26],
       [1.49, -0.882, 0.312, 0.58, 0.25],
@@ -4824,7 +5642,7 @@
       ]) {
         const pillar = box(
           body2,
-          x === -0.235 ? rubber : paint2,
+          x === -0.235 ? rubber : paint3,
           x,
           1.157,
           side * 0.781,
@@ -4834,7 +5652,7 @@
         );
         pillar.rotation.set(-side * 0.292, 0, angle);
       }
-      oval(body2, paint2, 0.762, 0.995, side * 0.914, 0.119, 0.074, 0.158);
+      oval(body2, paint3, 0.762, 0.995, side * 0.914, 0.119, 0.074, 0.158);
       for (const x of [-0.94, 0.042]) oval(body2, trim, x, 0.807, side * 0.886, 0.105, 0.025, 0.018);
       oval(body2, bulb, 1.996, 0.693, side * 0.585, 0.085, 0.074, 0.211).rotation.y = -side * 0.34;
       oval(body2, 15218471, -2.025, 0.747, side * 0.588, 0.072, 0.078, 0.242).rotation.y = side * 0.37;
@@ -4847,9 +5665,9 @@
       oval(body2, bulb, -0.18, 1.607, 0, 0.138, 0.124, 0.317);
     }
   }
-  function bus(body2, paint2) {
+  function bus(body2, paint3) {
     const ivory = 16773843;
-    shell(body2, paint2, [
+    shell(body2, paint3, [
       [0.27, -3.29, 3.2, 0.924, 0.24],
       [0.34, -3.46, 3.422, 1.049, 0.34],
       [0.56, -3.49, 3.5, 1.09, 0.365],
@@ -4926,7 +5744,7 @@
 
   // src/art/districts.js
   var road = 3753305;
-  var grass = 8834645;
+  var grass = 9165903;
   function streets(p) {
     box(p, road, 0, -0.18, 73, 107, 0.21, 40.5);
     box(p, road, -52, -0.16, 24, 5, 0.26, 62);
@@ -4984,8 +5802,8 @@
       box(g2, grass, j * 4.92, 0.43, 3.77, 2.06, 0.08, 1.46);
     }
   }
-  function campus(root, phase, staff2) {
-    const p = group(root), moving = group(root), steps2 = [];
+  function campus(root2, phase, staff2) {
+    const p = group(root2), moving = group(root2), steps2 = [];
     streets(p);
     for (const i of [-2, -1, 0, 1, 2])
       for (const z of [64, 82]) {
@@ -4996,7 +5814,7 @@
           cyl(g2, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
           box(g2, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
         }
-        if (i === 0 && z === 82 && staff2) headquarters(group(root, 0, 0, z), staff2);
+        if (i === 0 && z === 82 && staff2) headquarters(group(root2, 0, 0, z), staff2);
         else if (i === -1 && z === 82 && phase >= 1) residences(g2, 2);
         else if (i === 1 && z === 82 && phase >= 2) bazaar(g2);
         else if (i === 0 && z === 64 && phase >= 4) bank(g2);
@@ -5020,26 +5838,61 @@
       if (phase < 6) for (let j = 0; j < 3; j++) tree(p, x + Math.sin(i + j) * 3, 97 + j * 6 + i % 4, i);
     }
     bake(p);
+    for (let j = 0; j < 10; j++) {
+      const g2 = person(moving, j + 2), dir = j % 2 ? 1 : -1, z = [57.6, 70.3, 75.6, 88.4][j % 4];
+      g2.rotation.y = dir * Math.PI / 2;
+      steps2.push((t, dt) => {
+        const x = dir * ((t * 1.4 + j * 10.4) % 100 - 50);
+        g2.visible = visuals.radius < 45;
+        if (!g2.visible) return;
+        g2.position.set(x, 0, z);
+        g2.gait = 0.86;
+        g2.phase = t * 1.4 * 2 * Math.PI / 1.52 + j;
+        g2.pose(dt, false);
+      });
+    }
+    const cars = [];
     for (let j = 0; j < 20; j++) {
-      const { g: g2, axles, radius } = vehicle(moving, j % 8);
+      const { g: g2, axles, radius, coach } = vehicle(moving, j % 8);
       const dir = j % 2 ? 1 : -1, speed = 4 + j % 2 * 0.47;
       g2.scale.setScalar(0.72);
       g2.rotation.y = dir === 1 ? 0 : Math.PI;
+      const car2 = { dir, speed, delay: 0, half: coach ? 2.9 : 1.7, x: 99, z: 0 };
+      cars.push(car2);
       steps2.push((t) => {
-        g2.position.set(
-          dir * ((t * speed + Math.floor(j / 4) * 21.6 + j % 4 * 8) % 108 - 54),
-          -0.06,
-          (j % 4 < 2 ? 73 : 55) + dir * 1.02
-        );
-        for (const a of axles) a.rotation.z = -t * speed / (radius * 0.72);
+        const run = t * speed - car2.delay;
+        car2.x = dir * (((run + Math.floor(j / 4) * 21.6 + j % 4 * 8) % 108 + 108) % 108 - 54);
+        car2.z = (j % 4 < 2 ? 73 : 55) + dir * 1.02;
+        g2.position.set(car2.x, -0.06, car2.z);
+        for (const a of axles) a.rotation.z = -run / (radius * 0.72);
       });
     }
+    steps2.push((t, dt) => yieldTraffic(cars, interfaceState.mode === "walk" && interfaceState.walker, dt));
     return steps2;
   }
   var stamp;
   var city;
   var port;
   var steps;
+  var rings;
+  function visits(world, p, t) {
+    rings ??= districts.map(() => {
+      const m = new T.Mesh(
+        new T.RingGeometry(0.95, 1.35, 36),
+        new T.MeshBasicMaterial({ color: 16762408, side: T.DoubleSide })
+      );
+      m.rotation.x = -Math.PI / 2;
+      world.add(m);
+      return m;
+    });
+    rings.forEach((m, i) => {
+      m.visible = interfaceState.mode === "walk" && i < p.city.leads.length && !club(p).seen.includes(i);
+      if (!m.visible) return;
+      const at = doorstep(i);
+      m.position.set(at.x, 0.09, at.z);
+      m.scale.setScalar(1 + 0.12 * Math.sin(t * 4));
+    });
+  }
   function drawCity(world, sim, dt) {
     const p = sim.p, c = p.city, staff2 = cafeCount(p), key2 = c.built + ":" + staff2;
     if (stamp !== key2) {
@@ -5049,9 +5902,10 @@
       stamp = key2;
     }
     const { x, y: z } = visuals.cameraTarget;
-    const range = visuals.radius * 1.35;
+    const range = interfaceState.mode === "walk" ? 160 : visuals.radius * 1.35;
+    visits(world, p, sim.time);
     city.visible = z + range > 48 || x - range < -46;
-    if (city.visible) for (const step of steps) step(sim.time);
+    if (city.visible) for (const step2 of steps) step2(sim.time, dt);
     if (c.built >= 3 && !port) port = buildPort(world);
     if (port) {
       port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;
@@ -5220,7 +6074,7 @@
   // src/art/shore.js
   var uniforms = { clock: { value: 0 }, night: { value: 0 } };
   function sea(p) {
-    const sheet = new T.Mesh(
+    const sheet2 = new T.Mesh(
       new T.PlaneGeometry(400, 160),
       new T.ShaderMaterial({
         uniforms,
@@ -5245,9 +6099,9 @@
  }`
       })
     );
-    sheet.rotation.x = -Math.PI / 2;
-    sheet.position.set(0, -0.065, -96);
-    p.add(sheet);
+    sheet2.rotation.x = -Math.PI / 2;
+    sheet2.position.set(0, -0.065, -96);
+    p.add(sheet2);
   }
   var walkers = [];
   var people = [];
@@ -5256,16 +6110,16 @@
   var sky;
   var warm;
   var halo;
-  function glow(p, x, y, z, size) {
+  function glow(p, x, y, z, size2) {
     if (!halo) {
       const c = document.createElement("canvas");
       c.width = c.height = 64;
-      const ctx2 = c.getContext("2d"), g2 = ctx2.createRadialGradient(32, 32, 0, 32, 32, 31);
+      const ctx3 = c.getContext("2d"), g2 = ctx3.createRadialGradient(32, 32, 0, 32, 32, 31);
       g2.addColorStop(0, "#fffad5");
       g2.addColorStop(0.22, "#ffb0349c");
       g2.addColorStop(1, "#f98b1800");
-      ctx2.fillStyle = g2;
-      ctx2.fillRect(0, 0, 64, 64);
+      ctx3.fillStyle = g2;
+      ctx3.fillRect(0, 0, 64, 64);
       halo = new T.SpriteMaterial({
         map: new T.CanvasTexture(c),
         blending: T.AdditiveBlending,
@@ -5275,7 +6129,7 @@
     }
     const o = new T.Sprite(halo);
     o.position.set(x, y, z + 0.12);
-    o.scale.setScalar(size);
+    o.scale.setScalar(size2);
     p.add(o);
     lights.push(o);
   }
@@ -5497,9 +6351,9 @@
     uniforms.night.value = Number(night);
     sky.intensity = night ? 0.91 : 1.78;
     sky.color.setHex(night ? 8559321 : 16775930);
-    sun.intensity = night ? 1.09 : 1.87;
-    sun.color.setHex(night ? 9486335 : 16773084);
-    scene.background.setHex(night ? 1386571 : 9225425);
+    sun.intensity = night ? 1.09 : 2.06;
+    sun.color.setHex(night ? 9486335 : 16773330);
+    scene.background.setHex(night ? 1386571 : 7656437);
     warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
     warm.intensity = night ? 22 : 0;
     for (const k in lots) lots[k].visible = !!(s == null ? void 0 : s[k]);
@@ -5523,8 +6377,8 @@
 
   // src/art/overgrowth.js
   var lots2 = [];
-  function sapling(root, x, z, h) {
-    const tree2 = group(root, x, 0, z);
+  function sapling(root2, x, z, h) {
+    const tree2 = group(root2, x, 0, z);
     cyl(tree2, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
     for (const i of [-1, 1])
       cyl(tree2, 6767401, i * h * 0.092, h * 0.449, 0, h * 0.025, h * 0.312).rotation.z = -i * 0.71;
@@ -5538,9 +6392,9 @@
     }
     return bake(tree2);
   }
-  function patch(root, i, id) {
+  function patch(root2, i, id) {
     const [x, z] = debris[i];
-    const g2 = group(root, x, 0, z);
+    const g2 = group(root2, x, 0, z);
     const tree2 = sapling(g2, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
     const junk = group(g2);
     const dir = x < 0 ? 1 : -1;
@@ -5574,9 +6428,9 @@
     return { g: g2, tree: tree2, junk };
   }
   function create(world, v) {
-    const root = group(world, v.x, 0, v.z);
-    const patches = [0, 1, 2, 3].map((i) => patch(root, i, v.id));
-    return { root, patches };
+    const root2 = group(world, v.x, 0, v.z);
+    const patches = [0, 1, 2, 3].map((i) => patch(root2, i, v.id));
+    return { root: root2, patches };
   }
   function drawOvergrowth(world, sim) {
     for (const v of venues) {
@@ -5585,8 +6439,8 @@
         if (lots2[v.id]) lots2[v.id].root.visible = false;
         continue;
       }
-      const { root, patches } = lots2[v.id] ??= create(world, v);
-      root.visible = true;
+      const { root: root2, patches } = lots2[v.id] ??= create(world, v);
+      root2.visible = true;
       const progress = s ? clearedFraction(sim, s) : 0;
       patches.forEach(({ g: g2, tree: tree2, junk }, i) => {
         const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
@@ -5639,7 +6493,7 @@
     const walking2 = (a == null ? void 0 : a.gait) || 0, sit = !!(a == null ? void 0 : a.sitting);
     const phase = (a == null ? void 0 : a.phase) || 0, swing = -Math.cos(phase) * walking2;
     const hip = (sit ? 0.56 : 0.79) - 0.038 * walking2 * Math.cos(2 * phase);
-    const reach = (a == null ? void 0 : a.reach) ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
+    const reach2 = (a == null ? void 0 : a.reach) ? Math.max(0, 1 - 2.3 * (t - a.reach)) : 0;
     const eat = sit && a.stage === "eat" ? 0.5 + 0.5 * Math.sin(t * 3.5) : 0;
     const scale2 = crew2 || chef2 ? 1.18 : 1.1;
     function part(mesh, c, u, y, f, w, h, d, ax = 0) {
@@ -5689,7 +6543,7 @@
         0.075,
         0.163
       );
-      const use2 = chef2 || office3 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach * 0.43;
+      const use2 = chef2 || office3 ? 0.74 + side * 0.24 * Math.sin(4 * t + id) : sit ? 0.72 + eat * 0.45 : load2 ? 0.91 : -sideStep * 0.56 + 0.1 + reach2 * 0.43;
       part(
         ellipsoid,
         shirt,
@@ -5705,7 +6559,7 @@
         ellipsoid,
         skin,
         side * 0.303,
-        hip + 0.389 - 0.42 * Math.cos(use2) + reach * 0.15,
+        hip + 0.389 - 0.42 * Math.cos(use2) + reach2 * 0.15,
         lean + 0.49 * Math.sin(use2),
         0.087,
         0.195,
@@ -5729,25 +6583,25 @@
   }
 
   // src/art/work.js
-  var sites = [];
+  var sites2 = [];
   var yellow2 = 15770926;
   var rubber2 = 2307386;
-  function sweeper(root) {
-    const vehicle2 = group(root);
-    const frame3 = group(vehicle2);
-    box(frame3, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
-    box(frame3, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
-    box(frame3, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
-    box(frame3, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
-    box(frame3, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
+  function sweeper(root2) {
+    const vehicle2 = group(root2);
+    const frame4 = group(vehicle2);
+    box(frame4, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
+    box(frame4, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
+    box(frame4, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
+    box(frame4, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
+    box(frame4, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
     for (let side of [-1, 1]) {
       for (let z of [-0.5, 0.46]) {
-        cyl(frame3, rubber2, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
-        cyl(frame3, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
+        cyl(frame4, rubber2, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
+        cyl(frame4, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
       }
-      box(frame3, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
+      box(frame4, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
     }
-    bake(frame3);
+    bake(frame4);
     const brushes = [-1, 1].map((sign2) => {
       const brush = group(vehicle2, 0.506 * sign2, 0, 0.94);
       cyl(brush, 1660753, 0, 0.163, 0, 0.514, 0.185, 0.75);
@@ -5758,7 +6612,7 @@
     });
     const beacon = cyl(vehicle2, 16735524, 0, 1.446, -0.33, 0.136, 0.214);
     const patches = Array.from({ length: 4 }, (_, i) => {
-      const patch2 = group(root);
+      const patch2 = group(root2);
       for (let j = 0; j < 16; j++) {
         const x = Math.sin(j * 41) * 0.89, z = Math.cos(j * 12) * 0.54;
         box(
@@ -5776,16 +6630,16 @@
     });
     const dust = Array.from({ length: 9 }, () => oval(vehicle2, 14595185, 0, 0, 0, 0.11, 0.11));
     return (t, r, work) => {
-      const k = Math.min(3, Math.floor(4 * r)), f = r * 4 - k, [x, z] = debris[k], [px, pz] = k ? debris[k - 1] : [0, 0];
+      const k = Math.min(3, Math.floor(4 * r)), f = r * 4 - k, [x, z] = debris[k], [px2, pz2] = k ? debris[k - 1] : [0, 0];
       const dir = Math.sign(x);
       const fraction = Math.min(1, f / 0.77);
-      const u = (k ? px - Math.sign(px) * 1.4 : 0) * (1 - fraction) + (x - dir * 2.63) * fraction;
+      const u = (k ? px2 - Math.sign(px2) * 1.4 : 0) * (1 - fraction) + (x - dir * 2.63) * fraction;
       vehicle2.position.set(
         u + dir * 1.4 * Math.max(0, (f - 0.77) / 0.23),
         0,
-        pz + (z - pz) * fraction + 0.38 * Math.sin(4 * Math.PI * f)
+        pz2 + (z - pz2) * fraction + 0.38 * Math.sin(4 * Math.PI * f)
       );
-      vehicle2.rotation.y = Math.atan2(x - px, (z - pz) * (1 - fraction));
+      vehicle2.rotation.y = Math.atan2(x - px2, (z - pz2) * (1 - fraction));
       dust.forEach((o, j) => {
         const a = (j / 9 + t * 1.45) % 1;
         o.position.set(0.78 * Math.sin(j * 4), 0.16 + a * 0.55, 0.75 - a * 1.45);
@@ -5796,13 +6650,13 @@
       beacon.visible = Math.sin(9 * t) > 0.05;
       patches.forEach((o, index) => {
         const point = siteFor({ key: "clean", index, id: work.job.id }).pad;
-        o.position.set(point.x - root.parent.position.x, 0, point.z - root.parent.position.z - 1.45);
+        o.position.set(point.x - root2.parent.position.x, 0, point.z - root2.parent.position.z - 1.45);
         o.visible = index >= work.helped && r < 0.96;
       });
     };
   }
-  function fitters(root) {
-    const surface2 = group(root);
+  function fitters(root2) {
+    const surface2 = group(root2);
     for (const side of [-1, 1]) {
       for (let h of [0.24, 0.59]) box(surface2, yellow2, 0, h, side * 0.72, 2.16, 0.141, 0.078);
       for (let i = -3; i <= 3; i++)
@@ -5812,19 +6666,19 @@
     bake(surface2);
     const stack = Array.from(
       { length: 6 },
-      (_, n) => box(root, n % 2 ? wood : gold, 0, 0.13 + n * 0.176, 0, 1.76, 0.169, 1.18)
+      (_, n) => box(root2, n % 2 ? wood : gold, 0, 0.13 + n * 0.176, 0, 1.76, 0.169, 1.18)
     );
-    const hammer = group(root);
+    const hammer = group(root2);
     cyl(hammer, wood, 0, 0.45, 0, 0.067, 0.94);
     box(hammer, steel, 0, 0.94, 0, 0.53, 0.24, 0.232);
     box(hammer, rubber2, -0.26, 0.94, 0, 0.124, 0.28, 0.27);
     bake(hammer);
-    const pipe = group(root);
+    const pipe = group(root2);
     cyl(pipe, steel, 0, 0.25, 0, 0.074, 0.5);
     cyl(pipe, 2988181, 0, 0.5, 0, 0.421, 0.102);
     box(pipe, cream, 0, 0.6, 0, 0.83, 0.09, 0.119);
     bake(pipe);
-    const sparks = Array.from({ length: 7 }, () => oval(root, 16763473, 0, 0, 0, 0.067, 0.061));
+    const sparks = Array.from({ length: 7 }, () => oval(root2, 16763473, 0, 0, 0, 0.067, 0.061));
     return (t, r, work) => {
       const key2 = work.job.key, plumbing = key2 === "wash";
       const lift = key2 === "table" || key2 === "restroom" || ["pool", "lodge", "poolPlot", "beach", "terrace"].includes(key2) || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
@@ -5851,15 +6705,15 @@
     };
   }
   function create2(world) {
-    const base = group(world), clear = group(base), build = group(base);
-    return { base, clear, build, sweep: sweeper(clear), fit: fitters(build) };
+    const base2 = group(world), clear = group(base2), build2 = group(base2);
+    return { base: base2, clear, build: build2, sweep: sweeper(clear), fit: fitters(build2) };
   }
   function drawWork(world, sim) {
     let count = 0;
     for (const s of sim.p.shops) {
       const w = s.work;
       if (!w) continue;
-      const fx2 = sites[count] ??= create2(world);
+      const fx2 = sites2[count] ??= create2(world);
       count++;
       const { at } = siteFor(w.job), land = w.job.key === "land";
       fx2.base.visible = true;
@@ -5870,11 +6724,11 @@
       if (land) fx2.sweep(t, r, w);
       else fx2.fit(t, r, w);
     }
-    for (; count < sites.length; count++) sites[count].base.visible = false;
+    for (; count < sites2.length; count++) sites2[count].base.visible = false;
   }
 
   // src/art/floors.js
-  var hex = (n) => "#" + n.toString(16).padStart(6, "0");
+  var hex2 = (n) => "#" + n.toString(16).padStart(6, "0");
   function decal(p, mat, x, z, w, d, h = 6e-3) {
     shape(p, geo.p, mat, x, h, z, w, d, 1).rotation.x = -Math.PI / 2;
   }
@@ -5888,15 +6742,15 @@
     c.fillStyle = color;
     c.fill();
   }
-  function ornate(c, x, y, r, base, accent, petals) {
-    for (const [size, color] of [
-      [1, base],
+  function ornate(c, x, y, r, base2, accent, petals) {
+    for (const [size2, color] of [
+      [1, base2],
       [0.946, "#efbd64"],
-      [0.906, base],
+      [0.906, base2],
       [0.742, accent],
-      [0.694, base]
+      [0.694, base2]
     ])
-      polygon(c, x, y, r * size, 64, color);
+      polygon(c, x, y, r * size2, 64, color);
     c.save();
     c.translate(x, y);
     for (let i = 0; i < petals; i++) {
@@ -5908,7 +6762,7 @@
       polygon(c, 0, -r * 0.82, r * 0.055, 4, "#ffd07a");
     }
     polygon(c, 0, 0, r * 0.235, 32, "#eeb365");
-    polygon(c, 0, 0, r * 0.149, 12, base);
+    polygon(c, 0, 0, r * 0.149, 12, base2);
     c.restore();
   }
   function tiles(c, colors2, span = 64) {
@@ -5937,7 +6791,7 @@
     c.globalAlpha = 1;
   }
   function floor(v, s) {
-    const r = s.style, base = hex(v.ink), accent = hex(v.accent);
+    const r = s.style, base2 = hex2(v.ink), accent = hex2(v.accent);
     return surface("hall" + v.id + r, 1024, 1024, (c, w, h) => {
       c.fillStyle = "#b9a384";
       c.fillRect(0, 0, w, h);
@@ -5948,7 +6802,7 @@
             r === 1 ? ["#ffe4b6", "#f8d9a8"] : r === 2 ? ["#ffddb3", "#d57749"] : ["#edf7e6", "#78aa98"]
           );
           for (const a of [0, w - 34]) {
-            c.fillStyle = base;
+            c.fillStyle = base2;
             c.fillRect(a, 0, 34, h);
             for (let y = 0; y < h; y += 32) polygon(c, a + 17, y + 16, 11, 4, "#f7c467");
           }
@@ -6024,7 +6878,7 @@
           const [x, z] = plan(v).tables[i];
           const X = 512 + x * 64, Y = (z + 0.25) / 10.5 * 1024;
           if (v.id === 1 || v.id === 3) {
-            ornate(c, X, Y, v.id === 1 ? 111 : 106, r === 3 ? base : "#ac7352", accent, 12);
+            ornate(c, X, Y, v.id === 1 ? 111 : 106, r === 3 ? base2 : "#ac7352", accent, 12);
           } else if (v.id === 5) {
             for (const [a, col] of [
               [126, "#0e534d"],
@@ -6035,9 +6889,9 @@
           } else {
             const width = [227, 202, 231, 200, 311, 200][v.id], height = v.id === 4 ? 227 : 260;
             for (const [d, col] of [
-              [0, base],
+              [0, base2],
               [6, "#f5ba61"],
-              [13, r === 3 ? base : accent]
+              [13, r === 3 ? base2 : accent]
             ]) {
               c.fillStyle = col;
               c.fillRect(X - width / 2 + d, Y - height / 2 + d, width - d * 2, height - d * 2);
@@ -6061,7 +6915,7 @@
           c.fillStyle = (x + y) % 64 ? "#dcd8c9" : "#eee8db";
           c.fillRect(x, y, 31, 31);
         }
-      c.fillStyle = hex(v.ink);
+      c.fillStyle = hex2(v.ink);
       c.fillRect(0, 165, w, 19);
       c.fillStyle = "#e5b76d";
       c.fillRect(0, 171, w, 3);
@@ -6121,14 +6975,14 @@
   }
   var marker;
   function createMarker(world) {
-    const root = group(world), arrow = group(root);
+    const root2 = group(world), arrow = group(root2);
     const canvas2 = document.createElement("canvas");
     canvas2.width = 384;
     canvas2.height = 288;
     const map = new T.CanvasTexture(canvas2);
     map.colorSpace = T.SRGBColorSpace;
     decal(
-      root,
+      root2,
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
       0,
       0,
@@ -6140,9 +6994,9 @@
     for (const side of [-1, 1]) {
       box(arrow, gold2, 0.187 * side, 0, 0, 0.613, 0.195, 0.203).rotation.z = side * 0.68;
     }
-    return { root, arrow, map };
+    return { root: root2, arrow, map };
   }
-  function paint(map, job, label, fraction) {
+  function paint2(map, job, label, fraction) {
     const c = map.image.getContext("2d");
     c.clearRect(0, 0, 384, 288);
     for (const [offset, fill] of [
@@ -6177,19 +7031,19 @@
       return;
     }
     marker ??= createMarker(world);
-    const { root, map, arrow } = marker;
-    const { pad } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
+    const { root: root2, map, arrow } = marker;
+    const { pad: pad3 } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
     const label = sim.unlimited ? "FREE" : "\u2726" + due;
     const stamp2 = job.id + "-" + job.token + "-" + label;
     if (marker.stamp !== stamp2) {
-      paint(map, job, label, 1 - due / job.cost);
+      paint2(map, job, label, 1 - due / job.cost);
       marker.stamp = stamp2;
     }
-    root.visible = true;
-    root.position.set(pad.x, 0, pad.z);
+    root2.visible = true;
+    root2.position.set(pad3.x, 0, pad3.z);
     arrow.visible = !onSite(sim, job);
     arrow.position.set(0, 1.18 + 0.155 * Math.sin(sim.time * 5), -0.94);
-    return pad;
+    return pad3;
   }
 
   // src/art/upgrade.js
@@ -6199,7 +7053,7 @@
   }
   function drawUpgrade(world, sim) {
     if (!fx) {
-      const root = group(world);
+      const root2 = group(world);
       const glow3 = new T.MeshBasicMaterial({
         color: 16764247,
         transparent: true,
@@ -6207,14 +7061,14 @@
         side: T.DoubleSide
       });
       const ring2 = new T.Mesh(new T.RingGeometry(0.962, 1, 56), glow3);
-      root.add(ring2);
+      root2.add(ring2);
       ring2.rotation.x = -Math.PI / 2;
       ring2.position.y = 0.131;
       const flakes = Array.from(
         { length: 28 },
-        (_, i) => box(root, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
+        (_, i) => box(root2, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
       );
-      fx = { root, ring: ring2, glow: glow3, flakes };
+      fx = { root: root2, ring: ring2, glow: glow3, flakes };
     }
     const event = sim.upgrade;
     const age = event ? sim.time - event.start : 10;
@@ -6233,8 +7087,8 @@
         Math.sin(i * 2.4) * r
       );
       m.rotation.set(u * 7, i * 2 + u * 14, i + u * 8);
-      const size = Math.max(0, Math.sin(Math.PI * u)) * (event.wide ? 2 : 1);
-      m.scale.set(size * 0.089, size * 0.208, size * 0.056);
+      const size2 = Math.max(0, Math.sin(Math.PI * u)) * (event.wide ? 2 : 1);
+      m.scale.set(size2 * 0.089, size2 * 0.208, size2 * 0.056);
     });
   }
 
@@ -6289,8 +7143,8 @@
   // src/art/stations.js
   var cookHeight = [1.34, 1.58, 1.26, 1.216, 1.573, 1.44];
   var body = [1064512, 1524791, 1656424, 13197935, 3416373, 553578];
-  function stove(root, v, s, x, z) {
-    const r = s.kitchen, g2 = group(root, x, 0, z);
+  function stove(root2, v, s, x, z) {
+    const r = s.kitchen, g2 = group(root2, x, 0, z);
     cabinets(g2, 0, 0, 3.36, r === 1 ? wood : body[v.id], r);
     const p = group(g2, -0.61, 0, 0);
     if (v.id === 0) {
@@ -6357,8 +7211,8 @@
   function richClay(r) {
     return [0, 12016698, 8731956, 9053e3][r];
   }
-  function counter(root, v, r, x, z) {
-    const g2 = group(root, x, 0, z);
+  function counter(root2, v, r, x, z) {
+    const g2 = group(root2, x, 0, z);
     const w = 2.75 + r * 0.209;
     cabinets(g2, 0, 0, w - 0.16, r > 1 ? body[v.id] : v.ink, r);
     terminal2(g2, 1.013, 0, r);
@@ -6456,8 +7310,8 @@
   // src/art/ambience.js
   var canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  var ctx = canvas.getContext("2d");
-  var g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
+  var ctx2 = canvas.getContext("2d");
+  var g = ctx2.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [stop, a] of [
     [0, 1],
     [0.24, 0.74],
@@ -6465,8 +7319,8 @@
     [1, 0]
   ])
     g.addColorStop(stop, "rgba(255,255,255," + a + ")");
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, 128, 128);
+  ctx2.fillStyle = g;
+  ctx2.fillRect(0, 0, 128, 128);
   var glow2 = {
     map: new T.CanvasTexture(canvas),
     color: 16755790,
@@ -6536,9 +7390,9 @@
   }
 
   // src/art/dining.js
-  function table(root, v, i, tier, style) {
+  function table(root2, v, i, tier, style) {
     const r = Math.min(3, tier);
-    const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
+    const [x, z] = seatAt(v, i), p = group(root2, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
     shadow(p, 0, -0.27, w * 1.59, 2.74);
     const top = [timber, timber, stone, 1651768][r];
     const trim2 = rich ? gold : wood;
@@ -6678,7 +7532,7 @@
   // src/art/frontage.js
   function marque(p, v, r) {
     const m = surface("logo" + v.id + r, 1024, 202, (c, w2, h) => {
-      c.fillStyle = hex(v.ink);
+      c.fillStyle = hex2(v.ink);
       c.fillRect(0, 0, w2, h);
       c.fillStyle = "#fff0c8";
       c.textAlign = "center";
@@ -6832,7 +7686,7 @@
   // src/art/land.js
   function vacant(parent, v, next) {
     const mat = surface("grass-" + next, 1024, 896, (c, w, h) => {
-      c.fillStyle = next ? "#7eab68" : "#789877";
+      c.fillStyle = next ? "#86cf5a" : "#7fbb6a";
       c.fillRect(0, 0, w, h);
       for (let j = 0; j < 14; j++) {
         c.fillStyle = j % 2 ? "#fbfec40a" : "#36532b0d";
@@ -6851,8 +7705,8 @@
   }
 
   // src/art/street.js
-  function highStreet(root) {
-    const p = group(root, 0, 0, 32.3);
+  function highStreet(root2) {
+    const p = group(root2, 0, 0, 32.3);
     p.rotation.y = Math.PI;
     const asphalt = grain("asphalt", "#384452", "#0c1623", 0);
     box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
@@ -6870,22 +7724,26 @@
       for (let k = -4; k <= 4; k++) box(p, 16250078, x, -0.122, -13.25 + k * 0.666, 2.21, 0.016, 0.307);
       for (let j of [-1, 1]) box(p, cream, x + j * 1.55, -0.123, -13.25, 0.119, 0.017, 6.17);
     }
-    for (let j = -14; j <= 16; j++) {
-      let x = j * 4.3, c = [1799036, 12806968, 9719121, 4679305][(j + 16) % 4];
-      let h = 4.8 + Math.cos(j * 3.36) * 1.6;
-      box(p, c, x, h / 2, -20, 4.25, h, 2.5);
-      box(p, cream, x, h + 0.07, -20, 4.32, 0.15, 2.59);
-      box(p, steel, x + 0.63, h + 0.31, -20, 0.84, 0.36, 0.71);
-      for (let y = 1; y < h - 0.44; y += 1.51)
-        for (let n = -1; n <= 1; n++) {
-          box(p, cream, x + n * 1.23, y, -21.27, 0.91, 1.04, 0.09);
-          box(p, 1271953, x + n * 1.23, y, -21.34, 0.76, 0.88, 0.07);
-        }
-      box(p, 2113360, x, 1.05, -18.7, 3.85, 2.08, 0.121);
-      for (let k = -2; k <= 2; k++) box(p, cream, x + k * 0.889, 1.05, -18.6, 0.062, 2.1, 0.12);
-      box(p, c, x, 2.3, -18.34, 4.3, 0.29, 1.11).rotation.x = 0.17;
-      box(p, cream, x, 2.13, -17.82, 4.26, 0.112, 0.08);
-      for (let k = -1; k <= 1; k++) box(p, 2376786, x + k * 1.18, 3.28, -18.69, 0.794, 0.88, 0.13);
+    box(p, 8834645, 0, -0.15, -20.1, 150, 0.2, 1.6);
+    box(p, cream, 0, -0.09, -19.34, 150, 0.16, 0.12);
+    for (let j = -23; j <= 23; j++) {
+      const x = j * 3.1;
+      oval(p, 4169038, x, 0.13, -20.12, 1.18, 0.3, 0.42);
+      for (let k = -1; k <= 1; k++)
+        oval(
+          p,
+          [16735603, 16761134, 16747069, 14904272][(j + 24) % 4],
+          x + k * 0.62,
+          0.37,
+          -19.86,
+          0.13,
+          0.13
+        );
+      if (j % 3 === 0) {
+        cyl(p, 8014380, x + 1.55, 0.7, -20.2, 0.1, 1.5, 0.7);
+        oval(p, 4174421, x + 1.55, 1.85, -20.2, 0.82, 0.95);
+        oval(p, 8836687, x + 1.8, 2.12, -20.05, 0.52, 0.56);
+      }
     }
     for (let x of [-14, -7.2, 1.2, 8.3, 15]) {
       cyl(p, dark, x, 1.76, -17.41, 0.07, 3.55);
@@ -6905,17 +7763,24 @@
           ...model,
           lane: lane2,
           dir: lane2 ? -1 : 1,
+          delay: 0,
+          half: model.coach ? 3.9 : 2.2,
+          speed: lane2 ? 6.1 : 7.4,
           offset: i * spacing + lane2 * 4 + i % 3 * 0.89
         });
       }
     }
   }
-  function traffic() {
+  function traffic(dt = 0) {
     const length = vehiclesPerLane * spacing;
-    for (const { g: g2, dir, lane: lane2, offset, axles, radius } of visuals.world.cars) {
-      const distance2 = runtime.time * (lane2 ? 6.1 : 7.4);
+    yieldTraffic(visuals.world.cars, interfaceState.mode === "walk" && interfaceState.walker, dt);
+    for (const car2 of visuals.world.cars) {
+      const { g: g2, dir, lane: lane2, offset, axles, radius } = car2;
+      const distance2 = runtime.time * car2.speed - car2.delay;
       const x = dir * ((offset + distance2) % length - length / 2);
-      g2.visible = Math.abs(x - visuals.cameraTarget.x) < Math.max(22, visuals.radius * camera.aspect * 0.65 + 5);
+      car2.x = x;
+      car2.z = 44.02 + lane2 * 3.02;
+      g2.visible = Math.abs(x - visuals.cameraTarget.x) < (interfaceState.mode === "walk" ? 90 : Math.max(22, visuals.radius * camera.aspect * 0.65 + 5));
       g2.position.set(x, -0.135, 44.02 + lane2 * 3.02);
       if (!g2.visible) continue;
       for (const pair of axles) pair.rotation.z = -distance2 / radius;
@@ -7004,27 +7869,27 @@
     return part;
   }
   function grounds(parent) {
-    const root = group(parent);
-    box(root, 7840627, 0, -0.648, 13, 400, 0.4, 300);
-    box(root, 14141867, 0, -0.228, 16, 80, 0.36, 50);
+    const root2 = group(parent);
+    box(root2, 8177754, 0, -0.648, 13, 400, 0.4, 300);
+    box(root2, 15785134, 0, -0.228, 16, 80, 0.36, 50);
     for (let i = -40; i <= 40; i++) {
-      for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
+      for (let z of [13.98, 18.02]) box(root2, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
     }
     for (let x of [-39.7, 39.7])
       for (let j = 0; j < 12; j++) {
         let z = j * 4.13 - 6;
-        cyl(root, wood, x, 0.97, z, 0.27, 2.1);
-        oval(root, 2315849, x, 2.89, z, 1.62, 1.87, 1.6);
-        oval(root, 4621402, x - 0.3, 3.61, z, 1.33, 1.28);
-        shadow(root, x, z, 5, 4);
+        cyl(root2, wood, x, 0.97, z, 0.27, 2.1);
+        oval(root2, 2787918, x, 2.89, z, 1.62, 1.87, 1.6);
+        oval(root2, 6470990, x - 0.3, 3.61, z, 1.33, 1.28);
+        shadow(root2, x, z, 5, 4);
       }
     for (let x of [-26, 0, 26]) {
-      cyl(root, 12490326, x, -0.04, 16, 1.74, 0.023);
-      cyl(root, 2446418, x, -0.025, 16, 1.62, 0.017);
+      cyl(root2, 12490326, x, -0.04, 16, 1.74, 0.023);
+      cyl(root2, 2446418, x, -0.025, 16, 1.62, 0.017);
       for (let n = 0; n < 8; n++) {
         const a = n * Math.PI / 4;
         oval(
-          root,
+          root2,
           gold,
           x + 0.82 * Math.sin(a),
           -9e-3,
@@ -7034,17 +7899,17 @@
           0.56
         ).rotation.y = a;
       }
-      cyl(root, gold, x, 3e-3, 16, 0.166, 0.012);
+      cyl(root2, gold, x, 3e-3, 16, 0.166, 0.012);
     }
     for (let z of [13.31, 18.69])
       for (let x of [-26, 0, 26]) {
-        box(root, 9727046, x, -0.043, z, 22, 0.013, 0.127);
+        box(root2, 9727046, x, -0.043, z, 22, 0.013, 0.127);
         for (let a of [-8, -4, 0, 4, 8])
-          box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
+          box(root2, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
       }
-    highStreet(root);
-    bake(root);
-    return root;
+    highStreet(root2);
+    bake(root2);
+    return root2;
   }
 
   // src/art/render.js
@@ -7357,10 +8222,10 @@
       }
     }
   }
-  function route(sim, pad) {
+  function route(sim, pad3) {
     const a = sim.player;
     icons[0].position.set(a.x, 0.091, a.z);
-    const goal = sim.goal ?? pad;
+    const goal = sim.goal ?? pad3;
     const dx = goal ? goal.x - a.x : 0, dz = goal ? goal.z - a.z : 0;
     const d = Math.hypot(dx, dz);
     for (let i = 1; i < icons.length; i++) {
@@ -7431,7 +8296,12 @@
       for (const a of sh.guests) if (a.stage !== "washroom" || !a.outAt) walking(a, v, s, dt, []);
       for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
     }
-    if (p.shops.length) walking(sim.player, venues[0], p.shops[0], dt, p.bag);
+    const street = interfaceState.mode === "walk";
+    if (p.shops.length)
+      walking(street ? interfaceState.walker : sim.player, venues[0], p.shops[0], dt, street ? [] : p.bag);
+    scene.fog.near = street ? 55 : 400;
+    scene.fog.far = street ? 175 : 500;
+    scene.fog.color.copy(scene.background);
     for (const list of models2.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
     const c = ((_c = sim.shifts[0]) == null ? void 0 : _c.courier) ?? { phase: "away", x: 0 };
     visuals.rider.visible = c.phase !== "away";
@@ -7441,8 +8311,8 @@
     drawOvergrowth(visuals.world, sim);
     drawWork(visuals.world, sim);
     route(sim, drawSite(visuals.world, sim));
-    icons[0].visible = p.shops.length > 0;
-    traffic();
+    icons[0].visible = p.shops.length > 0 && !street;
+    traffic(dt);
     drawBeach(sim, dt);
     drawCity(visuals.world, sim, dt);
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
@@ -7519,10 +8389,10 @@
       );
     }
     const { job, tab: tab2, label } = nextLesson(s);
-    const step = "Opening \xB7 " + (s.step + 1) + " of " + openingPlan(s).length;
+    const step2 = "Opening \xB7 " + (s.step + 1) + " of " + openingPlan(s).length;
     if (job.key === "table")
       return instruction(
-        step,
+        step2,
         "Place your " + job.name.toLowerCase(),
         "Tap a dotted spot or use the suggested spot.",
         () => menu("item", s.id, null, { key: "table", index: job.index }),
@@ -7532,7 +8402,7 @@
     if (s.soloOpening) {
       const cook = job.key === "cook";
       return instruction(
-        step,
+        step2,
         cook ? "Hire your cook" : "Build your billing counter",
         cook ? "Open HR & skills, then tap Hire a cook." : "Tap Build, then Build counter. The stove and sink come with it.",
         () => menu(tab2, s.id),
@@ -7549,7 +8419,7 @@
       "Choose Hire a cook. The cook stays at the stove.",
       "Choose Hire to start serving customers."
     ];
-    return instruction(step, "Tap " + label + " \xB7 " + job.title, tips[s.step], () => menu(tab2, s.id), tab2);
+    return instruction(step2, "Tap " + label + " \xB7 " + job.title, tips[s.step], () => menu(tab2, s.id), tab2);
   }
   function firstShift(sim, sh) {
     const { s, v } = sh, p = sim.p;
@@ -7635,13 +8505,13 @@
   }
   function growth(sim, s) {
     var _a;
-    const p = sim.p, lv = level(p), next = venues[p.shops.length], waiting = plotInProgress(p);
-    if (waiting)
+    const p = sim.p, lv = level(p), next = venues[p.shops.length], waiting2 = plotInProgress(p);
+    if (waiting2)
       return instruction(
-        venues[waiting.id].name,
+        venues[waiting2.id].name,
         "Return to the new plot",
         "Tap here to check on the opening.",
-        () => visit(waiting.id)
+        () => visit(waiting2.id)
       );
     if (!next && p.shops.some((site) => !site.ceo))
       return instruction(
@@ -7792,6 +8662,17 @@
         empty ? "Earn more to finish this grid" : onSite(sim, job) ? "Stand still on the gold grid" : sim.goal ? "Walking to the gold grid\u2026" : "Tap here to walk to the grid",
         empty ? "Collect sales at an open restaurant." : "Step away to pause. Payments are saved.",
         () => walkToJob(job)
+      );
+    }
+    if (interfaceState.mode === "walk") {
+      const left = p.city.leads.length - club(p).seen.length;
+      return instruction(
+        "Street view",
+        left > 0 ? "Visit " + left + " more district" + (left > 1 ? "s" : "") : "All districts visited today",
+        "Follow the gold dots on the map. Tap here to return to your caf\xE9.",
+        follow2,
+        null,
+        "Return"
       );
     }
     if (["shore", "resort"].includes(interfaceState.mode))
@@ -7948,6 +8829,7 @@
       ["pause", "pause", ""],
       ["team", "team", "Team"],
       ["progress", "chart", "Sales"],
+      ["goals", "goals", 'Goals<b id="goalCount"></b>'],
       ["test", null, "Test"]
     ]) {
       html(id, (ic ? icon(ic) : "") + title2);
@@ -7959,12 +8841,11 @@
         ([, , price], i) => "<span>" + icon(["open", "table", "kitchen"][i]) + ["Counter", "Table", "Cook"][i] + " <strong>" + money(price) + "</strong></span>"
       ).join("")
     );
-    $("#help").onclick = () => menu("help");
+    html("walk", icon("walk") + "Walk");
+    $("#walk").onclick = stroll;
     $("#deal").onclick = firstPurchase;
     html("dismiss", icon("close"));
     $("#dismiss").onclick = close;
-    html("closer", icon("plus"));
-    html("farther", icon("minus"));
     $("#goal").onclick = () => action == null ? void 0 : action();
     $("#collect").onclick = () => {
       if (runtime.progress.till) collect(runtime.sim);
@@ -7980,6 +8861,7 @@
     $("#intro").hidden = !!s;
     $("#guide").hidden = $("#chips").hidden = !s;
     $("#test").hidden = !runtime.sandbox;
+    $("#extras").hidden = !s || !goalsOpen(p);
     if (!s) {
       text("location", "Tawa Courtyard");
       text("stage", (runtime.sandbox ? "TEST \xB7 " : "") + "NEW BUSINESS");
@@ -8006,8 +8888,13 @@
     if (interfaceState.mode === "city") text("stage", p.city.leads.length + " / 6 DISTRICTS");
     text(
       "location",
-      interfaceState.mode === "city" ? interfaceState.tracked.site === 2 ? "West Port" : interfaceState.tracked.site === -2 ? "Head office" : "Tawa City" : coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name
+      interfaceState.mode === "walk" ? "Tawa City" : interfaceState.mode === "city" ? interfaceState.tracked.site === 2 ? "West Port" : interfaceState.tracked.site === -2 ? "Head office" : "Tawa City" : coastal ? "Seafront" : interfaceState.mode === "land" ? "Tawa Courtyard" : venues[s.id].name
     );
+    if (interfaceState.mode === "walk") text("stage", "STREET VIEW");
+    const ready = waiting(p);
+    text("goalCount", ready ? String(ready) : "");
+    $("#goals").classList.toggle("hot", !!ready);
+    $("#walk").hidden = !streetOpen(p) || interfaceState.mode === "walk";
     text("balance", runtime.unlimited ? "\u2726 \u221E" : compact(p.cash));
     html("collect", icon("cash") + "Collect " + compact(p.till));
     $("#collect").classList.toggle("hot", !!p.till);
@@ -8047,6 +8934,83 @@
     updatePanel();
   }
 
+  // src/ui/street.js
+  var reach = 52;
+  var fingers = /* @__PURE__ */ new Map();
+  var base = null;
+  function pad2() {
+    const el = $("#pad");
+    el.style.left = base ? base.x + "px" : "";
+    el.style.top = base ? base.y + "px" : "";
+    el.style.bottom = base ? "auto" : "";
+    el.classList.toggle("held", !!base);
+    $("#padKnob").style.transform = "translate(" + interfaceState.stick[0] * reach + "px," + interfaceState.stick[1] * reach + "px)";
+  }
+  function streetRelease() {
+    fingers.clear();
+    base = null;
+    interfaceState.stick = [0, 0];
+    pad2();
+  }
+  function streetDown(e) {
+    const at = { x: e.clientX, y: e.clientY };
+    const move2 = !base && at.x < innerWidth * 0.46 && at.y > innerHeight * 0.3;
+    if (move2) base = at;
+    fingers.set(e.pointerId, { ...at, move: move2 });
+    if (move2) pad2();
+  }
+  function streetMove(e) {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    if (f.move) {
+      const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach, Math.hypot(dx, dy));
+      interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
+      pad2();
+    } else {
+      visuals.angle -= (e.clientX - f.x) * 62e-4;
+      visuals.tilt = Math.max(0.02, Math.min(0.95, (visuals.tilt ?? 0.3) + (e.clientY - f.y) * 42e-4));
+      visuals.lookedAt = runtime.sim.time;
+      f.x = e.clientX;
+      f.y = e.clientY;
+    }
+  }
+  function streetUp(e) {
+    const f = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    if (!(f == null ? void 0 : f.move)) return;
+    base = null;
+    interfaceState.stick = [0, 0];
+    pad2();
+  }
+  function wireStreet() {
+    html("run", icon("walk") + "Run");
+    html("leave", icon("close") + "Exit");
+    $("#run").onclick = () => {
+      interfaceState.walker.run = !interfaceState.walker.run;
+      drawStreet(runtime.sim);
+    };
+    $("#leave").onclick = follow2;
+    $("#enter").onclick = () => {
+      const i = interfaceState.walker.nearby;
+      if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
+    };
+  }
+  function drawStreet(sim) {
+    const on = interfaceState.mode === "walk";
+    if ($("#street").hidden === on) {
+      $("#street").hidden = !on;
+      document.body.classList.toggle("street", on);
+      streetRelease();
+    }
+    if (!on) return;
+    const w = interfaceState.walker, left = sim.p.city.leads.length - club(sim.p).seen.length;
+    text("streetTask", left > 0 ? "Districts to visit \xB7 " + left : "All districts visited today");
+    $("#run").classList.toggle("hot", !!w.run);
+    $("#run").setAttribute("aria-pressed", !!w.run);
+    $("#enter").hidden = !(w.nearby >= 0);
+    if (w.nearby >= 0) html("enter", icon("open") + "Enter " + districts[w.nearby].title);
+  }
+
   // src/ui/camera.js
   var bannerShot = null;
   function showCompletion(sim) {
@@ -8074,8 +9038,43 @@
     showCompletion(sim);
     return true;
   }
+  function streetCamera(sim, dt) {
+    showCompletion(sim);
+    const w = interfaceState.walker, ct = visuals.cameraTarget;
+    if (!visuals.street) {
+      visuals.street = true;
+      visuals.angle = w.angle + Math.PI;
+      visuals.tilt = 0.3;
+      ct.x = w.x;
+      ct.y = w.z;
+    }
+    if (Math.hypot(...axes()) && sim.time - (visuals.lookedAt ?? -9) > 1.4)
+      visuals.angle += Math.sin(w.angle + Math.PI - visuals.angle) * w.gait * dt * 1.2;
+    const k = 1 - Math.exp(-dt * 14);
+    ct.x += (w.x - ct.x) * k;
+    ct.y += (w.z - ct.y) * k;
+    const look = visuals.angle, want = camera.aspect < 0.8 ? 9.4 : 7.4;
+    visuals.pitch = visuals.tilt;
+    const reach2 = clearDistance(w.blocks, ct.x, ct.y, look, want * Math.cos(visuals.pitch));
+    const flat = Math.min(reach2, (visuals.reach ?? reach2) + dt * 9);
+    visuals.reach = flat;
+    visuals.radius = want;
+    camera.position.set(
+      ct.x + flat * Math.sin(look),
+      1.5 + flat * Math.tan(visuals.pitch),
+      ct.y + flat * Math.cos(look)
+    );
+    camera.lookAt(ct.x, 1.55, ct.y);
+    camera.updateMatrixWorld();
+  }
   function cameraStep(sim, dt) {
     var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
+    if (interfaceState.mode === "walk") return streetCamera(sim, dt);
+    if (visuals.street) {
+      visuals.street = false;
+      visuals.reach = void 0;
+      yaw = 0;
+    }
     if (!sim.p.shops.length) {
       showCompletion(sim);
       const d = Math.max(43, 27.5 / camera.aspect) / 0.83;
@@ -8184,6 +9183,7 @@
     drag = null;
     pinch = 0;
     pointers.clear();
+    streetRelease();
     interfaceState.stick = [0, 0];
     $("#joystick").hidden = true;
   }
@@ -8192,7 +9192,8 @@
     else interfaceState.zoom = T.MathUtils.clamp(interfaceState.zoom * f, 0.42, 3.8);
   }
   function axes() {
-    const c = Math.cos(visuals.angle || 0), s = Math.sin(visuals.angle || 0), keys = interfaceState.keys;
+    const look = visuals.angle || 0;
+    const c = Math.cos(look), s = Math.sin(look), keys = interfaceState.keys;
     let x = interfaceState.stick[0] + Number(!!(keys.d || keys.arrowright)) - Number(!!(keys.a || keys.arrowleft));
     let z = interfaceState.stick[1] + Number(!!(keys.s || keys.arrowdown)) - Number(!!(keys.w || keys.arrowup));
     const d = Math.max(1, Math.hypot(x, z));
@@ -8203,7 +9204,7 @@
     const sim = runtime.sim, ray = new T.Raycaster();
     ray.setFromCamera(new T.Vector2(2 * x / innerWidth - 1, 1 - 2 * y / innerHeight), camera);
     const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
-    if (!pos) return;
+    if (!pos || interfaceState.mode === "walk") return;
     if (interfaceState.mode === "city") {
       const c = sim.p.city;
       const i = pos.z > 95 && Math.abs(pos.x) < 39 ? 5 : districts.findIndex((d2) => Math.abs(d2.x - pos.x) < 9 && Math.abs(d2.z - pos.z) < 8);
@@ -8240,8 +9241,8 @@
     }
     const job = currentJob(sim);
     if (job) {
-      const { pad, at } = siteFor(job);
-      if (distance(pos, pad) < 1.56 || distance(pos, at) < 1.2) {
+      const { pad: pad3, at } = siteFor(job);
+      if (distance(pos, pad3) < 1.56 || distance(pos, at) < 1.2) {
         walkToJob(job);
         return;
       }
@@ -8296,10 +9297,7 @@
     routeTo(sim, pos);
   }
   function wireCamera() {
-    $("#rotate").onclick = () => rotate(Math.PI / 6);
     $("#land").onclick = () => interfaceState.mode === "follow" ? overview() : follow2();
-    $("#closer").onclick = () => zoom(0.798);
-    $("#farther").onclick = () => zoom(1.253);
     const canvas2 = $("canvas");
     $("#resultMark").innerHTML = icon("check");
     $("#resultSkip").innerHTML = icon("close");
@@ -8323,6 +9321,7 @@
       if (runtime.paused || !$("#veil").hidden) return;
       audioOn();
       canvas2.setPointerCapture(e.pointerId);
+      if (interfaceState.mode === "walk") return streetDown(e);
       pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
       if (pointers.size > 1) {
         pinch = distance(...pointers.values());
@@ -8335,6 +9334,7 @@
       drag = { x: e.clientX, z: e.clientY, moved: false };
     };
     canvas2.onpointermove = (e) => {
+      if (interfaceState.mode === "walk") return streetMove(e);
       const prev = pointers.get(e.pointerId);
       if (!prev) return;
       const point = { x: e.clientX, z: e.clientY };
@@ -8360,7 +9360,7 @@
         pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city2 ? -35 : -18, city2 ? 117 : 66);
         if (city2) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
       } else {
-        if (interfaceState.mode !== "follow") follow2();
+        if (!["follow", "walk"].includes(interfaceState.mode)) follow2();
         const d = Math.max(36, distance(point, drag));
         interfaceState.stick = [(point.x - drag.x) / d, (point.z - drag.z) / d];
         $("#joystick").hidden = false;
@@ -8370,15 +9370,17 @@
       }
     };
     canvas2.onpointerup = (e) => {
+      if (interfaceState.mode === "walk") return streetUp(e);
       const click = drag && !drag.moved && pointers.size === 1;
       release();
       if (click && !dismissTap) tap(e.clientX, e.clientY);
     };
-    canvas2.onpointercancel = release;
+    canvas2.onpointercancel = (e) => interfaceState.mode === "walk" ? streetUp(e) : release();
     window.onkeydown = (e) => {
       const k = e.key.toLowerCase();
       if (k === "r") rotate(-yaw);
-      if (k === "q" || k === "e") rotate((k === "e" ? 1 : -1) * Math.PI / 12);
+      if (interfaceState.mode === "walk" && (k === "q" || k === "e")) visuals.angle += k === "e" ? -0.26 : 0.26;
+      else if (k === "q" || k === "e") rotate((k === "e" ? 1 : -1) * Math.PI / 12);
       if (interrupt() && k === "escape") return;
       if (k === "escape") {
         if (!$("#veil").hidden) $("#dismiss").click();
@@ -8388,7 +9390,7 @@
       }
       if (!$("#veil").hidden) return;
       if (k === "=" || k === "+" || k === "-") zoom(k === "-" ? 1.2 : 1 / 1.2);
-      if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(k) && interfaceState.mode !== "follow")
+      if (["w", "a", "s", "d", "arrowup", "arrowleft", "arrowdown", "arrowright"].includes(k) && !["follow", "walk"].includes(interfaceState.mode))
         follow2();
       interfaceState.keys[k] = true;
     };
@@ -8426,10 +9428,11 @@
         9: "Courier service is open"
       };
       notify(unlock[value] || "New milestone \xB7 Check your next task");
-      sound(960);
+      cue("reward");
     } else if (key2 === "collect") {
       notify(money(value) + " collected");
-      sound(832);
+      cue("coins");
+      burst(10);
     } else if (key2 === "delivery") {
       notify(
         "Courier \xB7 " + money(value) + (((_a = runtime.progress.shops[at.id]) == null ? void 0 : _a.ceo) ? " sent to wallet" : " in the till")
@@ -8451,15 +9454,35 @@
   setup();
   wireHUD();
   wireCamera();
+  wireMinimap();
+  wireStreet();
+  document.addEventListener("pointerdown", audioOn, { passive: true });
+  document.addEventListener("keydown", audioOn);
+  var away = Date.now() - (runtime.progress.stamp || Date.now());
+  function engagement(sim) {
+    const p = sim.p, fresh2 = refreshGoals(p);
+    if (!goalsOpen(p)) return;
+    const c = club(p), rank2 = cityRank(p);
+    if (c.rank === void 0) c.rank = rank2;
+    else if (rank2 > c.rank) {
+      c.rank = rank2;
+      notify(
+        "City rank " + rank2 + " \xB7 " + ranks[rank2 - 1][0] + (streetOpen(p) ? " \xB7 Street view open" : "")
+      );
+      cue("fanfare");
+      burst(36);
+    } else if (fresh2)
+      notify((sim.time < 5 && away > 36e5 ? "Welcome back \xB7 " : "") + "Three new goals today");
+  }
   var suspended = document.hidden;
   var last = 0;
   var hudAt = 0;
   var saveAt = 0;
-  function frame2(now) {
+  function frame3(now) {
     const elapsed = last ? Math.max(0, (now - last) / 1e3) : 0;
     const dt = Math.min(0.15, elapsed);
     last = now;
-    if (suspended || document.hidden) return requestAnimationFrame(frame2);
+    if (suspended || document.hidden) return requestAnimationFrame(frame3);
     if (runtime.paused && !document.hidden && now >= hudAt) {
       updatePanel();
       hudAt = now + 180;
@@ -8467,24 +9490,39 @@
     if (!document.hidden && !runtime.paused) {
       const sim = runtime.sim;
       sim.now += Math.max(0, elapsed - dt);
-      sim.stick = axes();
+      const stick = axes(), walking2 = interfaceState.mode === "walk";
+      sim.stick = walking2 ? [0, 0] : stick;
       sim.unlimited = runtime.unlimited;
       const steps2 = Math.max(1, Math.ceil(dt / 0.032));
       for (let i = 0; i < steps2; i++) tick(sim, dt / steps2);
       runtime.time = sim.time;
+      if (walking2) {
+        interfaceState.walker.fast = interfaceState.walker.run || !!interfaceState.keys.shift;
+        strollStep(sim, interfaceState.walker, stick, dt);
+        const tip = interfaceState.walker.nearby >= 0 ? greet(sim.p, interfaceState.walker.nearby) : 0;
+        if (tip) {
+          notify(districts[interfaceState.walker.nearby].title + " \xB7 Visit bonus " + money(tip));
+          cue("coins");
+          burst(12);
+        }
+      }
       cameraStep(sim, dt);
       if (now >= hudAt) {
+        engagement(sim);
         hud(sim);
+        drawStreet(sim);
+        if (!walking2) drawMinimap(sim);
         hudAt = now + 110;
       }
       draw(sim, dt);
       drawMarkers(sim);
+      if (interfaceState.mode === "walk") drawMinimap(sim);
       if (now >= saveAt) {
         store(runtime);
         saveAt = now + 5e3;
       }
     }
-    requestAnimationFrame(frame2);
+    requestAnimationFrame(frame3);
   }
   function persist() {
     interfaceState.keys = {};
@@ -8493,12 +9531,14 @@
   }
   function suspend() {
     suspended = true;
+    audioOff();
     persist();
   }
   function resume() {
     if (!document.hidden) {
       last = 0;
       suspended = false;
+      if (interfaceState.audioContext) audioOn();
     }
   }
   window.save = suspend;
@@ -8509,5 +9549,5 @@
   window.onfocus = resume;
   document.onvisibilitychange = () => document.hidden ? suspend() : resume();
   hud(runtime.sim);
-  requestAnimationFrame(frame2);
+  requestAnimationFrame(frame3);
 })();

@@ -5,6 +5,9 @@ import { cleanupJob, remaining, durationText, clearing } from '../content/projec
 import { seatAt } from '../content/layouts.js';
 
 import { canPlace } from './items.js';
+import { club } from '../core/engagement.js';
+import { districts } from '../content/districts.js';
+import { doorstep } from '../sim/stroll.js';
 import { compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
 import { menu, walkToJob } from './menus.js';
@@ -49,8 +52,12 @@ export function drawMarkers(sim) {
       trip.type + ' · ' + durationText(trip.left),
     );
   }
+  if (ui.mode === 'walk')
+    for (let i = 0; i < sim.p.city.leads.length; i++)
+      if (!club(sim.p).seen.includes(i))
+        pin('door-' + i, 'work-clock visit', doorstep(i), 2.4, districts[i].title);
   for (const sh of sim.shifts) {
-    if (ui.mode === 'city') break;
+    if (['city', 'walk'].includes(ui.mode)) break;
     const { s, v } = sh,
       w = s.work;
     if (w) {

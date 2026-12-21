@@ -7,10 +7,16 @@ import { runtime as state, interfaceState as ui, visuals } from './core/session.
 import { initialize, tick } from './sim/shift.js';
 import { store, load } from './core/persistence.js';
 import { draw, setup } from './art/render.js';
-import { sound } from './art/audio.js';
+import { sound, cue, audioOn, audioOff } from './art/audio.js';
 import { hud, wireHUD } from './ui/hud.js';
 import { release, axes, cameraStep, wireCamera } from './ui/camera.js';
-import { notify, money } from './ui/components.js';
+import { notify, money, burst } from './ui/components.js';
+import { drawMinimap, wireMinimap } from './ui/minimap.js';
+import { drawStreet, wireStreet } from './ui/street.js';
+import { club, refreshGoals, cityRank, goalsOpen, streetOpen, greet } from './core/engagement.js';
+import { ranks } from './content/engagement.js';
+import { districts } from './content/districts.js';
+import { strollStep } from './sim/stroll.js';
 
 function effect(key, at, value) {
   if (key === 'started' || key === 'helped') {
@@ -43,10 +49,11 @@ function effect(key, at, value) {
       9: 'Courier service is open',
     };
     notify(unlock[value] || 'New milestone · Check your next task');
-    sound(960);
+    cue('reward');
   } else if (key === 'collect') {
     notify(money(value) + ' collected');
-    sound(832);
+    cue('coins');
+    burst(10);
   } else if (key === 'delivery') {
     notify(
       'Courier · ' +
@@ -71,6 +78,29 @@ if (state.progress.imported) {
 setup();
 wireHUD();
 wireCamera();
+wireMinimap();
+wireStreet();
+document.addEventListener('pointerdown', audioOn, { passive: true });
+document.addEventListener('keydown', audioOn);
+const away = Date.now() - (state.progress.stamp || Date.now());
+// Announce goals and ranks once. Nothing here credits time spent away.
+function engagement(sim) {
+  const p = sim.p,
+    fresh = refreshGoals(p);
+  if (!goalsOpen(p)) return;
+  const c = club(p),
+    rank = cityRank(p);
+  if (c.rank === undefined) c.rank = rank;
+  else if (rank > c.rank) {
+    c.rank = rank;
+    notify(
+      'City rank ' + rank + ' · ' + ranks[rank - 1][0] + (streetOpen(p) ? ' · Street view open' : ''),
+    );
+    cue('fanfare');
+    burst(36);
+  } else if (fresh)
+    notify((sim.time < 5 && away > 36e5 ? 'Welcome back · ' : '') + 'Three new goals today');
+}
 let suspended = document.hidden;
 let last = 0,
   hudAt = 0,
@@ -87,18 +117,35 @@ function frame(now) {
   if (!document.hidden && !state.paused) {
     const sim = state.sim;
     sim.now += Math.max(0, elapsed - dt);
-    sim.stick = axes();
+    const stick = axes(),
+      walking = ui.mode === 'walk';
+    sim.stick = walking ? [0, 0] : stick;
     sim.unlimited = state.unlimited;
     const steps = Math.max(1, Math.ceil(dt / 0.032));
     for (let i = 0; i < steps; i++) tick(sim, dt / steps);
     state.time = sim.time;
+    if (walking) {
+      ui.walker.fast = ui.walker.run || !!ui.keys.shift;
+      strollStep(sim, ui.walker, stick, dt);
+      const tip = ui.walker.nearby >= 0 ? greet(sim.p, ui.walker.nearby) : 0;
+      if (tip) {
+        notify(districts[ui.walker.nearby].title + ' · Visit bonus ' + money(tip));
+        cue('coins');
+        burst(12);
+      }
+    }
     cameraStep(sim, dt);
     if (now >= hudAt) {
+      engagement(sim);
       hud(sim);
+      drawStreet(sim);
+      if (!walking) drawMinimap(sim);
       hudAt = now + 110;
     }
     draw(sim, dt);
     drawMarkers(sim);
+    // The turning map and compass follow the camera on every frame.
+    if (ui.mode === 'walk') drawMinimap(sim);
     if (now >= saveAt) {
       store(state);
       saveAt = now + 5000;
@@ -113,12 +160,15 @@ function persist() {
 }
 function suspend() {
   suspended = true;
+  audioOff();
   persist();
 }
 function resume() {
   if (!document.hidden) {
     last = 0;
     suspended = false;
+    // Browsers only resume sound that the player already started.
+    if (ui.audioContext) audioOn();
   }
 }
 window.save = suspend;

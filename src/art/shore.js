@@ -304,9 +304,9 @@ export function drawBeach(sim, dt) {
   uniforms.night.value = Number(night);
   sky.intensity = night ? 0.91 : 1.78;
   sky.color.setHex(night ? 0x829ad9 : 0xfffafa);
-  sun.intensity = night ? 1.09 : 1.87;
-  sun.color.setHex(night ? 0x90bfff : 0xffefdc);
-  scene.background.setHex(night ? 0x15284b : 0x8cc4d1);
+  sun.intensity = night ? 1.09 : 2.06;
+  sun.color.setHex(night ? 0x90bfff : 0xfff0d2);
+  scene.background.setHex(night ? 0x15284b : 0x74d3f5);
   warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
   warm.intensity = night ? 22 : 0;
   for (const k in lots) lots[k].visible = !!s?.[k];

@@ -4,21 +4,21 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' file:; style-src 'unsafe-inline'; img-src data:; connect-src 'none'">
 <title>Tawa Courtyard · Restaurant Tycoon</title>
 <style>
-:root{--pine:#0e302e;--ink:#123f3b;--mint:#ace5ce;--gold:#ffcd72;--linen:#fff6e1;--outline:#ffffff2a;color-scheme:dark}
+:root{--pine:#07353f;--ink:#0c4a55;--mint:#8ff0d6;--gold:#ffc83d;--linen:#fff6e1;--outline:#ffffff2a;color-scheme:dark}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
 body{margin:0;background:#1c413c;color:var(--linen);font:600 14px system-ui,sans-serif;overflow:hidden}
 [hidden]{display:none!important}
-canvas,#hud,#veil{position:fixed;inset:0}
+body>canvas,#hud,#veil{position:fixed;inset:0}
 canvas,button{touch-action:none}
 button,select{font:inherit;color:inherit;cursor:pointer;background:#ffffff0d;border:1px solid var(--outline);border-radius:12px;min-height:41px;padding:9px 12px;display:flex;align-items:center;justify-content:center;gap:7px}
 button:hover{background:#ffffff25} button:active{transform:scale(.97)}
 button:disabled{cursor:default;color:#bbd1c9;background:#ffffff08;transform:none}
 select{background:var(--ink);width:100%}
-button.hot,.hot:hover{color:#462d0b;background:linear-gradient(#ffe29a,#ffbc57);border-color:#ffdd8f;box-shadow:0 2px 0 #b17932}
+button.hot,.hot:hover{color:#462d0b;background:linear-gradient(#ffe777,#ff9f2e);border-color:#fff0a8;box-shadow:0 3px 0 #c55f10}
 svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
 .row,header,nav,.line{display:flex;align-items:center;gap:9px}
 .line,header{justify-content:space-between}
-header,nav,#goal,.float,.panel,#notice{box-shadow:0 6px 14px #0e241e33;background:linear-gradient(140deg,#143f3dee,#0a2a2afd);border:1px solid #f7ecc94d;border-radius:18px}
+header,nav,#goal,.float,.panel,#notice{box-shadow:0 6px 14px #0e241e33;background:linear-gradient(150deg,#0d6470f2,#083746fc);border:1.5px solid #ffe08a66;border-radius:18px}
 #hud{pointer-events:none;width:min(430px,100%);padding:max(12px,env(safe-area-inset-top)) 12px max(12px,env(safe-area-inset-bottom));display:flex;flex-direction:column}
 #hud button,#hud nav,#hud header{pointer-events:auto}
 header{padding:7px 9px 8px 14px}
@@ -47,7 +47,7 @@ nav{padding:5px 6px;gap:4px}
 nav button{flex:1;flex-direction:column;background:transparent;border-color:transparent;gap:4px;padding:4px;font-size:11px}
 nav svg{color:var(--gold);width:23px;height:23px}nav .hot svg{color:inherit}
 #veil{display:grid;place-items:center;background:#071d1d6b;backdrop-filter:blur(4px);z-index:3;padding:max(10px,env(safe-area-inset-top)) 10px max(10px,env(safe-area-inset-bottom))}
-.panel{width:min(100%,460px);max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(153deg,#174743,#0b2a2c 70%);padding:16px 17px 18px;scrollbar-width:thin}
+.panel{width:min(100%,460px);max-height:100%;min-height:0;overflow:auto;overscroll-behavior:contain;background:linear-gradient(160deg,#0e6a74,#073442 62%);padding:16px 17px 18px;scrollbar-width:thin}
 .panel button{touch-action:manipulation}
 .panel h2{font-size:27px;margin:2px 0 9px}
 .panel small{color:var(--gold)}
@@ -187,17 +187,71 @@ content:'';display:block;position:absolute;width:24px;height:23px;background:lin
 .crew-card p,.crew-card small{color:#fbeac5}
 #rotate{font-size:23px;line-height:1}
 @media(max-height:610px){#zoom{top:23%;gap:4px}#zoom .float{min-height:35px;min-width:37px}}
+
+#minimap{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 112px);right:max(12px,env(safe-area-inset-right));width:104px;height:104px;min-height:0;padding:0;overflow:hidden;border:3px solid #ffd45e;border-radius:20px;background:#8ed45a;box-shadow:0 0 0 2px #083746,0 6px 14px #0e241e55}
+#mapView{display:block;width:100%;height:100%;pointer-events:none}
+#extras{position:fixed;top:calc(max(12px,env(safe-area-inset-top)) + 112px);left:12px;display:grid;gap:7px;justify-items:start}
+#goals svg{color:#ffd23e}#goals.hot svg{color:inherit}#walk svg{color:#5ff0cf}
+#goals.hot{animation:invite 1.7s ease-in-out infinite}
+@keyframes invite{0%,70%,100%{transform:none}80%{transform:scale(1.07) rotate(-2deg)}90%{transform:scale(1.04) rotate(2deg)}}
+#goalCount{min-width:19px;height:19px;border-radius:10px;background:#d81f45;color:#fff;font-size:11px;display:grid;place-items:center;padding:0 5px}
+#goalCount:empty{display:none}
+#build svg{color:#ffb02e}#team svg{color:#4fe3ff}#hr svg{color:#c9a2ff}#expand svg{color:#7ff06b}
+nav button:active svg{transform:translateY(-3px) scale(1.12)}
+.spark{position:fixed;left:0;top:0;z-index:6;pointer-events:none;font-size:20px;font-style:normal;text-shadow:0 1px 2px #6b3a00}
+.goal-row{padding:9px 12px 12px;margin:8px 0;border-radius:14px;background:#ffffff12;border:1px solid #ffffff24}
+.goal-row .bar{height:10px}.goal-row .bar i{background:linear-gradient(90deg,#ff9f2e,#ffe04a)}
+.goal-row.ready{border-color:#ffd23e;background:#ffc83d26}
+.goal-row.done .bar i{background:#3fe0b4}
+.goal-row button{width:100%;min-height:42px}
+.stamps{display:flex;justify-content:space-between;gap:5px;margin:14px 0 4px}
+.stamps i{flex:1;aspect-ratio:1;max-width:46px;border-radius:50%;border:2px dashed #ffe08a88;display:grid;place-items:center;font-style:normal;font-size:19px;color:#7a3200}
+.stamps i.on{border:2px solid #fff0a8;background:linear-gradient(#ffe777,#ff9f2e)}
+.tiers{color:#ffd23e;letter-spacing:1px;font-size:12px}
+.visit:before{content:'★';color:#ffd23e}
+@media(prefers-reduced-motion:reduce){#goals.hot{animation:none}}
+/* Tall phones keep the camera buttons below the map. */
+@media(max-width:649px) and (min-height:611px){#zoom{top:max(34%,calc(env(safe-area-inset-top) + 244px))}#notice{top:calc(238px + env(safe-area-inset-top))}}
+@media(max-width:649px) and (min-height:611px) and (max-height:700px){#minimap{width:88px;height:88px}#zoom{top:calc(env(safe-area-inset-top) + 222px);gap:4px}}
+@media(max-width:649px) and (max-height:610px){#minimap{width:66px;height:66px;right:64px;border-radius:14px}}
+@media(min-width:650px){#minimap{top:18px;right:20px;width:132px;height:132px}#extras{left:18px;top:130px}}
+@media(min-width:650px) and (min-height:611px){#zoom{top:max(34%,170px)}}
+@media(min-width:650px) and (max-height:610px){#minimap{top:8px;right:72px;width:96px;height:96px}}
+@media(min-width:650px) and (max-height:535px){#extras{left:380px;top:9px}#completion{right:190px}}
+/* Street view: movement on the left thumb, camera and actions on the right. */
+#street{position:fixed;inset:0;pointer-events:none}
+.street :is(#guide,#chips,#extras,#zoom){display:none!important}
+#compass{position:absolute;left:12px;top:calc(max(12px,env(safe-area-inset-top)) + 66px);width:calc(100vw - 162px);max-width:380px;height:34px;border-radius:12px;background:#07344299}
+#streetTask{position:absolute;left:14px;top:calc(max(12px,env(safe-area-inset-top)) + 106px);color:#ffe28a;text-shadow:0 1px 3px #000a;letter-spacing:.6px}
+.street #minimap{width:126px;height:126px;top:calc(max(12px,env(safe-area-inset-top)) + 66px);right:12px;border-radius:16px}
+#pad{position:absolute;left:88px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 40px);width:128px;height:128px;margin:-64px;margin-bottom:0;border-radius:50%;border:2px solid #ffffffa6;background:#07344255;display:grid;place-items:center;opacity:.72}
+#pad.held{margin-bottom:-64px;opacity:1}
+#padKnob{width:54px;height:54px;border-radius:50%;background:#fff6e1e6;box-shadow:0 2px 8px #0006}
+#street button{position:absolute;pointer-events:auto;touch-action:manipulation;background:#073442c9;border:2px solid #ffffff73}
+#street button.hot{background:linear-gradient(#ffe777,#ff9f2e);border-color:#fff0a8}
+#run{right:22px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 42px);width:84px;height:84px;border-radius:50%;flex-direction:column;gap:2px}
+#run svg{width:28px;height:28px}
+#street #enter{right:16px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 146px);min-height:50px;border-radius:16px}
+#leave{right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 204px)}
+.street #notice{top:calc(max(12px,env(safe-area-inset-top)) + 256px)}
+.city-map{display:block;width:100%;aspect-ratio:1;border-radius:16px;border:3px solid #ffd45e}
+@media(min-width:650px){#compass{left:50%;transform:translateX(-50%);top:18px;width:300px}#streetTask{left:50%;transform:translateX(-50%);top:58px}.street #minimap{top:14px;right:18px;width:140px;height:140px}#leave{top:164px;right:18px}}
+@media(min-width:650px) and (max-width:1100px){.street #hud{width:240px}#compass{left:calc(50% + 40px);width:230px}#streetTask{left:calc(50% + 40px)}.street #title{max-width:96px}}
+@media(max-height:535px){#pad{width:108px;height:108px;margin:-54px;margin-bottom:0;left:80px;bottom:18px}#pad.held{margin-bottom:-54px}#run{width:70px;height:70px;bottom:14px}#street #enter{bottom:92px}.street #minimap{width:104px;height:104px}#leave{top:126px}.street #notice{top:90px}}
 </style>
 <canvas aria-label="Restaurant property"></canvas>
 <div id="markers"></div><div id="hud">
 <header><div id="title"><small id="stage"></small><div id="location"></div></div><b id="balance"></b><button id="pause" aria-label="Pause"></button></header>
 <div id="chips"><button class="float" id="land"></button><button class="float" id="progress"></button><button class="float" id="collect"></button></div>
 
-<div id="zoom"><button class="float" id="help" aria-label="Player guide">?</button><button class="float" id="closer" aria-label="Zoom in"></button><button class="float" id="farther" aria-label="Zoom out"></button><button class="float" id="rotate" aria-label="Rotate camera">↻</button><button class="float hot" id="test" hidden>Test</button></div>
+<button id="minimap" aria-label="Map. Tap a place to go there" hidden><canvas id="mapView"></canvas></button>
+<div id="extras" hidden><button class="float" id="goals"></button><button class="float" id="walk" hidden></button></div>
+<div id="zoom"><button class="float hot" id="test" hidden>Test</button></div>
 <div id="intro" hidden><small id="introStep"></small><h2 id="introName"></h2><p id="introNote"></p><div id="budget"></div><button class="hot" id="deal"></button></div><div id="guide"><button id="goal"><span aria-live="polite"><small id="label"></small><strong id="hint"></strong><span id="tip"></span><span id="steps" hidden aria-hidden="true"><i></i><i></i><i></i></span></span><b id="nextAction">›</b></button>
 <nav><button id="build"></button><button id="team"></button><button id="hr"></button><button id="expand"></button></nav></div>
 <div id="joystick" hidden><div id="knob"></div></div>
 </div>
+<div id="street" hidden><canvas id="compass" aria-hidden="true"></canvas><small id="streetTask"></small><div id="pad"><i id="padKnob"></i></div><button id="enter" class="hot" hidden></button><button id="run"></button><button id="leave"></button></div>
 <div id="veil" hidden><section class="panel" role="dialog" aria-labelledby="heading"><div class="line"><div><small id="subtitle"></small><h2 id="heading"></h2></div><button id="dismiss" aria-label="Close"></button></div><div id="content"></div></section></div>
 <button id="completion" hidden title="Return to previous view"><span id="resultMark"></span><span role="status" aria-live="polite"><strong id="resultTitle"></strong><span id="resultDetail"></span></span><span id="resultSkip" aria-hidden="true"></span></button>
 <div id="notice"></div>

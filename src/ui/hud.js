@@ -4,7 +4,8 @@ import { isOpen, milestones, learningService } from '../content/opening.js';
 import { originOf, venues } from '../content/venues.js';
 import { $ } from '../art/engine.js';
 import { interfaceState as ui, runtime as state } from '../core/session.js';
-import { menu, close, updatePanel, firstPurchase } from './menus.js';
+import { waiting, goalsOpen, streetOpen } from '../core/engagement.js';
+import { stroll, menu, close, updatePanel, firstPurchase } from './menus.js';
 import { icon, text, html, money, compact, notify } from './components.js';
 import { collect } from '../sim/shift.js';
 let action;
@@ -26,6 +27,7 @@ export function wireHUD() {
     ['pause', 'pause', ''],
     ['team', 'team', 'Team'],
     ['progress', 'chart', 'Sales'],
+    ['goals', 'goals', 'Goals<b id="goalCount"></b>'],
     ['test', null, 'Test'],
   ]) {
     html(id, (ic ? icon(ic) : '') + title);
@@ -46,12 +48,11 @@ export function wireHUD() {
       )
       .join(''),
   );
-  $('#help').onclick = () => menu('help');
+  html('walk', icon('walk') + 'Walk');
+  $('#walk').onclick = stroll;
   $('#deal').onclick = firstPurchase;
   html('dismiss', icon('close'));
   $('#dismiss').onclick = close;
-  html('closer', icon('plus'));
-  html('farther', icon('minus'));
   $('#goal').onclick = () => action?.();
   $('#collect').onclick = () => {
     if (state.progress.till) collect(state.sim);
@@ -67,6 +68,7 @@ export function hud(sim) {
   $('#intro').hidden = !!s;
   $('#guide').hidden = $('#chips').hidden = !s;
   $('#test').hidden = !state.sandbox;
+  $('#extras').hidden = !s || !goalsOpen(p);
   if (!s) {
     text('location', 'Tawa Courtyard');
     text('stage', (state.sandbox ? 'TEST · ' : '') + 'NEW BUSINESS');
@@ -96,18 +98,25 @@ export function hud(sim) {
   if (ui.mode === 'city') text('stage', p.city.leads.length + ' / 6 DISTRICTS');
   text(
     'location',
-    ui.mode === 'city'
-      ? ui.tracked.site === 2
-        ? 'West Port'
-        : ui.tracked.site === -2
-          ? 'Head office'
-          : 'Tawa City'
-      : coastal
-        ? 'Seafront'
-        : ui.mode === 'land'
-          ? 'Tawa Courtyard'
-          : venues[s.id].name,
+    ui.mode === 'walk'
+      ? 'Tawa City'
+      : ui.mode === 'city'
+        ? ui.tracked.site === 2
+          ? 'West Port'
+          : ui.tracked.site === -2
+            ? 'Head office'
+            : 'Tawa City'
+        : coastal
+          ? 'Seafront'
+          : ui.mode === 'land'
+            ? 'Tawa Courtyard'
+            : venues[s.id].name,
   );
+  if (ui.mode === 'walk') text('stage', 'STREET VIEW');
+  const ready = waiting(p);
+  text('goalCount', ready ? String(ready) : '');
+  $('#goals').classList.toggle('hot', !!ready);
+  $('#walk').hidden = !streetOpen(p) || ui.mode === 'walk';
   text('balance', state.unlimited ? '✦ ∞' : compact(p.cash));
   html('collect', icon('cash') + 'Collect ' + compact(p.till));
   $('#collect').classList.toggle('hot', !!p.till);

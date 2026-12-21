@@ -72,7 +72,7 @@ export function help(m) {
   if (learningService(m.s) || (site?.soloOpening && !site.id)) {
     copy(
       host,
-      'To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers, tap ↻ or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track.',
+      'To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track.',
     );
     return;
   }

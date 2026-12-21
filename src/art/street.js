@@ -13,9 +13,10 @@ import {
   shadow,
   steel,
 } from './engine.js';
-import { runtime, visuals } from '../core/session.js';
+import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 
 import { vehicle } from './vehicles.js';
+import { yieldTraffic } from '../sim/stroll.js';
 
 export function highStreet(root) {
   const p = group(root, 0, 0, 32.3);
@@ -36,24 +37,27 @@ export function highStreet(root) {
     for (let k = -4; k <= 4; k++) box(p, 0xf7f4de, x, -0.122, -13.25 + k * 0.666, 2.21, 0.016, 0.307);
     for (let j of [-1, 1]) box(p, cream, x + j * 1.55, -0.123, -13.25, 0.119, 0.017, 6.17);
   }
-  for (let j = -14; j <= 16; j++) {
-    let x = j * 4.3,
-      c = [0x1b737c, 0xc36b38, 0x944d51, 0x476689][(j + 16) % 4];
-    let h = 4.8 + Math.cos(j * 3.36) * 1.6;
-    box(p, c, x, h / 2, -20, 4.25, h, 2.5);
-    // Rear façades face the city blocks.
-    box(p, cream, x, h + 0.07, -20, 4.32, 0.15, 2.59);
-    box(p, steel, x + 0.63, h + 0.31, -20, 0.84, 0.36, 0.71);
-    for (let y = 1; y < h - 0.44; y += 1.51)
-      for (let n = -1; n <= 1; n++) {
-        box(p, cream, x + n * 1.23, y, -21.27, 0.91, 1.04, 0.09);
-        box(p, 0x136891, x + n * 1.23, y, -21.34, 0.76, 0.88, 0.07);
-      }
-    box(p, 0x203f50, x, 1.05, -18.7, 3.85, 2.08, 0.121);
-    for (let k = -2; k <= 2; k++) box(p, cream, x + k * 0.889, 1.05, -18.6, 0.062, 2.1, 0.12);
-    box(p, c, x, 2.3, -18.34, 4.3, 0.29, 1.11).rotation.x = 0.17;
-    box(p, cream, x, 2.13, -17.82, 4.26, 0.112, 0.08);
-    for (let k = -1; k <= 1; k++) box(p, 0x244452, x + k * 1.18, 3.28, -18.69, 0.794, 0.88, 0.13);
+  // A planted verge keeps the high street open to the city skyline.
+  box(p, 0x86ce55, 0, -0.15, -20.1, 150, 0.2, 1.6);
+  box(p, cream, 0, -0.09, -19.34, 150, 0.16, 0.12);
+  for (let j = -23; j <= 23; j++) {
+    const x = j * 3.1;
+    oval(p, 0x3f9d4e, x, 0.13, -20.12, 1.18, 0.3, 0.42);
+    for (let k = -1; k <= 1; k++)
+      oval(
+        p,
+        [0xff5d73, 0xffc12e, 0xff8a3d, 0xe36bd0][(j + 24) % 4],
+        x + k * 0.62,
+        0.37,
+        -19.86,
+        0.13,
+        0.13,
+      );
+    if (j % 3 === 0) {
+      cyl(p, 0x7a4a2c, x + 1.55, 0.7, -20.2, 0.1, 1.5, 0.7);
+      oval(p, 0x3fb255, x + 1.55, 1.85, -20.2, 0.82, 0.95);
+      oval(p, 0x86d64f, x + 1.8, 2.12, -20.05, 0.52, 0.56);
+    }
   }
   for (let x of [-14, -7.2, 1.2, 8.3, 15]) {
     cyl(p, dark, x, 1.76, -17.41, 0.07, 3.55);
@@ -74,18 +78,26 @@ export function setupTraffic() {
         ...model,
         lane,
         dir: lane ? -1 : 1,
+        delay: 0,
+        half: model.coach ? 3.9 : 2.2,
+        speed: lane ? 6.1 : 7.4,
         offset: i * spacing + lane * 4 + (i % 3) * 0.89,
       });
     }
   }
 }
-export function traffic() {
+export function traffic(dt = 0) {
   const length = vehiclesPerLane * spacing;
-  for (const { g, dir, lane, offset, axles, radius } of visuals.world.cars) {
-    const distance = runtime.time * (lane ? 6.1 : 7.4);
+  yieldTraffic(visuals.world.cars, ui.mode === 'walk' && ui.walker, dt);
+  for (const car of visuals.world.cars) {
+    const { g, dir, lane, offset, axles, radius } = car;
+    const distance = runtime.time * car.speed - car.delay;
     const x = dir * (((offset + distance) % length) - length / 2);
+    car.x = x;
+    car.z = 44.02 + lane * 3.02;
     g.visible =
-      Math.abs(x - visuals.cameraTarget.x) < Math.max(22, visuals.radius * camera.aspect * 0.65 + 5);
+      Math.abs(x - visuals.cameraTarget.x) <
+      (ui.mode === 'walk' ? 90 : Math.max(22, visuals.radius * camera.aspect * 0.65 + 5));
     g.position.set(x, -0.135, 44.02 + lane * 3.02);
     if (!g.visible) continue;
     for (const pair of axles) pair.rotation.z = -distance / radius;

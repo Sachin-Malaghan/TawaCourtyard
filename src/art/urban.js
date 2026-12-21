@@ -6,7 +6,7 @@ export const white = 0xfaf9ef,
   red = 0xef5841,
   sun = 0xffb22b,
   mint = 0x08af9b;
-const walls = [0xf48649, 0xf7c25a, 0xf46969, 0x44cbb1, 0x7282d5, 0xff995f];
+const walls = [0xff8038, 0xffc53d, 0xff5f6b, 0x2fd6b5, 0x6f7dff, 0xff6fae];
 export function tree(p, x, z, n = 0) {
   const h = 1.5 + 0.18 * (n % 3);
   cyl(p, wood, x, h / 2, z, 0.117, h, 0.7);

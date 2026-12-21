@@ -13,6 +13,8 @@ import { T, camera, $ } from '../art/engine.js';
 import { runtime as state, visuals as view, interfaceState as ui } from '../core/session.js';
 import { venues, originOf, spot } from '../content/venues.js';
 import { hasLead } from '../core/economy.js';
+import { streetDown, streetMove, streetUp, streetRelease } from './street.js';
+import { clearDistance } from '../sim/stroll.js';
 import { visit, walkToJob, menu, target, follow, overview } from './menus.js';
 import { routeTo } from '../sim/shift.js';
 import { distance } from '../sim/grid.js';
@@ -44,7 +46,46 @@ function interrupt() {
   showCompletion(sim);
   return true;
 }
+// Third-person camera. Dragging the right side of the screen looks around. When the
+// player lets go, it settles behind the owner as they walk.
+function streetCamera(sim, dt) {
+  showCompletion(sim);
+  const w = ui.walker,
+    ct = view.cameraTarget;
+  if (!view.street) {
+    view.street = true;
+    view.angle = w.angle + Math.PI;
+    view.tilt = 0.3;
+    ct.x = w.x;
+    ct.y = w.z;
+  }
+  if (Math.hypot(...axes()) && sim.time - (view.lookedAt ?? -9) > 1.4)
+    view.angle += Math.sin(w.angle + Math.PI - view.angle) * w.gait * dt * 1.2;
+  const k = 1 - Math.exp(-dt * 14);
+  ct.x += (w.x - ct.x) * k;
+  ct.y += (w.z - ct.y) * k;
+  const look = view.angle,
+    want = camera.aspect < 0.8 ? 9.4 : 7.4;
+  view.pitch = view.tilt;
+  const reach = clearDistance(w.blocks, ct.x, ct.y, look, want * Math.cos(view.pitch));
+  const flat = Math.min(reach, (view.reach ?? reach) + dt * 9);
+  view.reach = flat;
+  view.radius = want;
+  camera.position.set(
+    ct.x + flat * Math.sin(look),
+    1.5 + flat * Math.tan(view.pitch),
+    ct.y + flat * Math.cos(look),
+  );
+  camera.lookAt(ct.x, 1.55, ct.y);
+  camera.updateMatrixWorld();
+}
 export function cameraStep(sim, dt) {
+  if (ui.mode === 'walk') return streetCamera(sim, dt);
+  if (view.street) {
+    view.street = false;
+    view.reach = undefined;
+    yaw = 0;
+  }
   if (!sim.p.shops.length) {
     showCompletion(sim);
     const d = Math.max(43, 27.5 / camera.aspect) / 0.83;
@@ -212,6 +253,7 @@ export function release() {
   drag = null;
   pinch = 0;
   pointers.clear();
+  streetRelease();
   ui.stick = [0, 0];
   $('#joystick').hidden = true;
 }
@@ -220,8 +262,9 @@ function zoom(f) {
   else ui.zoom = T.MathUtils.clamp(ui.zoom * f, 0.42, 3.8);
 }
 export function axes() {
-  const c = Math.cos(view.angle || 0),
-    s = Math.sin(view.angle || 0),
+  const look = view.angle || 0;
+  const c = Math.cos(look),
+    s = Math.sin(look),
     keys = ui.keys;
   let x = ui.stick[0] + Number(!!(keys.d || keys.arrowright)) - Number(!!(keys.a || keys.arrowleft));
   let z = ui.stick[1] + Number(!!(keys.s || keys.arrowdown)) - Number(!!(keys.w || keys.arrowup));
@@ -233,7 +276,7 @@ function tap(x, y) {
     ray = new T.Raycaster();
   ray.setFromCamera(new T.Vector2((2 * x) / innerWidth - 1, 1 - (2 * y) / innerHeight), camera);
   const pos = ray.ray.intersectPlane(new T.Plane(new T.Vector3(0, 1, 0), 0), new T.Vector3());
-  if (!pos) return;
+  if (!pos || ui.mode === 'walk') return;
   if (ui.mode === 'city') {
     const c = sim.p.city;
     const i =
@@ -332,11 +375,7 @@ function tap(x, y) {
   routeTo(sim, pos);
 }
 export function wireCamera() {
-  $('#rotate').onclick = () => rotate(Math.PI / 6);
-
   $('#land').onclick = () => (ui.mode === 'follow' ? overview() : follow());
-  $('#closer').onclick = () => zoom(0.798);
-  $('#farther').onclick = () => zoom(1.253);
   const canvas = $('canvas');
   $('#resultMark').innerHTML = icon('check');
   $('#resultSkip').innerHTML = icon('close');
@@ -360,6 +399,7 @@ export function wireCamera() {
     if (state.paused || !$('#veil').hidden) return;
     audioOn();
     canvas.setPointerCapture(e.pointerId);
+    if (ui.mode === 'walk') return streetDown(e);
     pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
     if (pointers.size > 1) {
       pinch = distance(...pointers.values());
@@ -372,6 +412,7 @@ export function wireCamera() {
     drag = { x: e.clientX, z: e.clientY, moved: false };
   };
   canvas.onpointermove = (e) => {
+    if (ui.mode === 'walk') return streetMove(e);
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
     const point = { x: e.clientX, z: e.clientY };
@@ -401,7 +442,7 @@ export function wireCamera() {
       pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 117 : 66);
       if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
     } else {
-      if (ui.mode !== 'follow') follow();
+      if (!['follow', 'walk'].includes(ui.mode)) follow();
       const d = Math.max(36, distance(point, drag));
       ui.stick = [(point.x - drag.x) / d, (point.z - drag.z) / d];
       $('#joystick').hidden = false;
@@ -411,15 +452,17 @@ export function wireCamera() {
     }
   };
   canvas.onpointerup = (e) => {
+    if (ui.mode === 'walk') return streetUp(e);
     const click = drag && !drag.moved && pointers.size === 1;
     release();
     if (click && !dismissTap) tap(e.clientX, e.clientY);
   };
-  canvas.onpointercancel = release;
+  canvas.onpointercancel = (e) => (ui.mode === 'walk' ? streetUp(e) : release());
   window.onkeydown = (e) => {
     const k = e.key.toLowerCase();
     if (k === 'r') rotate(-yaw);
-    if (k === 'q' || k === 'e') rotate(((k === 'e' ? 1 : -1) * Math.PI) / 12);
+    if (ui.mode === 'walk' && (k === 'q' || k === 'e')) view.angle += k === 'e' ? -0.26 : 0.26;
+    else if (k === 'q' || k === 'e') rotate(((k === 'e' ? 1 : -1) * Math.PI) / 12);
     if (interrupt() && k === 'escape') return;
     if (k === 'escape') {
       if (!$('#veil').hidden) $('#dismiss').click();
@@ -431,7 +474,7 @@ export function wireCamera() {
     if (k === '=' || k === '+' || k === '-') zoom(k === '-' ? 1.2 : 1 / 1.2);
     if (
       ['w', 'a', 's', 'd', 'arrowup', 'arrowleft', 'arrowdown', 'arrowright'].includes(k) &&
-      ui.mode !== 'follow'
+      !['follow', 'walk'].includes(ui.mode)
     )
       follow();
     ui.keys[k] = true;

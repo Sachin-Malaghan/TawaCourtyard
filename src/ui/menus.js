@@ -1,4 +1,9 @@
 import { operations } from './city.js';
+import { goalsPanel } from './goals.js';
+import { cityMap } from './minimap.js';
+import { streetOpen } from '../core/engagement.js';
+import { beginStroll } from '../sim/stroll.js';
+import { volumes, musicLevel } from '../art/music.js';
 import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
 import { collect } from '../sim/shift.js';
@@ -15,13 +20,15 @@ import { venues, spot } from '../content/venues.js';
 import { refresh, walkToGrid, routeTo } from '../sim/shift.js';
 import { upgrades, team, hr, expansion, report } from './business.js';
 import { button, copy, notify, card, element, money, text } from './components.js';
-import { sound } from '../art/audio.js';
+import { sound, audioOn } from '../art/audio.js';
 
 let live = [],
   tab = 'Dining',
   seat = 0,
   restore = null;
 const titles = {
+  goals: 'Goals',
+  map: 'City map',
   city: 'City operations',
   shore: 'Beach & lodging',
   item: 'Site details',
@@ -70,6 +77,17 @@ export function visit(id) {
     return;
   }
   routeTo(state.sim, spot(venues[id], -2.5, -0.34));
+}
+// Hand the controls to the street-level owner. The cafés keep running.
+export function stroll() {
+  if (!streetOpen(state.sim.p)) return menu('goals');
+  close();
+  state.sim.goal = null;
+  ui.walker = beginStroll(state.sim);
+  ui.mode = 'walk';
+  ui.tracked = null;
+  ui.zoom = 1;
+  notify('Left thumb walks · Right thumb looks');
 }
 function replace(p) {
   state.restart(p);
@@ -299,6 +317,7 @@ export function menu(id, focus, section, item) {
       ui.focus = s.id;
       target(spot(v, 0, 5), 'dining');
     },
+    stroll,
     collect: () => {
       collect(sim);
       close();
@@ -362,7 +381,15 @@ export function menu(id, focus, section, item) {
     },
   };
   if (id === 'city') operations(tools, item);
-  else if (id === 'shore') shorePanel(tools);
+  else if (id === 'goals') goalsPanel(tools);
+  else if (id === 'map') {
+    const sheet = element(host, 'canvas', 'city-map', '');
+    sheet.setAttribute('role', 'img');
+    sheet.setAttribute('aria-label', 'Plan of your cafés and districts');
+    cityMap(sheet);
+    copy(host, 'The red arrow is you. Gold dots are districts you have not visited today.');
+    button(host, 'Back to the street', close, 'wide hot');
+  } else if (id === 'shore') shorePanel(tools);
   else if (id === 'item') itemPanel(tools, item);
   else if (opening) lesson(tools, id);
   else if (training) roleLesson(tools);
@@ -386,17 +413,30 @@ export function menu(id, focus, section, item) {
       'Change',
       () => {
         p.sound = !p.sound;
+        audioOn();
         menu('pause');
       },
       'next',
     );
+    card(
+      host,
+      'Music and ambience',
+      p.sound ? volumes[musicLevel(p)] : 'Sound is off',
+      'Change',
+      () => {
+        p.music = (musicLevel(p) + 2) % 3;
+        audioOn();
+        menu('pause');
+      },
+      'next',
+    ).id = 'musicLevel';
     button(host, 'Player guide', () => menu('help'));
     button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
 
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.18 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.19 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

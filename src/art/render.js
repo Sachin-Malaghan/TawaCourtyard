@@ -445,7 +445,13 @@ export function draw(sim, dt) {
     for (const a of sh.guests) if (a.stage !== 'washroom' || !a.outAt) walking(a, v, s, dt, []);
     for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
   }
-  if (p.shops.length) walking(sim.player, venues[0], p.shops[0], dt, p.bag);
+  const street = ui.mode === 'walk';
+  if (p.shops.length)
+    walking(street ? ui.walker : sim.player, venues[0], p.shops[0], dt, street ? [] : p.bag);
+  // Distance haze closes the horizon that only the street camera can see.
+  scene.fog.near = street ? 55 : 400;
+  scene.fog.far = street ? 175 : 500;
+  scene.fog.color.copy(scene.background);
   for (const list of models.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
   const c = sim.shifts[0]?.courier ?? { phase: 'away', x: 0 };
   visuals.rider.visible = c.phase !== 'away';
@@ -455,8 +461,8 @@ export function draw(sim, dt) {
   drawOvergrowth(visuals.world, sim);
   drawWork(visuals.world, sim);
   route(sim, drawSite(visuals.world, sim));
-  icons[0].visible = p.shops.length > 0;
-  traffic();
+  icons[0].visible = p.shops.length > 0 && !street;
+  traffic(dt);
   drawBeach(sim, dt);
   drawCity(visuals.world, sim, dt);
   const x = visuals.cameraTarget.x,

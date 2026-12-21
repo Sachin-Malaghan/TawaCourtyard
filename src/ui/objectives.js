@@ -1,4 +1,5 @@
 import { districts, activeSite, portOpen } from '../content/districts.js';
+import { club } from '../core/engagement.js';
 import { ownsCard } from '../core/rewards.js';
 import { nextLesson } from './training.js';
 import { chores, cleanupJob, clearing, workLabel } from '../content/projects.js';
@@ -376,6 +377,19 @@ export function objective(sim, s) {
             : 'Tap here to walk to the grid',
       empty ? 'Collect sales at an open restaurant.' : 'Step away to pause. Payments are saved.',
       () => walkToJob(job),
+    );
+  }
+  if (ui.mode === 'walk') {
+    const left = p.city.leads.length - club(p).seen.length;
+    return instruction(
+      'Street view',
+      left > 0
+        ? 'Visit ' + left + ' more district' + (left > 1 ? 's' : '')
+        : 'All districts visited today',
+      'Follow the gold dots on the map. Tap here to return to your café.',
+      follow,
+      null,
+      'Return',
     );
   }
   if (['shore', 'resort'].includes(ui.mode))

@@ -68,7 +68,8 @@ const { chromium } = require('playwright'),
     await stage(0);
     await p.waitForTimeout(1400);
     await shot('Foundation');
-    await tap('help');
+    await tap('pause');
+    await btn('Player guide');
     assert.equal(await p.locator('.milestone').count(), 3);
     await shot('Guide');
     await tap('dismiss');
@@ -125,7 +126,8 @@ const { chromium } = require('playwright'),
     await tap('dismiss');
     await p.locator('.action-arrow').waitFor();
     assert.equal(await p.locator('.add-pin').count(), 0);
-    await tap('help');
+    await tap('pause');
+    await btn('Player guide');
     assert.match(await p.locator('#content').innerText(), /guests will wait/);
     await tap('dismiss');
     await shot('Solo-shift');

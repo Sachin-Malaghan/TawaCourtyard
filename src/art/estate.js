@@ -68,8 +68,8 @@ export function building(parent, p, v) {
 }
 export function grounds(parent) {
   const root = group(parent);
-  box(root, 0x77a373, 0, -0.648, 13, 400, 0.4, 300);
-  box(root, 0xd7c9ab, 0, -0.228, 16, 80, 0.36, 50);
+  box(root, 0x7cc85a, 0, -0.648, 13, 400, 0.4, 300);
+  box(root, 0xf0dcae, 0, -0.228, 16, 80, 0.36, 50);
 
   for (let i = -40; i <= 40; i++) {
     for (let z of [13.98, 18.02]) box(root, 0xb6a588, i * 2, -0.039, z, 0.017, 0.016, 2.01);
@@ -78,8 +78,8 @@ export function grounds(parent) {
     for (let j = 0; j < 12; j++) {
       let z = j * 4.13 - 6;
       cyl(root, wood, x, 0.97, z, 0.27, 2.1);
-      oval(root, 0x235649, x, 2.89, z, 1.62, 1.87, 1.6);
-      oval(root, 0x46845a, x - 0.3, 3.61, z, 1.33, 1.28);
+      oval(root, 0x2a8a4e, x, 2.89, z, 1.62, 1.87, 1.6);
+      oval(root, 0x62bd4e, x - 0.3, 3.61, z, 1.33, 1.28);
       shadow(root, x, z, 5, 4);
     }
   for (let x of [-26, 0, 26]) {

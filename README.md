@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.18
+# Tawa Courtyard · offline preview 0.19
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -16,7 +16,11 @@ Start with [src/main.js](src/main.js) and [the game modules](src/). The [Android
 
 Stars (✦) are points earned in play. Starting land and all purchases use Stars. There are no real-money purchases.
 
-* Twist two fingers to orbit while pinching to zoom. Tap ↻ for a 30° turn. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
+* The map in the top right corner shows your cafés, building work (orange), VIP guests (purple) and the city. Tap a place to go there.
+* **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No Stars are earned while the game is closed.
+* Cafés, CEOs and districts raise your city through seven ranks. At rank 5, **Harbour City**, **Walk** opens a third-person street view. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
+* The original score and ambience are generated on the device and change between the courtyard, shore, city and night. Set the volume under **Pause → Music and ambience**.
+* Twist two fingers to orbit while pinching to zoom. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
 * Each staffed kitchen makes 3, 8 or 12 meals per full batch at kitchen levels 1, 2 and 3 when all stoves have cooks. A supply timer counts down for 8, 6 or 4 seconds at the kitchen. Upgraded four-seat tables have two diners on each side.
 * Open free gifts in **HR & skills** at 5, 14 and 28 total orders. The Manager card unlocks recruitment. Spice master cuts the restock wait by a quarter. Festival host raises VIP earnings by 10%.
 * Beach walkers arrive from the beginning. Guests relax beside the reflecting pool. After three orders, **Expand → City operations** shows the handoff goals, project prices and cargo desk.
@@ -47,7 +51,7 @@ You start serving with one table, one cook and ✦0 in your wallet. The cook pre
 3. After five orders, tap **HR & skills → Open gift · Manager**, then hire Asha at the staff office. Each restaurant has its own manager to recruit. Managers direct staff to supply counters, serve tables, clear plates and pack deliveries. Tap **Team** or a worker to inspect current assignments and follow workers. The player can assign Mina directly before the first manager starts.
 4. **HR & skills** offers a company course after two orders. After nine orders, hire an HR officer for training and extra recruitment. Training improves movement and carrying capacity. Additional floor staff slots unlock after 5, 9, 37 and 61 orders. With all hires each venue can employ five floor staff and up to three kitchen cooks, plus office staff.
 5. Tap a built table, stove or counter for its level, next design, price and duration. Tap a dotted rectangle to build another table. **Build** also lists the selected restaurant’s projects. Each grid mirrors the restaurant’s own seating positions, cooking stations and counters. Table levels add seats up to four. Stoves and billing counters have three physical stations each. Use **Inspect restaurant** to see the whole design. Select a project to walk to its grid. Each added stove needs a separate cook. Pause an upgrade with **?** and select it again later to resume. **Interior** upgrades the décor and wash station. After 48 orders a courier arrives on the service lane at Tawa House. Upgrade that venue's delivery desk from Kitchen.
-6. **Land** zooms out to the live property. Drag to pan, tap an open restaurant to check its reputation and décor level, then choose **Upgrade interior**, **View restaurant** or **Walk here**. **Follow** returns to the player. Pinch, the + and − buttons and the mouse wheel adjust zoom. Drag to walk, tap a destination or use WASD or arrow keys.
+6. **Land** zooms out to the live property. Drag to pan, tap an open restaurant to check its reputation and décor level, then choose **Upgrade interior**, **View restaurant** or **Walk here**. **Follow** returns to the player. Pinch or use the mouse wheel to zoom. Drag to walk, tap a destination or use WASD or arrow keys.
 
 [First purchase](Land-purchase.png) · [Cleared foundation](Foundation.png) · [Owner service](Solo-shift.png) · [Stocking](Stock-counter.png) · [Serving](Serve-guest.png) · [Hiring the first server](Earned-helper.png) · [First shift with Mina](First-shift.png)
 

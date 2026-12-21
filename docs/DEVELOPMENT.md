@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.18 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.19 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -58,3 +58,13 @@ Keep [districts](../src/content/districts.js) separate from restaurant IDs. The 
 [Free gifts](../src/core/rewards.js) use order thresholds and the saved cards array. Previous managers grant eligibility. [Kitchen batches](../src/sim/batches.js) track batchUsed and refill on each shop. The clock advances in simulation time, including for offscreen shops. Use the supply-clock selector for restocking and data-marker work-0 for the first restaurant's construction.
 
 Run [city tests](../tests/city.cjs) for zero-time motion, gifts, capacity and refill recovery. Run resort tests for both seating rows and rotating views. Check the new [lighting](../src/art/ambience.js) after the static geometry bake and [burner](../src/art/burner.js) during active production. A dark or offscreen burner must never be used to infer kitchen state.
+
+## Goals, city ranks and the street view
+
+[Engagement content](../src/content/engagement.js) holds ranks, medal tiers and the unlock number `streetRank`. [Engagement rules](../src/core/engagement.js) keep state in `progress.club`. Goals compare a saved starting count with counters that already exist, so older saves need no migration. The calendar date only picks the next set. It must never pay for closed time, remove a stamp or deal twice when the clock moves back.
+
+The street view is the first step toward the planned third-person game. [stroll.js](../src/sim/stroll.js) owns a separate walker, building footprints, doorsteps and traffic that yields. The simulation player stays at the cafés, so staff routes never depend on this mode. Footprints must match [districts.js](../src/art/districts.js) when a building moves. [street.js](../src/ui/street.js) handles the two-thumb controls. [minimap.js](../src/ui/minimap.js) draws the corner map, the turning street map, the compass and the full plan. To open the third-person game earlier or later, change `streetRank`. To make it the main mode, call `stroll` from the rank-up event in main.js.
+
+[music.js](../src/art/music.js) schedules the score half a second ahead and changes place on a bar line. It stops when the app is suspended. [Game.java](../android/Game.java) pads a container around the WebView for the system bars, because WebView ignores its own padding.
+
+Run [engagement tests](../tests/engagement.cjs) for goals, stamps, medals, ranks, reachable doorsteps and yielding cars. Run [engagement touch tests](../tests/engagement-view.cjs) for overlap of the controls on six screen sizes. Set `GPU=1` to run it on real graphics hardware.

@@ -15,6 +15,8 @@ const paths = {
   table: 'M3 9h18v4H3zM6 13v7m12-7v7M7 6h10',
   kitchen: 'M2 13h18l-3 7H6zM6 10q3-2 0-4m6 3q3-3 0-6m6 7q3-2 0-4',
   next: 'M5 12h14m-6-6 6 6-6 6',
+  goals: 'M12 3l2.7 5.6 6.1.8-4.5 4.2 1.1 6.1L12 16.8 6.6 19.7l1.1-6.1L3.2 9.4l6.1-.8z',
+  walk: 'M14 4a2 2 0 1 1-4 0 2 2 0 0 1 4 0M12 8v6l3 7M12 14l-4 7M7 12l5-4 4 4h2',
   check: 'M4 12l5 6L21 5',
 };
 export const icon = (id) =>
@@ -30,6 +32,33 @@ export function html(id, s) {
   if (el.dataset.html !== s) {
     el.dataset.html = s;
     el.innerHTML = s;
+  }
+}
+// Stars fly to the wallet. The layer is decorative and removes itself.
+export function burst(n = 12) {
+  if (matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const to = $('#balance').getBoundingClientRect(),
+    tx = to.left + to.width / 2,
+    ty = to.top + to.height / 2;
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('i');
+    e.className = 'spark';
+    e.textContent = '✦';
+    e.style.color = ['#ffd23e', '#ff7a59', '#37e0c4', '#fff3b8'][i % 4];
+    document.body.append(e);
+    const a = i * 2.4,
+      r = 50 + (i % 5) * 22,
+      x = innerWidth / 2,
+      y = innerHeight * 0.52;
+    const at = (u, v, s) => 'translate(' + u + 'px,' + v + 'px) scale(' + s + ')';
+    e.animate(
+      [
+        { transform: at(x, y, 0.3), opacity: 0 },
+        { transform: at(x + Math.cos(a) * r, y + Math.sin(a) * r, 1.5), opacity: 1, offset: 0.42 },
+        { transform: at(tx, ty, 0.6), opacity: 0.9 },
+      ],
+      { duration: 780 + (i % 6) * 70, easing: 'cubic-bezier(.3,.7,.4,1)' },
+    ).onfinish = () => e.remove();
   }
 }
 let timeout;

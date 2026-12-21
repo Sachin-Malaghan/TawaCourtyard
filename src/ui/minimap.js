@@ -1,0 +1,210 @@
+import { $ } from '../art/engine.js';
+import { runtime as state, interfaceState as ui, visuals as view } from '../core/session.js';
+import { venues } from '../content/venues.js';
+import { districts, cafeCount } from '../content/districts.js';
+import { isOpen } from '../content/opening.js';
+import { club } from '../core/engagement.js';
+import { doorstep } from '../sim/stroll.js';
+import { visit, target, overview, menu } from './menus.js';
+
+const small = 132;
+let ctx, cam, size, dial;
+const hex = (n) => '#' + n.toString(16).padStart(6, '0');
+// The map frames the property first and widens once there is a city to visit.
+function frame(p) {
+  const grown = cafeCount(p) > 0 || p.city.built > 0;
+  if (ui.mode === 'walk') return { x: ui.walker.x, z: ui.walker.z, span: 62, turn: view.angle || 0 };
+  if (ui.mode === 'city' || (grown && ui.mode === 'land')) return { x: -7, z: 44, span: 146, turn: 0 };
+  return { x: 0, z: 17, span: 84, turn: 0 };
+}
+const px = (x) => ((x - cam.x) / cam.span + 0.5) * size;
+const pz = (z) => ((z - cam.z) / cam.span + 0.5) * size;
+const len = (n) => (n / cam.span) * size;
+function rect(color, x, z, w, d, r = 2) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.roundRect(px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
+  ctx.fill();
+}
+function dot(color, x, z, r, ring = '#fff8df') {
+  ctx.beginPath();
+  ctx.arc(px(x), pz(z), r, 0, 7);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.lineWidth = 1.6;
+  ctx.strokeStyle = ring;
+  ctx.stroke();
+}
+const sites = districts.map((d, i) =>
+  i === 5
+    ? { title: d.title, x: 0, z: 105, w: 60, h: 14 }
+    : { title: d.title, x: d.x, z: d.z, w: i === 2 ? 28 : 15, h: i === 2 ? 16 : 12 },
+);
+const tints = ['#ff8a5c', '#ffb92e', '#1f9fe0', '#3f6fe0', '#16b8a6', '#8f6bea'];
+function paint(sim, labels) {
+  const p = sim.p,
+    c = p.city;
+  ctx.save();
+  ctx.clearRect(0, 0, size, size);
+  // The street map turns with the camera, so ahead is always up.
+  ctx.translate(size / 2, size / 2);
+  ctx.rotate(cam.turn);
+  ctx.translate(-size / 2, -size / 2);
+  rect('#8ed45a', cam.x, cam.z, cam.span * 1.6, cam.span * 1.6, 0);
+  rect('#2cc3e6', 0, -70, 400, 99, 0);
+  rect('#ffdc93', 0, -15, 164, 13, 0);
+  rect('#f3dfb4', 0, 16, 80, 50, 0);
+  rect('#4b5872', 0, 45.5, 150, 7, 0);
+  for (const z of [55, 73, 91]) rect('#4b5872', 0, z, 107, 4, 0);
+  for (const x of [-52, -31.5, -10.5, 10.5, 31.5]) rect('#4b5872', x, 73, 4, 40, 0);
+  for (const v of venues) {
+    const s = p.shops[v.id];
+    rect(s ? hex(v.accent) : '#a8c493', v.x, v.z, 22, 19, 3);
+    if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
+  }
+  sites.forEach((d, i) => rect(i < c.built ? tints[i] : '#bcd9a4', d.x, d.z, d.w, d.h, 3));
+  if (cafeCount(p)) rect('#0f8f83', 0, 82, 15, 12, 3);
+  for (const s of p.shops) {
+    const v = venues[s.id];
+    if (s.work) dot('#ff7a2f', v.x + 7, v.z + 5, 3.4);
+    if (sim.shifts[s.id]?.guests.some((g) => g.vip && !['leave', 'washroom'].includes(g.stage)))
+      dot('#b43bd6', v.x - 7, v.z + 5, 3.4);
+  }
+  const walk = ui.mode === 'walk';
+  if (walk)
+    for (let i = 0; i < c.leads.length; i++)
+      if (!club(p).seen.includes(i)) dot('#ffd23e', doorstep(i).x, doorstep(i).z, 4.6, '#7b3d00');
+  if (labels) {
+    ctx.font = '800 10px system-ui';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = '#073442';
+    ctx.fillStyle = '#fff6e1';
+    const named = [
+      ...venues.filter((v) => p.shops[v.id]).map((v) => [v.name, v.x, v.z + 2]),
+      ...sites.map((d) => [d.title, Math.max(d.x, -48), d.z + 1]),
+    ];
+    for (const [name, x, z] of named) {
+      ctx.strokeText(name, px(x), pz(z));
+      ctx.fillText(name, px(x), pz(z));
+    }
+  }
+  if (ui.mode !== 'follow' && !walk) {
+    const r = len(Math.min(view.radius * 0.42, 40));
+    ctx.strokeStyle = '#ffffffd9';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(px(view.cameraTarget.x) - r / 2, pz(view.cameraTarget.y) - r / 2, r, r);
+  }
+  const me = walk ? ui.walker : sim.player;
+  ctx.translate(px(me.x), pz(me.z));
+  ctx.rotate(-me.angle);
+  ctx.beginPath();
+  ctx.moveTo(0, 8);
+  ctx.lineTo(5.6, -5);
+  ctx.lineTo(0, -2.2);
+  ctx.lineTo(-5.6, -5);
+  ctx.closePath();
+  ctx.fillStyle = '#ff3d55';
+  ctx.fill();
+  ctx.lineWidth = 1.7;
+  ctx.strokeStyle = '#fff';
+  ctx.stroke();
+  ctx.restore();
+}
+function sheet(c, n) {
+  c.width = c.height = n * 2;
+  const context = c.getContext('2d');
+  context.scale(2, 2);
+  return context;
+}
+let corner;
+export function drawMinimap(sim) {
+  const el = $('#minimap'),
+    p = sim.p;
+  const show = !!p.shops.length && isOpen(p.shops[0]);
+  el.hidden = !show;
+  if (!show) return;
+  corner ??= sheet($('#mapView'), small);
+  ctx = corner;
+  size = small;
+  cam = frame(p);
+  paint(sim, false);
+  if (ui.mode === 'walk') compass(p);
+}
+// A north-up plan of the whole city for the map panel.
+export function cityMap(canvas) {
+  ctx = sheet(canvas, 400);
+  size = 400;
+  cam = { x: -7, z: 44, span: 148, turn: 0 };
+  paint(state.sim, true);
+}
+const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+const around = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+// Bearings slide along the strip. Gold marks lead to districts not yet visited.
+function compass(p) {
+  const c = $('#compass'),
+    w = c.clientWidth,
+    h = 34;
+  if (!w) return;
+  if (c.width !== w * 2) {
+    c.width = w * 2;
+    c.height = h * 2;
+  }
+  dial = c.getContext('2d');
+  dial.setTransform(2, 0, 0, 2, 0, 0);
+  dial.clearRect(0, 0, w, h);
+  const heading = -(view.angle || 0),
+    scale = w / 2.5;
+  dial.textAlign = 'center';
+  dial.fillStyle = '#fff6e1';
+  for (let i = 0; i < 24; i++) {
+    const x = w / 2 + around((i * Math.PI) / 12 - heading) * scale;
+    if (x < 6 || x > w - 6) continue;
+    if (i % 3 === 0) {
+      dial.font = (i % 6 ? '700 10px' : '900 14px') + ' system-ui';
+      dial.fillText(points[i / 3], x, 15);
+    } else dial.fillRect(x - 0.75, 7, 1.5, 7);
+  }
+  for (let i = 0; i < p.city.leads.length; i++) {
+    if (club(p).seen.includes(i)) continue;
+    const d = doorstep(i),
+      dx = d.x - ui.walker.x,
+      dz = d.z - ui.walker.z;
+    const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale;
+    if (x < 8 || x > w - 8) continue;
+    dial.fillStyle = '#ffd23e';
+    dial.font = '900 12px system-ui';
+    dial.fillText('◆', x, 29);
+  }
+  dial.fillStyle = '#ff5a6d';
+  dial.beginPath();
+  dial.moveTo(w / 2 - 5, 0);
+  dial.lineTo(w / 2 + 5, 0);
+  dial.lineTo(w / 2, 6);
+  dial.fill();
+}
+// A tap travels to the café, district or view under the finger.
+export function wireMinimap() {
+  $('#minimap').onclick = (e) => {
+    if (!cam) return;
+    if (ui.mode === 'walk') return menu('map');
+    const p = state.sim.p,
+      b = $('#mapView').getBoundingClientRect();
+    // Keyboard activation has no position. Open the property view instead.
+    if (!e.clientX && !e.clientY) return overview();
+    cam = frame(p);
+    const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x,
+      z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
+    if (z > 48 || (x < -40 && z < -8)) {
+      if (!cafeCount(p) && !p.city.built) return overview();
+      const site = z > 48 ? -1 : 2;
+      return target(site === 2 ? { x: -55, z: -21, site } : { x, z: Math.max(60, z), site }, 'city');
+    }
+    if (z < -9) return menu('shore', 0);
+    const v = venues.reduce((a, o) =>
+      Math.hypot(o.x - x, o.z - z) < Math.hypot(a.x - x, a.z - z) ? o : a,
+    );
+    if (p.shops[v.id]) visit(v.id);
+    else overview();
+  };
+}
