@@ -258,6 +258,11 @@ nav button:active svg{transform:translateY(-3px) scale(1.12)}
 #run svg{width:28px;height:28px}
 #street #enter{right:16px;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 146px);min-height:50px;border-radius:16px}
 #leave{right:12px;top:calc(max(12px,env(safe-area-inset-top)) + 204px)}
+.testing :is(#hud,#street,#markers,#notice){display:none!important}.testing canvas{pointer-events:none}
+#bench{position:absolute;left:12px;right:12px;top:max(12px,env(safe-area-inset-top));display:flex;align-items:center;justify-content:space-between;gap:10px;background:#073442e8;border-radius:16px;padding:8px 8px 8px 16px;z-index:9}#bench[hidden]{display:none}#bench button{margin:0}
+table.bench{width:100%;border-collapse:collapse;margin:10px 0;font-size:13px;font-variant-numeric:tabular-nums}.bench :is(th,td){text-align:right;padding:6px 4px;border-bottom:1px solid #ffffff2e}.bench :is(th,td):first-child{text-align:left}.bench th{font-size:11px;opacity:.8}
+.bench-pass{color:#8df0a0}.bench-fail{color:#ffb08a}
+.rides{margin-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:8px}.rides button{margin:0;min-width:0}
 .street #notice{top:calc(max(12px,env(safe-area-inset-top)) + 256px)}
 .city-map{display:block;width:100%;aspect-ratio:1;border-radius:16px;border:3px solid #ffd45e}
 @media(min-width:650px){#compass{left:50%;transform:translateX(-50%);top:18px;width:300px}#streetTask{left:50%;transform:translateX(-50%);top:58px}.street #minimap{top:14px;right:18px;width:140px;height:140px}#leave{top:164px;right:18px}}
@@ -277,6 +282,7 @@ nav button:active svg{transform:translateY(-3px) scale(1.12)}
 <div id="joystick" hidden><div id="knob"></div></div>
 </div>
 <div id="street" hidden><canvas id="compass" aria-hidden="true"></canvas><small id="streetTask"></small><div id="pad"><i id="padKnob"></i></div><button id="enter" class="hot" hidden></button><button id="run"></button><button id="leave"></button></div>
+<div id="bench" hidden><b id="benchText" role="status"></b><button id="benchStop"></button></div>
 <div id="veil" hidden><section class="panel" role="dialog" aria-labelledby="heading"><div class="line"><div><small id="subtitle"></small><h2 id="heading"></h2></div><button id="dismiss" aria-label="Close"></button></div><div id="content"></div></section></div>
 <button id="completion" hidden title="Return to previous view"><span id="resultMark"></span><span role="status" aria-live="polite"><strong id="resultTitle"></strong><span id="resultDetail"></span></span><span id="resultSkip" aria-hidden="true"></span></button>
 <div id="notice"></div>

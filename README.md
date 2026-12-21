@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.24
+# Tawa Courtyard · offline preview 0.25
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -18,7 +18,7 @@ Rupees (₹) are game money earned in play. Starting land and all purchases use 
 
 * The map in the top right corner shows your cafés, building work (orange), VIP guests (purple) and the city. Tap a place to go there.
 * **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No money is earned while the game is closed.
-* Cafés, CEOs and districts raise your city through seven ranks. At rank 2, **Walk** opens a third-person street view, and every road, pavement, lawn and plaza of the town is open to you. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
+* Cafés, CEOs and districts raise your city through seven ranks. At rank 2, **Walk** opens a third-person street view, and every road, pavement, lawn and plaza of the town is open to you. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. For longer trips tap the map and choose a place: a free auto-rickshaw drives you there, and **Arrive now** skips the ride. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
 * The game plays environment sound only: café chatter, waves, birds, traffic and crickets at night. A crowd cheers when you finish a build, claim a reward or reach a level or rank. Sounds fade as you move away from the sea, the cafés and the roads. Set the volume under **Pause → Environment sound**, and people, sea, traffic, birds and cheers one by one under **Pause → Sound levels**.
 * Twist two fingers to orbit while pinching to zoom. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
 * Each staffed kitchen makes 3, 8 or 12 meals per full batch at kitchen levels 1, 2 and 3 when all stoves have cooks. A supply timer counts down for 8, 6 or 4 seconds at the kitchen. Upgraded four-seat tables have two diners on each side.
@@ -93,7 +93,7 @@ Open **Expand → City operations** or use **Pause → City operations** during 
 
 A CEO appointment lasts for the rest of the save. In a café, Sales adds 15% to new order and courier receipts. Logistics adds 5% and counts each served order twice toward packing. Both send these receipts directly to the wallet. Other sales and district income use **Collect**. You retain hiring and spending decisions. At the final café, complete 60 orders and reach interior rank 3 to appoint your last café CEO.
 
-The town grows outwards from a fountain on a central circus. Wide boulevards meet there, smaller streets run between the blocks, and pavements are five metres wide. Fountain Square opens Harbour Homes and Corner Café. Banyan Park, Rooftop Café, the cricket maidan, Starlight Cinema, the food truck yard and the Grand Hotel with its Sky Lounge follow as their neighbours are built. One crew builds one place at a time, and each place pays every 30 seconds. Tap a block to see what it needs. In the street view, stand at the gold doors of Rooftop Café or the Grand Hotel and take the lift up.
+The town grows outwards from a fountain on a central circus. Wide boulevards meet there, smaller streets run between the blocks, and pavements are five metres wide. Everything is in real sizes: one unit is one metre, a floor is 3.2 metres, a block 64 by 60 metres and the tallest tower has 18 floors. Fountain Square opens Harbour Homes and Corner Café. Banyan Park, Rooftop Café, the cricket maidan, Starlight Cinema, the food truck yard and the Grand Hotel with its Sky Lounge follow as their neighbours are built. One crew builds one place at a time, and each place pays every 30 seconds. Tap a block to see what it needs. In the street view, stand at the gold doors of Rooftop Café or the Grand Hotel and take the lift up.
 
 Build each district in sequence. After each purchase choose a district CEO to activate the business and enable the next project. District Sales raises that business’s income by 25%. Each Logistics CEO contributes one extra packed crate every 30 seconds after the market opens.
 
@@ -145,13 +145,15 @@ Tap **Build** for the current café level. Every 18 orders earns a level. The th
 
 ## Traffic and persistence
 
-The road along the south edge has rounded sedans, taxis and city buses. The wheels turn with the distance travelled. [Street view](Street.png) · [Vehicle details](Street-close.png)
+The road along the south edge has cars, taxis, auto-rickshaws, scooters and ten-metre city buses. The wheels turn with the distance travelled. [Street view](Street.png) · [Vehicle details](Street-close.png)
 
 Demand increases with the number of tables and company progress. Up to three guests can line up along the promenade. The first eligible guest reserves one chair at a clean table. Arrivals use the right aisle, cross a dining row and leave via the left aisle. Merging guests wait for clearance and reserve the junction while turning. Workers step aside if blocking the line. The player walks freely through staff and guests, and only walls, furniture and building work stop them. Movement tests cover sample layouts and obstructions. They cannot guarantee every possible traffic pattern. Carrying poses, clothing and crockery can overlap visually.
 
 CEO choices, city projects, inventory, voyages, cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. There are no earnings while away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Master key · Tester controls → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ₹100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
 
 ## Testing and rebuilding
+
+**Pause → Master key · Tester controls → City speed test** shows a separate city of 40 blocks for about 35 seconds and then reports frames per second, draw calls and triangles for three views. It does not touch your progress.
 
 **Pause → Master key · Tester controls → Start test mode** creates a temporary copy. Enable free purchases, add money, load a level, test courier pickup or choose **Full team and property**. Loading a scenario replaces the temporary layout. Use **Test → Return to normal save** or reload to discard test changes.
 
@@ -164,7 +166,7 @@ npx playwright install chromium
 npm test
 ```
 
-The tests cover city handoffs, shipping, inventory caps, project milestones, first-plot cleanup, patient tutorial guests, vehicle spacing and rolling wheels, plot boundaries, touch selection of tables, queues, VIP sales, personal service, camera targets, queued completions, touch dismissal, cleanup, timed construction, role assignments, partial payments, normal progression, hiring, venue access, table upgrades, deliveries, legacy save conversion, simulated traffic under obstruction, and a touch browser session. The suite verifies three solo orders for each of 36 starting table positions and clear payment positions for all 180 pairs of first and second tables. The stress test uses five time steps and two staffing configurations with 480 simulated seconds each.
+The tests cover city handoffs, shipping, inventory caps, project milestones, first-plot cleanup, patient tutorial guests, vehicle spacing and rolling wheels, plot boundaries, touch selection of tables, queues, VIP sales, personal service, camera targets, queued completions, touch dismissal, cleanup, timed construction, role assignments, partial payments, normal progression, hiring, venue access, table upgrades, deliveries, legacy save conversion, simulated traffic under obstruction, real sizes, rickshaw rides between every pair of stops, and a touch browser session. The suite verifies three solo orders for each of 36 starting table positions and clear payment positions for all 180 pairs of first and second tables. The stress test uses five time steps and two staffing configurations with 480 simulated seconds each.
 
 To package the browser build on Windows, substitute the paths to your installed Android SDK and JDK.
 

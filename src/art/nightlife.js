@@ -6,7 +6,7 @@ import { person } from './people.js';
 const lanes = [
   { z: [-10.12, -11.21], half: 40, count: 14 },
   { z: [40.9, 54.6], half: 42, count: 16 },
-  { z: [85.5, 106.5, 137.5, 183.5], half: 92, count: 20, city: true },
+  { z: [109.5, 130.5, 185.5, 255.5], half: 142, count: 20, city: true },
 ];
 const pace = 1.43;
 let crowd = null,

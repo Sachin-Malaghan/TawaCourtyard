@@ -61,8 +61,8 @@ function streetCamera(sim, dt) {
     ct.x = w.x;
     ct.y = w.z;
   }
-  if (Math.hypot(...axes()) && sim.time - (view.lookedAt ?? -9) > 1.4)
-    view.angle += Math.sin(w.angle + Math.PI - view.angle) * w.gait * dt * 1.2;
+  if ((w.ride || Math.hypot(...axes())) && sim.time - (view.lookedAt ?? -9) > 1.4)
+    view.angle += Math.sin(w.angle + Math.PI - view.angle) * (w.ride ? 1.7 : w.gait) * dt * 1.2;
   const k = 1 - Math.exp(-dt * 14);
   ct.x += (w.x - ct.x) * k;
   ct.y += (w.z - ct.y) * k;
@@ -144,7 +144,7 @@ export function cameraStep(sim, dt) {
     pick = (whole, port, airport, other) =>
       at === 2 ? port : at === -1 ? whole : at === 5 ? airport : other;
   const width = {
-    city: pick(Math.min(150, 165 * a), 29, 98, 40),
+    city: pick(Math.min(225, 245 * a), 29, 98, 64),
     shore: Math.min(72, 52 * a),
     resort: 17,
     survey: 27,
@@ -157,7 +157,7 @@ export function cameraStep(sim, dt) {
     follow: 14.4,
   }[ui.mode];
   const height = {
-    city: pick(128, 27, 66, 46),
+    city: pick(190, 27, 66, 70),
     shore: 29,
     resort: 18,
     survey: 30,
@@ -304,7 +304,7 @@ function tap(x, y) {
               Math.abs(grounds[k].z - pos.z) < blockSize.d / 2 + 2,
           );
     const i =
-      pos.z > 198 && Math.abs(pos.x) < 80 ? 5 : districts.findIndex((d) => d.ground && d.ground === key);
+      pos.z > 270 && Math.abs(pos.x) < 80 ? 5 : districts.findIndex((d) => d.ground && d.ground === key);
     if (pos.x < -40 && pos.z < -9) open(portOpen(c) ? 'trade' : c.built <= 2 ? 'site-2' : undefined);
     else if (key in places) open('place-' + key);
     else if (i >= c.built) open('site-' + i);
@@ -482,8 +482,8 @@ export function wireCamera() {
         dz = (prev.z - point.z) * f;
       const city = ui.mode === 'city',
         pt = city ? ui.tracked : ui.pan;
-      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -100 : -38, city ? 100 : 38);
-      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 225 : 66);
+      pt.x = T.MathUtils.clamp(pt.x + dx * c + dz * s, city ? -150 : -38, city ? 150 : 38);
+      pt.z = T.MathUtils.clamp(pt.z + dz * c - dx * s, city ? -35 : -18, city ? 300 : 66);
       if (city) pt.site = pt.z < -10 && pt.x < -40 ? 2 : pt.site === 2 ? -1 : pt.site;
     } else {
       if (!['follow', 'walk'].includes(ui.mode)) follow();

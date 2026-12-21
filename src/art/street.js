@@ -30,15 +30,15 @@ export function highStreet(root) {
   box(p, asphalt, 0, -0.21, mid, long, 0.13, highRoad.half * 2);
   // The café side has its own pavement. The first town blocks bring the other.
   box(p, 0xbcc5bd, 0, -0.133, z + 1.35, long, 0.22, 2.7);
-  for (let j = -84; j <= 84; j++) {
+  for (let j = -124; j <= 124; j++) {
     box(p, j % 2 ? 0xf2b23e : 0x273440, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
     if (Math.abs(j) < 48) box(p, 0x9dafa9, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);
   }
   for (const side of [-1, 1])
     box(p, 0xf9ecd3, 0, -0.133, mid + side * (highRoad.half - 0.4), long, 0.014, 0.09);
-  for (let j = -34; j <= 34; j++) box(p, cream, j * 3, -0.129, mid, 1.6, 0.018, 0.13);
+  for (let j = -51; j <= 51; j++) box(p, cream, j * 3, -0.129, mid, 1.6, 0.018, 0.13);
   // One crossing in front of each road into the town.
-  for (const x of [-52, 0, 52])
+  for (const x of [-77, 0, 77])
     for (let k = -3; k <= 3; k++) box(p, 0xf7f4de, x, -0.122, mid + k * 1.36, 3, 0.016, 0.66);
   for (let x of [-14, -7.2, 1.2, 8.3, 15]) {
     cyl(p, dark, x, 1.76, far - 0.5, 0.07, 3.55);
@@ -47,8 +47,8 @@ export function highStreet(root) {
   }
 }
 
-const vehiclesPerLane = 14;
-const spacing = 14.9;
+const vehiclesPerLane = 18;
+const spacing = 17.3;
 const lanes = [highRoad.z - 2.5, highRoad.z + 2.5];
 export function setupTraffic() {
   visuals.world.cars = [];
@@ -61,7 +61,7 @@ export function setupTraffic() {
         lane,
         dir: lane ? -1 : 1,
         delay: 0,
-        half: model.coach ? 3.9 : 2.2,
+        half: model.half,
         speed: lane ? 6.1 : 7.4,
         offset: i * spacing + lane * 4 + (i % 3) * 0.89,
       });
@@ -82,9 +82,14 @@ export function traffic(dt = 0) {
       (ui.mode === 'walk' ? 90 : Math.max(22, visuals.radius * camera.aspect * 0.65 + 5));
     g.position.set(x, -0.135, lanes[lane]);
     if (!g.visible) continue;
+    car.detail(nearView(x, lanes[lane]));
     for (const pair of axles) pair.rotation.z = -distance / radius;
   }
 }
+// Full vehicle models are only worth drawing close to the camera.
+export const nearView = (x, z) =>
+  Math.hypot(x - visuals.cameraTarget.x, z - visuals.cameraTarget.y) <
+  (ui.mode === 'walk' ? 34 : visuals.radius < 62 ? 60 : -1);
 export function deliveryVan() {
   visuals.rider = group(visuals.world);
   let p = group(visuals.rider);

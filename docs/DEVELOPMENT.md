@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.24 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.25 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -98,6 +98,10 @@ A café keeps its first job in `work` and further jobs in `more`, so older saves
 [harbour.js](../src/art/harbour.js) draws the kiosk, pier, boats, floating restaurant, lighthouse and the buoys around free plots. A model is made when first needed. `coastAfter` in [expansion.js](../src/content/expansion.js) sets the order, `resortRates` the income, and `overWater` in [grid.js](../src/sim/grid.js) the walkable decks. Beach designs are original. Do not copy art from other games.
 
 [town.js](../src/content/town.js) is the town plan in metres: circus, boulevards, streets, blocks, buildings, places for sale and car routes. [town.js in art](../src/art/town.js) draws it. A place lists its neighbours in `after`, its price, building time, income and the CEOs it needs. To grow the town, add a column or row, put new ground on it, and add an entry to `places` with a drawing in `draw`. Cafés on a roof only need a `roof` box. `placeLock` and `buildPlace` own the rules, and `placeNeeds` lists them for the player. Run [town tests](../tests/town.cjs) after any change. They walk to every door, ride the lifts and check that car routes never meet.
+
+[CITY-SCOPE.md](CITY-SCOPE.md) holds the scale table for every model. [buildings.js](../src/art/buildings.js) is the building kit: one entry of `[x, z, width, depth, floors, colour, glass]` in the town plan gives both the drawing and the walls, in three detail levels. [vehicles.js](../src/art/vehicles.js) has a full and a simple model of each vehicle. `rideRoute` in the town plan finds the way for a rickshaw along the road grid, and `beginRide`, `endRide` and `pace` in [stroll.js](../src/sim/stroll.js) run it. Run [scale tests](../tests/scale.cjs) after changing roads, buildings or stops.
+
+[bench.js](../src/art/bench.js) is the 40-block speed test. It has its own scene and draws every building, tree and vehicle type as instances. The main loop hands over to it completely, so nothing in the game moves or saves. It is the pattern for the next city: the town in the game still draws one merged model for each block and costs far more.
 
 `follow` and `stroll` in [menus.js](../src/ui/menus.js) hand the owner's position between the property player and `ui.walker`. `ui.away` is true while the owner is out. Never start a view from a fixed point. Buttons used beside the stick must act on `pointerup`, because phones send no click for a second finger. A car beside the owner drives on, so it cannot block a crossing. Sound levels come from `hear` in [audio.js](../src/art/audio.js). Run [roaming tests](../tests/roam.cjs).
 

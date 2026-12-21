@@ -1,4 +1,4 @@
-import { centre, grounds, places, placeBuilt, placeIncome } from './town.js';
+import { airport, centre, grounds, places, placeBuilt, placeIncome } from './town.js';
 // Project order is also the stable index used by the operations ledger.
 export const office = { title: 'Founder’s office', x: grounds.office.x, z: grounds.office.z };
 export const districts = [
@@ -58,8 +58,8 @@ export const districts = [
   },
   {
     title: 'Bay Airport',
-    x: 0,
-    z: 220,
+    x: airport.x,
+    z: airport.z,
     cost: 16500,
     cafes: 6,
     trades: 6,
@@ -122,5 +122,5 @@ export const activeSite = (c) => (c.built > c.leads.length ? c.built - 1 : c.bui
 // A district by number, a town place by key, or the whole town for -1.
 export function cityCentre(id) {
   if (typeof id === 'string') return id === 'fountain' ? centre : grounds[id];
-  return districts[id] || (id === -1 ? { x: 0, z: 124 } : office);
+  return districts[id] || (id === -1 ? { x: 0, z: 160 } : office);
 }

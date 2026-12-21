@@ -17,13 +17,20 @@ let level = -1,
   average = 1 / 60,
   strained = 0,
   settling = 4;
+export const currentLevel = () => Math.max(0, level);
 export const quality = () => levels[Math.max(0, level)];
 export const rate = () => Math.round(1 / average);
 // Beyond this distance people are drawn with the simple shared shapes.
 export const simple = () => visuals.radius > quality().near;
+// The speed test holds one level until it ends.
+let forced = null;
+export function forceLevel(n) {
+  forced = n;
+  applyQuality();
+}
 export function applyQuality() {
   const mode = runtime.progress?.graphics || 0,
-    next = mode ? mode - 1 : automatic;
+    next = forced ?? (mode ? mode - 1 : automatic);
   if (next === level) return;
   level = next;
   renderer.setPixelRatio(Math.min(devicePixelRatio, levels[level].ratio));

@@ -10,6 +10,7 @@ import {
   placeBuilt,
   placeDoor,
   placeKeys,
+  rideRoute,
   roofOf,
   solidsOf,
 } from '../content/town.js';
@@ -40,8 +41,7 @@ export function obstacles(p) {
   for (const key of placeKeys)
     if (key !== 'fountain' && (placeBuilt(c, key) || c.site?.key === key)) list.push(...solidsOf(key));
   if (placeBuilt(c, 'fountain')) list.push([centre.x, centre.z, 6.3]);
-  if (c.built >= 5)
-    for (let n = -7; n <= 4; n++) list.push([metroLine.x + n * metroLine.gap, metroLine.z, 0.8]);
+  if (c.built >= 5) for (const x of metroLine.pillars) list.push([x, metroLine.z, 0.8]);
   return list;
 }
 // The kitchen wall of each open café hides the owner, so the camera stays in
@@ -74,7 +74,7 @@ function harbour(c, x, z) {
 export const doorstep = (id) => {
   if (typeof id === 'string') return placeDoor(id);
   if (id === 2) return { x: -49, z: -8 };
-  if (id === 5) return { x: -21, z: 195.6 };
+  if (id === 5) return { x: -21, z: 267.6 };
   return placeDoor(districts[id].ground);
 };
 // Cafés on top of a building have a lift from their door.
@@ -162,6 +162,45 @@ export function yieldTraffic(cars, w, dt) {
     }),
   );
 }
+// Metres a second. A little brisker than real life, so walking never drags.
+export const pace = { walk: 3, run: 7, ride: 15 };
+// Where a ride sets the owner down. Rides stay on the town roads.
+export const rideStops = {
+  home: { x: 0, z: 41 },
+  2: { x: -52, z: 40 },
+};
+const stopOf = (id) => rideStops[id] || doorstep(id);
+export function beginRide(w, id) {
+  if (w.roof) rideLift(w);
+  const way = rideRoute(w, stopOf(id));
+  if (!way) return false;
+  w.ride = { id, way, s: 0, speed: 0, waited: 0 };
+  rideTo(w, 0);
+  return true;
+}
+function rideTo(w, s) {
+  const { x, z, hx, hz } = w.ride.way.at(Math.min(s, w.ride.way.length - 0.01));
+  Object.assign(w, { x, z, angle: Math.atan2(hx, hz) });
+  Object.assign(w.ride, { s, hx, hz });
+}
+export function endRide(w) {
+  if (!w.ride) return;
+  const { x, z } = stopOf(w.ride.id);
+  Object.assign(w, { x, z, angle: 0, gait: 0, ride: null });
+}
+function rideStep(w, dt) {
+  const r = w.ride,
+    left = r.way.length - r.s,
+    ahead = r.way.at(Math.min(r.s + 6, r.way.length - 0.01)),
+    // The driver waits behind a car, but not for ever.
+    held = (w.traffic || []).some((b) => inside(b, ahead.x, ahead.z, 0.3)) && r.waited < 1.4;
+  r.waited = held ? r.waited + dt : r.speed > 9 ? 0 : r.waited;
+  const want = held ? 0 : Math.min(pace.ride, 3 + left * 0.7);
+  r.speed += (want - r.speed) * (1 - Math.exp(-dt * (held ? 6 : 1.6)));
+  w.traffic = [];
+  if (r.s + r.speed * dt >= r.way.length - 0.3) endRide(w);
+  else rideTo(w, r.s + r.speed * dt);
+}
 export function strollStep(sim, w, stick, dt) {
   const stamp = wallStamp(sim.p);
   if (w.stamp !== stamp) {
@@ -169,8 +208,11 @@ export function strollStep(sim, w, stick, dt) {
     w.walls = walls(sim);
     w.stamp = stamp;
   }
+  w.nearby = -1;
+  w.place = undefined;
+  if (w.ride) return rideStep(w, dt);
   startMotion(w);
-  const speed = w.fast ? 9.6 : 4.8;
+  const speed = w.fast ? pace.run : pace.walk;
   const dx = stick[0] * speed * dt,
     dz = stick[1] * speed * dt;
   // A car may already touch the owner. Always let them step away from it.

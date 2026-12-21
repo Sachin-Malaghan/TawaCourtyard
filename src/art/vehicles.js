@@ -51,7 +51,8 @@ const wheels = new Map();
 
 // Each axle shares a baked wheel pair. The rotation is measured in road units.
 function axle(radius, width) {
-  if (wheels.has(radius)) return wheels.get(radius);
+  const key = radius + ':' + width;
+  if (wheels.has(key)) return wheels.get(key);
   const unit = new T.Group();
   const tire = new T.LatheGeometry(
     [
@@ -101,7 +102,7 @@ function axle(radius, width) {
     }
   }
   bake(unit);
-  wheels.set(radius, unit);
+  wheels.set(key, unit);
   return unit;
 }
 
@@ -209,31 +210,147 @@ function bus(body, paint) {
   box(body, 0xffbd55, 3.358, 2.128, 0, 0.025, 0.067, 0.665).rotation.z = 0.32;
 }
 
-const models = new Map();
-export function vehicle(parent, index) {
-  const style = index % paints.length;
-  const coach = style === 2 || style === 7;
-  const radius = coach ? 0.424 : 0.342;
-  const width = coach ? 1.09 : 0.9;
-  const wheelbase = coach ? [-2.179, 2.075] : [-1.317, 1.31];
-  if (!models.has(style)) {
-    const body = new T.Group();
-    shadow(body, 0, 0, coach ? 9.6 : 5.7, coach ? 3.26 : 2.65);
-    if (coach) bus(body, paints[style]);
-    else car(body, paints[style], style === 0);
-    const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
-    for (const x of wheelbase)
-      for (const side of [-1, 1]) shape(body, arch, rubber, x, radius, side * width, 1, 1, 1);
-    bake(body);
-    models.set(style, body);
+// A three-wheeler, 2.7 metres long, with the driver in front.
+function rickshaw(body, paint) {
+  const canopy = 0xf5c518;
+  shell(body, paint, [
+    [0.3, -1.25, 1.0, 0.6, 0.2],
+    [0.42, -1.33, 1.2, 0.65, 0.26],
+    [0.78, -1.33, 1.28, 0.66, 0.3],
+    [0.92, -1.3, 1.24, 0.63, 0.3],
+  ]);
+  shell(body, canopy, [
+    [1.56, -1.3, 0.86, 0.66, 0.2],
+    [1.7, -1.24, 0.8, 0.62, 0.22],
+    [1.78, -1.05, 0.62, 0.46, 0.2],
+  ]);
+  box(body, canopy, -1.24, 1.24, 0, 0.1, 0.72, 1.16);
+  box(body, glass, 1.0, 1.24, 0, 0.05, 0.62, 1.04).rotation.z = 0.34;
+  for (const s of [-1, 1]) {
+    box(body, trim, 0.92, 1.24, s * 0.58, 0.06, 0.72, 0.06).rotation.z = 0.34;
+    box(body, trim, -0.2, 1.24, s * 0.6, 0.06, 0.7, 0.05);
+    box(body, bulb, 1.27, 0.7, s * 0.26, 0.06, 0.14, 0.16);
+    box(body, 0xe83727, -1.35, 0.7, s * 0.5, 0.05, 0.14, 0.14);
   }
-  const g = group(parent);
-  g.add(models.get(style).clone());
-  const axles = wheelbase.map((x) => {
-    const pair = axle(radius, width).clone();
-    pair.position.set(x, radius, 0);
-    g.add(pair);
+  box(body, 0x5b2f1d, -0.75, 0.98, 0, 0.6, 0.16, 1.04);
+  oval(body, 0x8a7a4c, 0.28, 1.12, 0, 0.17, 0.3, 0.2);
+  oval(body, 0x8b4a30, 0.32, 1.45, 0, 0.12, 0.14, 0.12);
+}
+function scooter(body, paint, n) {
+  box(body, paint, -0.32, 0.56, 0, 0.86, 0.34, 0.32);
+  box(body, trim, -0.3, 0.77, 0, 0.8, 0.1, 0.3);
+  box(body, paint, 0.2, 0.32, 0, 0.5, 0.08, 0.34);
+  box(body, paint, 0.5, 0.68, 0, 0.1, 0.76, 0.36).rotation.z = 0.24;
+  box(body, trim, 0.44, 1.06, 0, 0.06, 0.06, 0.62);
+  box(body, bulb, 0.56, 0.92, 0, 0.08, 0.12, 0.16);
+  const shirt = [0x2f6fc4, 0xd94b3a, 0x1f8f7f][n % 3];
+  oval(body, shirt, -0.2, 1.14, 0, 0.18, 0.34, 0.21).rotation.z = -0.12;
+  oval(body, 0xf4f4f4, -0.14, 1.58, 0, 0.16, 0.16, 0.15);
+  oval(body, 0x8b4a30, -0.08, 1.53, 0, 0.12, 0.12, 0.11);
+  for (const s of [-1, 1]) {
+    oval(body, 0x26323c, 0.02, 0.8, s * 0.16, 0.28, 0.1, 0.09);
+    oval(body, 0x26323c, 0.24, 0.56, s * 0.16, 0.09, 0.26, 0.08);
+    oval(body, shirt, 0.12, 1.16, s * 0.24, 0.26, 0.07, 0.07).rotation.z = -0.24;
+  }
+}
+// Real lengths: car 4.2, bus 10, rickshaw 2.7 and scooter 1.8 metres.
+const kinds = [
+  { name: 'taxi', paint: 0 },
+  { name: 'rickshaw', paint: 0x2c8a4b },
+  { name: 'car', paint: 1 },
+  { name: 'scooter', paint: 0xd94b3a },
+  { name: 'bus', paint: 2 },
+  { name: 'car', paint: 3 },
+  { name: 'rickshaw', paint: 0x2c8a4b },
+  { name: 'scooter', paint: 0x3979bb },
+  { name: 'car', paint: 4 },
+  { name: 'bus', paint: 7 },
+  { name: 'car', paint: 5 },
+  { name: 'scooter', paint: 0xf2a533 },
+];
+const shapes = {
+  taxi: { radius: 0.342, width: 0.9, base: [-1.317, 1.31], half: 2.1, wide: 0.9, tall: 1.5 },
+  bus: { radius: 0.5, width: 1.25, base: [-3.12, 2.97], half: 5.05, wide: 1.25, tall: 3.1 },
+  rickshaw: { radius: 0.24, width: 0.6, base: [-0.8], half: 1.35, wide: 0.66, tall: 1.78 },
+  scooter: { radius: 0.24, width: 0.04, base: [-0.62, 0.68], half: 0.95, wide: 0.3, tall: 1.1 },
+};
+shapes.car = shapes.taxi;
+const models = new Map();
+export function model(index) {
+  const style = index % kinds.length,
+    { name, paint } = kinds[style],
+    form = shapes[name];
+  if (models.has(style)) return models.get(style);
+  const { radius, width, base, half, wide, tall } = form,
+    color = paints[paint] ?? paint,
+    near = new T.Group(),
+    far = new T.Group();
+  shadow(near, 0, 0, half * 2.7, wide * 2.9);
+  if (name === 'bus') {
+    const long = group(near);
+    long.scale.set(1.43, 1.18, 1.14);
+    bus(long, color);
+  } else if (name === 'rickshaw') rickshaw(near, color);
+  else if (name === 'scooter') scooter(near, color, style);
+  else car(near, color, name === 'taxi');
+  if (half > 2) {
+    const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
+    for (const x of base)
+      for (const side of [-1, 1]) shape(near, arch, rubber, x, radius, side * width, 1, 1, 1);
+  }
+  // A few boxes stand in for vehicles far away.
+  const big = name === 'bus',
+    sill = big ? tall * 0.42 : tall * 0.6;
+  box(far, color, 0, sill / 2 + 0.16, 0, half * 2, sill, wide * 2);
+  box(
+    far,
+    glass,
+    big ? 0 : -half * 0.12,
+    sill + (tall - sill) / 2,
+    0,
+    half * (big ? 1.96 : 1.15),
+    tall - sill,
+    wide * 1.8,
+  );
+  box(
+    far,
+    big ? 0xfff2d3 : name === 'rickshaw' ? 0xf5c518 : color,
+    big ? 0 : -half * 0.12,
+    tall,
+    0,
+    half * (big ? 1.9 : 0.95),
+    0.12,
+    wide * 1.7,
+  );
+  bake(near);
+  bake(far);
+  const made = { ...form, name, near, far };
+  models.set(style, made);
+  return made;
+}
+export const wheelsOf = ({ radius, width }) => axle(radius, width);
+export function vehicle(parent, index) {
+  const m = model(index),
+    g = group(parent),
+    near = group(g),
+    far = m.far.clone();
+  near.add(m.near.clone());
+  g.add(far);
+  const axles = (m.name === 'rickshaw' ? [...m.base, 0.95] : m.base).map((x, i) => {
+    const pair = axle(m.radius, i && m.name === 'rickshaw' ? 0.04 : m.width).clone();
+    pair.position.set(x, m.radius, 0);
+    near.add(pair);
     return pair;
   });
-  return { g, axles, radius, coach };
+  return {
+    g,
+    axles,
+    radius: m.radius,
+    half: m.half,
+    detail(close) {
+      near.visible = close;
+      far.visible = !close;
+    },
+  };
 }
+export const rickshawIndex = 1;

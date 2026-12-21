@@ -2,12 +2,14 @@ import { firstAt } from '../content/layouts.js';
 import { placeKeys } from '../content/town.js';
 import { cityCentre } from '../content/districts.js';
 import { coastKeys } from '../content/expansion.js';
-import { modes, quality, rate, applyQuality } from '../art/quality.js';
+import { levels, modes, quality, rate, applyQuality } from '../art/quality.js';
 import { operations } from './city.js';
 import { goalsPanel } from './goals.js';
 import { turnSky } from '../core/clock.js';
 import { cityMap } from './minimap.js';
 import { strollOpen } from '../core/engagement.js';
+import { drawResult, result as speedResult, runTest } from './speedtest.js';
+import { rideList, ride } from './street.js';
 import { beginStroll } from '../sim/stroll.js';
 import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
@@ -47,6 +49,7 @@ const titles = {
   pause: 'Paused',
   sound: 'Sound levels',
   dev: 'Developer tests',
+  bench: 'Speed test result',
   erase: 'Erase progress?',
 };
 export const updatePanel = () => live.forEach((fn) => fn());
@@ -119,6 +122,17 @@ function replace(p) {
   ui.focus = 0;
   follow();
 }
+function speedTest(host, name = 'City speed test', level) {
+  return button(
+    host,
+    name,
+    () => {
+      $('#veil').hidden = true;
+      runTest(level, () => menu(speedResult ? 'bench' : 'dev'));
+    },
+    'wide',
+  );
+}
 function developer(host) {
   if (!state.sandbox) {
     copy(
@@ -137,6 +151,7 @@ function developer(host) {
       },
       'wide hot',
     );
+    speedTest(host).id = 'speedTest';
     return;
   }
   button(
@@ -229,6 +244,7 @@ function developer(host) {
     close();
     target(spot(venues[0], 8, -6));
   });
+  speedTest(host).id = 'speedTest';
   button(host, 'Return to normal save', () => {
     state.sandbox = state.unlimited = false;
     replace(restore);
@@ -285,7 +301,7 @@ export function menu(id, focus, section, item) {
   if (s && !isOpen(s) && s.work && ['build', 'team', 'hr'].includes(id)) id = 'works';
   const opening = s && !isOpen(s) && ['build', 'hr', 'team'].includes(id);
   const training = s?.lesson && !hasLead(p, s) && id === 'team';
-  if (!s && !['help', 'pause', 'sound', 'dev', 'erase', 'expand'].includes(id)) id = 'expand';
+  if (!s && !['help', 'pause', 'sound', 'dev', 'bench', 'erase', 'expand'].includes(id)) id = 'expand';
   const host = $('#content');
   live = [];
   host.replaceChildren();
@@ -421,11 +437,28 @@ export function menu(id, focus, section, item) {
       'The red arrow is you. Gold dots are places you have not visited today. Pale blocks are still for sale.',
     );
     button(host, 'Back to the street', close, 'wide hot');
+    if (ui.mode === 'walk') {
+      element(host, 'h3', '', 'Take a rickshaw · Free');
+      const rides = element(host, 'div', 'rides', '');
+      for (const [id, name] of rideList(p))
+        button(rides, name, () => {
+          close();
+          ride(id);
+        }).id = 'ride-' + id;
+    }
   } else if (id === 'shore') shorePanel(tools);
   else if (id === 'item') itemPanel(tools, item);
   else if (opening) lesson(tools, id);
   else if (training) roleLesson(tools);
-  else if (id === 'works') workList(tools);
+  else if (id === 'bench') {
+    drawResult(host);
+    copy(
+      host,
+      'Take a screenshot of this page and send it. Thirty frames a second in every view is a pass.',
+    );
+    levels.forEach((l, i) => speedTest(host, 'Run again · ' + l.name + ' graphics', i));
+    button(host, 'Done', close, 'wide hot');
+  } else if (id === 'works') workList(tools);
   else if (id === 'pause') {
     button(
       host,
@@ -489,7 +522,7 @@ export function menu(id, focus, section, item) {
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.24 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.25 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'sound') {

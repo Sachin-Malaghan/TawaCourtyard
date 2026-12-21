@@ -19,10 +19,10 @@ T.Object3D.prototype.updateMatrixWorld = function (force) {
 };
 
 export const scene = new T.Scene(),
-  camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 500);
+  camera = new T.PerspectiveCamera(45, innerWidth / innerHeight, 0.1, 900);
 
 scene.background = new T.Color(0x74d3f5);
-scene.fog = new T.Fog(0x74d3f5, 400, 500);
+scene.fog = new T.Fog(0x74d3f5, 700, 900);
 
 camera.position.set(0, 28, 20);
 
@@ -199,7 +199,7 @@ export function bake(root) {
         count = from.position.count,
         e = local.multiplyMatrices(inv, o.matrixWorld).elements,
         f = turned.getNormalMatrix(local).elements,
-        { r, g, b } = o.material.color;
+        { r, g, b } = o.userData.tint ?? o.material.color;
       for (let i = 0; i < 3 * count; i += 3) {
         const x = p[i],
           y = p[i + 1],

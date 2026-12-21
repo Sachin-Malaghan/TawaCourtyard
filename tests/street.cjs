@@ -22,8 +22,8 @@ const { chromium } = require('playwright');
         window.inspectStreet=(time) => {
           runtime.time=time;
           traffic();
-          return cars.map(({g,lane,axles,radius,coach})=>({
-            lane, x:g.position.x, z:g.position.z, radius, coach,
+          return cars.map(({g,lane,axles,radius,half})=>({
+            lane, x:g.position.x, z:g.position.z, radius, half, coach: half > 4,
             angle:axles[0].rotation.z, visible:g.visible
           }));
         };
@@ -59,14 +59,17 @@ const { chromium } = require('playwright');
     for (const lane of [0, 1]) {
       const line = before.filter((car) => car.lane === lane).sort((a, b) => a.x - b.x);
       assert.ok(line.some((car) => car.coach) && line.some((car) => !car.coach));
-      for (let i = 1; i < line.length; i++) assert.ok(line[i].x - line[i - 1].x > 7.1);
+      for (let i = 1; i < line.length; i++) {
+        const gap = line[i].x - line[i - 1].x - line[i].half - line[i - 1].half;
+        assert.ok(gap > 2, 'bumper gap ' + gap);
+      }
     }
     const scene = await at(0);
     assert.ok(scene.some((car) => car.coach && Math.abs(car.x) < 4));
     for (const distance of [17, 9]) {
       await at(distance === 9 ? 1.4 : 0.94);
       const count = await page.evaluate((d) => window.viewStreet(d), distance);
-      assert.ok(count > 0);
+      assert.ok(count > 0, 'triangles ' + count + ' ' + errors);
       if (process.env.SHOTS)
         await page.screenshot({
           path: path.resolve(__dirname, distance === 9 ? '../Street-close.png' : '../Street.png'),

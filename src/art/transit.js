@@ -1,13 +1,16 @@
 import { box, group, cyl, oval, bake, sign, steel } from './engine.js';
+import { metroLine } from '../content/town.js';
 import { white, navy, blue, red, sun, mint } from './urban.js';
 export function metro(p, moving) {
   const z = 91;
-  for (let x = -52; x <= 52; x += 8) {
+  for (const at of metroLine.pillars) {
+    const x = (at - metroLine.x) / 2;
     box(p, white, x, 2, z, 0.62, 4, 0.67);
     box(p, steel, x, 3.74, z, 1, 0.39, 2.14);
   }
-  box(p, white, 0, 4, z, 136, 0.37, 2.58);
-  for (const side of [-1, 1]) box(p, navy, 0, 4.26, z + 0.55 * side, 136, 0.14, 0.12);
+  const mid = -metroLine.x / 2;
+  box(p, white, mid, 4, z, 158, 0.37, 2.58);
+  for (const side of [-1, 1]) box(p, navy, mid, 4.26, z + 0.55 * side, 158, 0.14, 0.12);
   for (let i = -5; i <= 5; i++) {
     const x = i * 1.47;
     cyl(p, white, x, 5.52, 89, 0.1, 3.26);
@@ -25,7 +28,7 @@ export function metro(p, moving) {
   }
   bake(train);
   return (t) => {
-    train.position.set(54 * Math.sin(t * 0.22), 4.33, z);
+    train.position.set(mid + 66 * Math.sin(t * 0.18), 4.33, z);
   };
 }
 export function terminal(p, moving) {

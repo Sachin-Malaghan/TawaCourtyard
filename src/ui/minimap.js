@@ -3,6 +3,7 @@ import { runtime as state, interfaceState as ui, visuals as view } from '../core
 import { venues } from '../content/venues.js';
 import { districts, cafeCount } from '../content/districts.js';
 import {
+  airport,
   blockSize,
   centre,
   circus,
@@ -26,7 +27,7 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 function frame(p) {
   const grown = cafeCount(p) > 0 || p.city.built > 0;
   if (ui.mode === 'walk') return { x: ui.walker.x, z: ui.walker.z, span: 84, turn: view.angle || 0 };
-  if (ui.mode === 'city' || (grown && ui.mode === 'land')) return { x: 0, z: 88, span: 252, turn: 0 };
+  if (ui.mode === 'city' || (grown && ui.mode === 'land')) return { x: 0, z: 133, span: 356, turn: 0 };
   if (['shore', 'resort'].includes(ui.mode)) return { x: 0, z: 0, span: 92, turn: 0 };
   return { x: 0, z: 17, span: 84, turn: 0 };
 }
@@ -79,7 +80,7 @@ function paint(sim, labels) {
   ctx.rotate(cam.turn);
   ctx.translate(-size / 2, -size / 2);
   rect('#8ed45a', cam.x, cam.z, cam.span * 1.6, cam.span * 1.6, 0);
-  rect('#2cc3e6', 0, -70, 400, 99, 0);
+  rect('#2cc3e6', 0, -90, 800, 139, 0);
   rect('#ffdc93', 0, -15, 164, 13, 0);
   rect('#f3dfb4', 0, 16, 80, 50, 0);
   rect('#4b5872', -52, 20, 7, 50, 0);
@@ -99,7 +100,7 @@ function paint(sim, labels) {
     if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
   }
   rect(c.built > 2 ? '#1f9fe0' : '#bcd9a4', -55, -21, 28, 16, 3);
-  rect(c.built > 5 ? '#8f6bea' : '#a3d67c', 0, 220, 150, 40, 3);
+  rect(c.built > 5 ? '#8f6bea' : '#a3d67c', airport.x, airport.z, 150, 40, 3);
   for (const [key, g] of Object.entries(grounds))
     rect(isBuilt(p, key) ? tints[key] : '#cfe8b4', g.x, g.z, blockSize.w, blockSize.d, 3);
   const disc = (color, r) => {
@@ -130,7 +131,8 @@ function paint(sim, labels) {
     ctx.strokeStyle = '#073442';
     ctx.fillStyle = '#fff6e1';
     const named = [
-      ...venues.filter((v) => p.shops[v.id]).map((v) => [v.name, v.x, v.z + 2]),
+      // The cafés are too close together for a name each.
+      ['Your cafés', 0, 22],
       ...districts.map((d) => [d.title, d.x, d.z + 1]),
       ...placeKeys.map((key) => [
         places[key].title,
@@ -144,7 +146,7 @@ function paint(sim, labels) {
     }
   }
   if (ui.mode !== 'follow' && !walk) {
-    const r = len(Math.min(view.radius * 0.42, 40));
+    const r = len(Math.min(view.radius * 0.42, 60));
     ctx.strokeStyle = '#ffffffd9';
     ctx.lineWidth = 1.5;
     ctx.strokeRect(px(view.cameraTarget.x) - r / 2, pz(view.cameraTarget.y) - r / 2, r, r);
@@ -211,7 +213,7 @@ function skyDial(p) {
 export function cityMap(canvas) {
   ctx = sheet(canvas, 400);
   size = 400;
-  cam = { x: 0, z: 88, span: 252, turn: 0 };
+  cam = { x: 0, z: 133, span: 356, turn: 0 };
   paint(state.sim, true);
 }
 const points = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];

@@ -1,6 +1,7 @@
 import { T, bake, box, bulb, cyl, group, material, oval, shadow, sign, steel, wood } from './engine.js';
-import { tree, white, navy, blue, mint, sun, red, block, tower, stall } from './urban.js';
-import { person } from './people.js';
+import { white, navy, mint, sun, red, stall } from './urban.js';
+import { building, realTree } from './buildings.js';
+import { person, stature } from './people.js';
 import {
   blockSize,
   boulevard,
@@ -180,10 +181,8 @@ export function streets(p) {
   }
 }
 function streetTree(p, x, z, n) {
-  const g = group(p, x, 0, z);
-  g.scale.setScalar(1.75);
-  box(g, 0x8a6a4a, 0, 0.02, 0, 0.62, 0.03, 0.62);
-  tree(g, 0, 0, Math.abs(Math.round(n)));
+  box(p, 0x8a6a4a, x, 0.02, z, 1.2, 0.03, 1.2);
+  realTree(p, x, z, n);
 }
 // Pavement, planting and lamps around one block. Returns its clean-up.
 export function pad(p, b, ground) {
@@ -196,33 +195,28 @@ export function pad(p, b, ground) {
     d = blockSize.d / 2 - 1.3;
   const clear = (x, z) => !b.inner || Math.hypot(x - centre.x, z - centre.z) > circus.ring + 1.6;
   for (const s of [-1, 1]) {
-    for (let i = 0; i < 4; i++) {
-      const x = b.x + (i - 1.5) * 9.4,
+    for (let i = 0; i < 6; i++) {
+      const x = b.x + (i - 2.5) * 10,
         z = b.z + s * d;
       if (!clear(x, z)) continue;
-      if (i % 2) lamp(p, x, z, 0, s);
-      else streetTree(p, x, z, i + b.x);
+      if (i % 3 === 1) lamp(p, x, z, 0, s);
+      else streetTree(p, x, z, i + b.x + s);
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 5; i++) {
       const x = b.x + s * w,
-        z = b.z + (i - 1) * 9;
+        z = b.z + (i - 2) * 10;
       if (!clear(x, z)) continue;
-      if (i === 1) lamp(p, x, z, s, 0);
-      else streetTree(p, x, z, i + b.z);
+      if (i % 3 === 1) lamp(p, x, z, s, 0);
+      else streetTree(p, x, z, i + b.z + s);
     }
   }
   return () => made.forEach((g) => g.dispose());
 }
-const big = (g, x, z) => {
-  const o = group(g, x, 0, z);
-  o.scale.setScalar(2);
-  return o;
-};
 // Homes, shops and towers are placed from the same list the walls use.
 function buildings(g, key) {
-  const at = grounds[key];
-  for (const [x, z, n, floors] of at.houses || []) block(big(g, x, z), 0, 0, n, floors);
-  for (const [x, z, n, h] of at.towers || []) tower(big(g, x, z), 0, 0, n, h);
+  const { buildings: list, roof: top } = grounds[key];
+  for (const [n, spec] of list.entries())
+    building(g, spec, { n: n + key.length, open: !!top && spec[0] === top.x && spec[1] === top.z });
 }
 function table(p, x, y, z, c = red, n = 0) {
   const g = group(p, x, y, z);
@@ -242,32 +236,6 @@ function lights(p, x0, y0, z0, x1, z1, n = 12) {
     const k = i / n;
     oval(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
   }
-}
-// A building at full size with window bands on every side.
-function hall(p, { x, z, w, d, floors, y: h }, wall, trim = white) {
-  box(p, wall, x, h / 2, z, w, h, d);
-  shadow(p, x + 0.8, z + 0.4, w * 1.35, d * 1.4);
-  const nx = Math.round(w / 3.2),
-    nz = Math.round(d / 3.4),
-    rise = (h - 1.2) / floors;
-  box(p, navy, x, 1.7, z, w + 0.08, 3, d + 0.08);
-  for (let i = 0; i < nx; i++)
-    box(p, 0x6fd3ee, x + ((i + 0.5) / nx - 0.5) * w, 1.75, z, 2.3, 2.3, d + 0.14);
-  for (let f = 1; f < floors; f++) {
-    const y = 2.4 + f * rise;
-    for (let i = 0; i < nx; i++) {
-      const u = x + ((i + 0.5) / nx - 0.5) * w;
-      box(p, trim, u, y, z, 1.95, 2.05, d + 0.1);
-      box(p, blue, u, y, z, 1.6, 1.7, d + 0.18);
-    }
-    for (let i = 0; i < nz; i++) {
-      const t = z + ((i + 0.5) / nz - 0.5) * d;
-      box(p, trim, x, y, t, w + 0.1, 2.05, 1.95);
-      box(p, blue, x, y, t, w + 0.18, 1.7, 1.6);
-    }
-    box(p, trim, x, y - 1.55, z, w + 0.36, 0.18, d + 0.36);
-  }
-  box(p, trim, x, h - 0.27, z, w + 0.6, 0.42, d + 0.6);
 }
 function roofCafe(p, r, c, name) {
   const { x, z, w, d, y } = r;
@@ -297,13 +265,7 @@ function roofCafe(p, r, c, name) {
   sign(p, name, x, y + 4.1, back, 7.5, 1.3);
   roofTables(r).forEach(([u, t], i) => table(p, x + u, y, z + t, i % 2 ? c : sun, i));
 }
-const garden = (g, points) => {
-  for (const [i, [x, z]] of points.entries()) {
-    const o = group(g, x, 0, z);
-    o.scale.setScalar(1.8);
-    tree(o, 0, 0, i);
-  }
-};
+const garden = (g, points) => points.forEach(([x, z, size], i) => realTree(g, x, z, i, size));
 // Glass doors with an arrow show where the lift is.
 function lift(g, z) {
   box(g, 0xe0b04c, 0, 1.6, z, 3, 3.2, 0.3);
@@ -322,26 +284,44 @@ export const draw = {
   office(g) {
     buildings(g, 'office');
     garden(g, [
-      [-11.8, 12.3],
-      [5, 8],
+      [-9.5, 23],
+      [9.5, 22.6],
+      [9.6, 0],
+      [-9.6, 1],
     ]);
-    bench(g, 5.6, 1.4);
+    bench(g, 9.2, 5, -Math.PI / 2);
+    bench(g, 9.2, 9, -Math.PI / 2);
   },
   homes(g) {
     buildings(g, 'homes');
     garden(g, [
-      [2, -6],
-      [9, -9.5],
-      [10.6, -2],
-      [-1.5, -1],
+      [-7, -6],
+      [1, -9],
+      [9, -4],
+      [20, -3],
+      [22, 4],
+      [2, 3],
+      [12, 4],
     ]);
-    bench(g, 5.5, -5.4, Math.PI);
+    // A small playground between the homes.
+    box(g, 0xf0c27a, 13, 0.03, -3, 9, 0.03, 7);
+    for (const x of [10.6, 13.4]) cyl(g, red, x, 1.2, -3, 0.06, 2.4);
+    box(g, red, 12, 2.4, -3, 3, 0.1, 0.1);
+    box(g, sun, 12, 0.6, -3, 0.6, 0.06, 0.3);
+    box(g, mint, 16, 1, -3, 0.7, 0.08, 3).rotation.x = 0.6;
+    bench(g, 4, -4, Math.PI / 2);
   },
   market(g) {
     buildings(g, 'market');
     grounds.market.stalls.forEach(([x, z], i) => stall(g, x, z, i, 1.12));
-    sign(g, 'MARKET ROW', 0, 6.7, 13.6, 9, 1.7);
-    garden(g, [[-10.5, -3]]);
+    sign(g, 'MARKET ROW', 0, 7.4, 25.2, 9, 1.7);
+    garden(g, [
+      [-21, 3],
+      [-13, 4],
+      [-3, 5.4],
+      [6, 5.4],
+      [22, -20],
+    ]);
   },
   corner(g) {
     buildings(g, 'corner');
@@ -377,88 +357,111 @@ export const draw = {
     grounds.corner.tables.forEach(([u, t], i) => table(g, u, 0, t, i % 2 ? sun : red, i));
   },
   park(g) {
-    for (const s of [-1, 1]) box(g, 0xf0d9a8, 0, 0.03, 0, 28, 0.03, 1.9).rotation.y = s * 0.62;
-    cyl(g, 0xd9cdb2, 6, 0.09, -3, 5.4, 0.18);
-    cyl(g, 0x2fbfe2, 6, 0.16, -3, 5, 0.1);
-    for (let i = 0; i < 9; i++) {
+    for (const s of [-1, 1]) box(g, 0xf0d9a8, 0, 0.03, 4, 58, 0.03, 2.6).rotation.y = s * 0.62;
+    cyl(g, 0xd9cdb2, 11, 0.09, -7, 9, 0.18);
+    cyl(g, 0x2fbfe2, 11, 0.16, -7, 8.4, 0.1);
+    for (let i = 0; i < 16; i++) {
       const a = i * 2.4,
-        r = 1.2 + (i % 4),
-        x = 6 + Math.cos(a) * r,
-        z = -3 + Math.sin(a) * r;
+        r = 1.6 + (i % 6) * 1.1,
+        x = 11 + Math.cos(a) * r,
+        z = -7 + Math.sin(a) * r;
       cyl(g, 0x2f9d55, x, 0.23, z, 0.5, 0.05);
       if (i % 2) oval(g, 0xff8fc0, x, 0.36, z, 0.22, 0.2);
     }
     // The banyan has a wide crown on many hanging roots.
-    cyl(g, 0x8a5d3b, -6.5, 2.4, -2, 1.1, 4.8, 0.7);
-    for (let i = 0; i < 9; i++) {
-      const a = (i * 2 * Math.PI) / 9,
+    cyl(g, 0x8a5d3b, -12, 3.2, -5, 1.6, 6.4, 0.7);
+    for (let i = 0; i < 11; i++) {
+      const a = (i * 2 * Math.PI) / 11,
         u = Math.cos(a),
         t = Math.sin(a);
-      cyl(g, 0x94683f, -6.5 + u * 2.7, 2, -2 + t * 2.7, 0.11, 4);
-      oval(g, i % 2 ? 0x2f9a4c : 0x56b647, -6.5 + u * 3, 5.2 + (i % 3) * 0.5, -2 + t * 3, 2.3, 1.5);
+      cyl(g, 0x94683f, -12 + u * 4.6, 3, -5 + t * 4.6, 0.14, 6);
+      oval(g, i % 2 ? 0x2f9a4c : 0x56b647, -12 + u * 5.2, 7.6 + (i % 3) * 0.8, -5 + t * 5.2, 3.9, 2.4);
     }
-    oval(g, 0x7ccb50, -6.5, 6.8, -2, 3.1, 1.7);
-    const [u, t] = [-7, 8.4];
+    oval(g, 0x7ccb50, -12, 10, -5, 5.4, 2.9);
+    const [u, t] = [-13, 17];
     box(g, 0x18786c, u, 0.6, t, 3.4, 1.2, 2.2);
     box(g, white, u, 1.24, t, 3.6, 0.1, 2.5);
     for (const a of [-1.5, 1.5]) for (const b of [-0.9, 0.9]) cyl(g, wood, u + a, 1.6, t + b, 0.07, 2.4);
     for (let i = -3; i <= 3; i++) box(g, i % 2 ? white : sun, u + i * 0.56, 2.85, t, 0.56, 0.16, 3);
     sign(g, 'CHAI', u, 3.4, t + 1.3, 2.6, 0.8);
-    bench(g, 6, 4.2, Math.PI);
-    bench(g, 0.6, -8, 0.4);
+    bench(g, 11, 4.6, Math.PI);
+    bench(g, 5, 4, 2.6);
+    bench(g, -2, -13, 0.4);
+    bench(g, -8, 11, -0.6);
     garden(g, [
-      [12, 10],
-      [2, 11.5],
-      [12.5, -11],
-      [-12.5, -11],
-      [-13, 4],
+      [23, 20],
+      [14, 21],
+      [4, 22],
+      [23.6, 9],
+      [23.6, -21],
+      [12, -22],
+      [1, -22],
+      [-11, -22],
+      [-23, -21],
+      [-24, -9],
+      [-24, 4],
+      [-23.6, 13],
+      [-4, 21],
     ]);
   },
   rooftop(g) {
     const r = grounds.rooftop.roof;
-    hall(g, r, 0xff9a52);
+    buildings(g, 'rooftop');
     roofCafe(g, r, 0xe8503a, 'ROOFTOP CAFÉ');
-    lift(g, 6.15);
+    lift(g, r.z + r.d / 2 + 0.2);
     garden(g, [
-      [-11, 10.6],
-      [11, 10.6],
+      [-22.6, 20],
+      [22.6, 20],
+      [-22.6, 8],
+      [22.6, 8],
+      [-10, -6],
+      [10, -6],
     ]);
   },
   maidan(g) {
-    cyl(g, 0xffffff, 0, 0.03, 2, 10.9, 0.02);
-    cyl(g, 0x7ccf46, 0, 0.04, 2, 10.7, 0.03);
-    box(g, 0xd8b377, 0, 0.06, 2, 2.6, 0.03, 9.6);
+    cyl(g, 0xffffff, 0, 0.03, 3.4, 20.6, 0.02);
+    cyl(g, 0x7ccf46, 0, 0.04, 3.4, 20.3, 0.03);
+    // A real pitch is 20 metres between the wickets.
+    box(g, 0xd8b377, 0, 0.06, 3.4, 3, 0.03, 22);
     for (const s of [-1, 1])
-      for (const u of [-0.16, 0, 0.16]) cyl(g, wood, u, 0.42, 2 + s * 4.3, 0.035, 0.74);
-    for (let i = 0; i < 3; i++)
-      box(g, i % 2 ? white : 0x2f79c9, 0, 0.3 + i * 0.3, -9.3 - i * 0.9, 14, 0.6 * (i + 1), 0.9);
-    for (let i = -3; i <= 3; i++)
-      box(g, i % 2 ? white : red, i * 2, 4, -10.6, 2, 0.14, 4).rotation.x = 0.14;
-    for (const u of [-6.8, 6.8]) cyl(g, navy, u, 2, -11.6, 0.1, 4);
-    for (const s of [-1, 1]) {
-      cyl(g, steel, s * 13, 5, -11, 0.16, 10);
-      box(g, bulb, s * 13, 10.2, -10.8, 2.2, 1.3, 0.2);
-    }
-    sign(g, 'MAIDAN', 0, 5, -8.8, 6, 1.1);
+      for (const u of [-0.11, 0, 0.11]) cyl(g, wood, u, 0.36, 3.4 + s * 10, 0.03, 0.72);
+    for (let i = 0; i < 4; i++)
+      box(g, i % 2 ? white : 0x2f79c9, 0, 0.3 + i * 0.3, -19.4 - i * 1.1, 29, 0.6 * (i + 1), 1.1);
+    for (let i = -7; i <= 7; i++)
+      box(g, i % 2 ? white : red, i * 2, 5, -21.4, 2, 0.14, 6).rotation.x = 0.14;
+    for (const u of [-14.4, 0, 14.4]) cyl(g, navy, u, 2.5, -23.6, 0.12, 5);
+    for (const s of [-1, 1])
+      for (const z of [-21, 22]) {
+        cyl(g, steel, s * 24.4, 8, z, 0.22, 16);
+        box(g, bulb, s * 24.4, 16.2, z, 3, 1.9, 0.3);
+      }
+    sign(g, 'MAIDAN', 0, 6.2, -18.2, 8, 1.5);
   },
   cinema(g) {
-    box(g, 0x8a3ff0, 0, 5, -1.5, 26, 10, 17);
-    shadow(g, 1, -1, 35, 24);
-    for (let i = -6; i <= 6; i++) box(g, i % 2 ? 0xa565ff : 0x6d2bd0, i * 2, 5.6, -1.5, 0.5, 8.6, 17.3);
-    box(g, 0xffd23e, 0, 10.2, -1.5, 26.8, 0.5, 17.8);
-    box(g, navy, 0, 1.8, 7, 18, 3.4, 0.3);
-    for (let i = -4; i <= 4; i++) box(g, 0x7fd8ee, i * 1.95, 1.7, 7.1, 1.6, 2.8, 0.2);
-    box(g, 0xff4f6d, 0, 4.1, 8, 20, 0.9, 3);
-    for (let i = -14; i <= 14; i++) oval(g, bulb, i * 0.7, 3.75, 9.55, 0.14, 0.14);
-    box(g, white, 0, 6.8, 7.2, 15, 3.4, 0.3);
-    sign(g, 'STARLIGHT CINEMA', 0, 6.8, 7.9, 14, 2.6);
+    buildings(g, 'cinema');
+    const c = group(g, 0, 0, 8);
+    c.scale.set(1.6, 1.45, 1.6);
+    box(c, 0x8a3ff0, 0, 5, -1.5, 26, 10, 17);
+    shadow(c, 1, -1, 35, 24);
+    for (let i = -6; i <= 6; i++) box(c, i % 2 ? 0xa565ff : 0x6d2bd0, i * 2, 5.6, -1.5, 0.5, 8.6, 17.3);
+    box(c, 0xffd23e, 0, 10.2, -1.5, 26.8, 0.5, 17.8);
+    box(c, navy, 0, 1.2, 7, 18, 2.4, 0.3);
+    for (let i = -7; i <= 7; i++) box(c, 0x7fd8ee, i * 1.15, 0.8, 7.1, 0.95, 1.5, 0.2);
+    box(c, 0xff4f6d, 0, 2.9, 8, 20, 0.7, 3);
+    for (let i = -14; i <= 14; i++) box(c, bulb, i * 0.7, 2.7, 9.52, 0.16, 0.16, 0.1);
+    box(c, white, 0, 6.2, 7.2, 15, 3.4, 0.3);
+    sign(c, 'STARLIGHT CINEMA', 0, 6.2, 7.9, 14, 2.6);
     for (const s of [-1, 1]) {
-      box(g, 0xffd23e, s * 11, 5.5, 7.2, 2, 8, 0.6);
-      for (let i = 0; i < 6; i++) oval(g, bulb, s * 11, 2.6 + i * 1.2, 7.6, 0.24, 0.24);
-      garden(g, [[s * 12, 11.4]]);
+      box(c, 0xffd23e, s * 11, 5.5, 7.2, 2, 8, 0.6);
+      for (let i = 0; i < 6; i++) box(c, bulb, s * 11, 2.6 + i * 1.2, 7.55, 0.36, 0.36, 0.1);
     }
+    garden(g, [
+      [-24, 22.6],
+      [24, 22.6],
+    ]);
   },
   trucks(g) {
+    buildings(g, 'trucks');
     const colors = [red, mint, 0x7a5cf0, sun];
     grounds.trucks.solids.forEach(([x, z, w], i) => {
       const o = group(g, x, 0, z);
@@ -474,96 +477,119 @@ export const draw = {
       shadow(o, 0, 0, 8, 4.4);
     });
     grounds.trucks.tables.forEach(([x, z], i) => table(g, x, 0, z, colors[i % 4], i));
-    for (const z of [-3.4, 2.6, 8.4]) {
-      for (const x of [-13, 13]) cyl(g, navy, x, 2.2, z, 0.08, 4.4);
-      lights(g, -13, 4.4, z, 13, z, 26);
+    for (const z of [-2, 5.6, 12.6, 19.6]) {
+      for (const x of [-22, 0, 22]) cyl(g, navy, x, 2.4, z, 0.08, 4.8);
+      lights(g, -22, 4.8, z, 0, z, 20);
+      lights(g, 0, 4.8, z, 22, z, 20);
     }
     garden(g, [
-      [12.6, 11],
-      [-12.6, 11],
+      [24.6, 22],
+      [-24.6, 22],
+      [24.6, 8],
+      [-24.6, 8],
     ]);
   },
   hotel(g) {
     const r = grounds.hotel.roof,
       front = r.z + r.d / 2;
-    hall(g, r, 0xf6e3c0);
-    box(g, 0xc4453b, 0, 3.9, front + 1.3, 9, 0.4, 3);
-    for (const u of [-4, 4]) cyl(g, 0xe0b04c, u, 1.9, front + 2.4, 0.2, 3.8);
-    sign(g, 'GRAND HOTEL', 0, 5, front + 2.4, 9, 1.6);
+    buildings(g, 'hotel');
+    box(g, 0xc4453b, 0, 4.5, front + 1.6, 12, 0.4, 3.6);
+    for (const u of [-5.4, 5.4]) cyl(g, 0xe0b04c, u, 2.2, front + 3, 0.2, 4.4);
+    sign(g, 'GRAND HOTEL', 0, 5.8, front + 3, 11, 1.9);
     roofCafe(g, r, 0x2a7fd0, 'SKY LOUNGE');
-    lift(g, 7.15);
+    lift(g, front + 0.2);
+    // A pool with loungers in the garden behind.
+    box(g, 0xf4ead6, 0, 0.04, -14, 24, 0.06, 14);
+    box(g, white, 0, 0.16, -14, 18, 0.3, 9);
+    box(g, 0x2cc7ea, 0, 0.3, -14, 17, 0.06, 8);
+    for (let i = -4; i <= 4; i++) {
+      box(g, i % 2 ? white : 0xffd23e, i * 2.4, 0.35, -20, 0.7, 0.12, 1.8);
+      box(g, i % 2 ? white : 0xffd23e, i * 2.4, 0.6, -20.8, 0.7, 0.1, 0.7).rotation.x = 0.7;
+    }
     garden(g, [
-      [-10.6, 11],
-      [10.6, 11],
+      [-20, -20],
+      [-16, -9],
+      [20, -20],
+      [16, -9],
+      [-24.4, 0],
+      [24.4, 0],
+      [-24.4, 14],
+      [24.4, 14],
     ]);
   },
 };
+const { rooftop: low, hotel: high } = { rooftop: grounds.rooftop.roof, hotel: grounds.hotel.roof };
 // Still guests of an open place: [x, y, z, angle].
 export const people = {
   corner: [
-    [-9, 0, 0.2, 2.4],
-    [-1.6, 0, 11.9, Math.PI],
-    [3.2, 0, 10.4, -1],
+    [-20.2, 0, 5.8, 2.4],
+    [-5, 0, 20.4, Math.PI],
+    [-2.2, 0, 13.4, -1],
   ],
   rooftop: [
-    [-3, 14.2, 3, 0.6],
-    [3, 14.2, -5.6, Math.PI],
-    [2.6, 14.2, 4.4, -0.8],
+    [-3, low.y, low.z + 5, 0.6],
+    [3, low.y, low.z - 5.6, Math.PI],
+    [5, low.y, low.z + 4, -0.8],
   ],
   trucks: [
-    [-8.6, 0, -5, Math.PI],
-    [0, 0, -5, Math.PI],
-    [8.6, 0, -5, Math.PI],
+    [-18, 0, -3.4, Math.PI],
+    [-6, 0, -3.4, Math.PI],
+    [6, 0, -3.4, Math.PI],
   ],
   hotel: [
-    [-3, 26.6, 4, 0.3],
-    [2.4, 26.6, -4.6, Math.PI],
+    [-4, high.y, high.z + 6, 0.3],
+    [2.4, high.y, high.z - 7, Math.PI],
   ],
   maidan: [
-    [0.8, 0, 6, Math.PI],
-    [-0.9, 0, -2.6, 0],
-    [7, 0, 4, -1.6],
-    [-8, 0, 1, 1.5],
-    [2, 0, 9.6, Math.PI],
+    [0.8, 0, 12.4, Math.PI],
+    [-0.9, 0, -5.4, 0],
+    [12, 0, 6, -1.6],
+    [-14, 0, 0, 1.5],
+    [2, 0, 17, Math.PI],
   ],
   park: [
-    [-7, 0, 10.9, Math.PI],
-    [0.6, 0, -6.6, 0.4],
+    [-13, 0, 20, Math.PI],
+    [-2, 0, -11.8, 0.4],
   ],
 };
 export function guest(g, [x, y, z, a], i) {
   const who = person(g, i + 5);
   who.position.set(x, y, z);
   who.rotation.y = a;
+  who.scale.setScalar(stature(i + 3));
   who.pose(1, false);
 }
 // A plot not built yet is a meadow, open to walk through. The next ones for
 // sale carry a sign.
 export function vacant(g, title) {
   garden(g, [
-    [-11, -9],
-    [10, -10],
-    [11, 6],
-    [-10, 7],
+    [-20, -17],
+    [-6, -20],
+    [9, -18],
+    [21, -14],
+    [20, 8],
+    [-21, 5],
+    [-14, 18],
+    [12, 20],
   ]);
-  for (let i = 0; i < 6; i++)
+  for (let i = 0; i < 12; i++)
     oval(
       g,
       [0xffd23e, 0xff7d9c, 0xffffff][i % 3],
-      Math.sin(i * 5) * 7,
+      Math.sin(i * 5) * 16,
       0.1,
-      Math.cos(i * 3) * 6,
+      Math.cos(i * 3) * 14,
       0.4,
       0.14,
     );
-  if (title) board(g, title, 11.8);
+  if (title) board(g, title, 23.4);
 }
 function board(g, title, z) {
   for (const u of [-2.7, 2.7]) cyl(g, wood, u, 1.3, z - 0.2, 0.11, 2.6);
   sign(g, title.toUpperCase(), 0, 2.2, z, 5.6, 1);
 }
 // Scaffolding and a crane while the crew works.
-export function works(g, w = 20, d = 14) {
+export function works(g, w = 30, d = 22) {
   box(g, 0xb99f7a, 0, 0.05, 0, w + 4, 0.08, d + 2);
   for (let f = 0; f < 3; f++) {
     box(g, 0xcfd3d2, 0, 1.4 + f * 3, 0, w - 1, 0.3, d - 1);
@@ -586,10 +612,8 @@ export function fountain(g, state) {
     cyl(g, grass, 0, -0.01, 0, circus.island - 0.5, 0.08);
     if (state === 'works') return works(g, 9, 9);
     for (let i = 0; i < 6; i++) {
-      const a = (i * Math.PI) / 3 + 0.5,
-        o = group(g, Math.cos(a) * 8, 0, Math.sin(a) * 8);
-      o.scale.setScalar(1.6);
-      tree(o, 0, 0, i);
+      const a = (i * Math.PI) / 3 + 0.5;
+      realTree(g, Math.cos(a) * 8, Math.sin(a) * 8, i, 0.8);
     }
     return board(g, 'Fountain Square', 5);
   }

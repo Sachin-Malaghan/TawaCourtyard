@@ -1,6 +1,8 @@
 import { T, bake, box, cream, cyl, gold, group, oval, shadow } from './engine.js';
 import { runtime } from '../core/session.js';
 
+// Adults are 1.6 to 1.85 metres tall.
+export const stature = (id) => 0.94 + ((id * 7) % 10) * 0.0155;
 export function person(p, index, chef = false, staff = false, uniform = 0x00615c, rank = 1) {
   let g = group(p),
     pelvis = group(g, 0, 0.79, 0),

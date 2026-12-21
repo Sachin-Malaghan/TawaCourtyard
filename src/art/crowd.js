@@ -18,6 +18,8 @@ export function startCrowd(world) {
     ellipsoid = batch(new T.SphereGeometry(1, 8, 6));
     block = batch(new T.BoxGeometry(2, 2, 2));
   }
+  // The speed test borrows the crowd for its own scene.
+  if (ellipsoid.parent !== world) world.add(ellipsoid, block);
   ellipsoid.count = block.count = 0;
 }
 export function endCrowd() {

@@ -2,7 +2,7 @@ import { $ } from '../art/engine.js';
 import { interfaceState as ui, visuals as view, runtime as state } from '../core/session.js';
 import { toVisit, sightName, strollOpen } from '../core/engagement.js';
 import { places, placeBuilt, roofOf } from '../content/town.js';
-import { rideLift } from '../sim/stroll.js';
+import { beginRide, endRide, rideLift } from '../sim/stroll.js';
 import { menu, follow, stroll, target } from './menus.js';
 import { icon, text, html, notify } from './components.js';
 
@@ -69,14 +69,18 @@ export function wireStreet() {
   $('#leave').onclick = () => {
     const w = ui.walker;
     if (w.roof) rideLift(w);
+    w.ride = null;
     if (w.z <= 40.3) return follow();
     // Out in the city, Exit rises to the city view over the same spot.
     target({ x: w.x, z: w.z, site: -1 }, 'city');
     ui.zoom = 0.6;
   };
   $('#enter').onclick = () => {
-    const { nearby: i, place, roof } = ui.walker;
-    if (roof || (place && roofOf(place) && placeBuilt(state.sim.p.city, place))) {
+    const { nearby: i, place, roof, ride } = ui.walker;
+    if (ride) {
+      endRide(ui.walker);
+      drawStreet(state.sim);
+    } else if (roof || (place && roofOf(place) && placeBuilt(state.sim.p.city, place))) {
       rideLift(ui.walker);
       view.angle = ui.walker.angle + Math.PI;
       view.reach = undefined;
@@ -118,10 +122,27 @@ export function drawStreet(sim) {
   $('#run').setAttribute('aria-pressed', !!w.run);
   const { place, nearby: near } = w,
     open = place && placeBuilt(sim.p.city, place);
-  $('#enter').hidden = !place && near < 0;
-  if (w.roof) html('enter', icon('next') + 'Lift down');
+  $('#enter').hidden = !w.ride && !place && near < 0;
+  $('#run').hidden = $('#pad').hidden = !!w.ride;
+  if (w.ride) html('enter', icon('next') + 'Arrive now');
+  else if (w.roof) html('enter', icon('next') + 'Lift down');
   else if (open && roofOf(place)) html('enter', icon('open') + 'Lift up to ' + places[place].title);
   else if (place)
     html('enter', icon(open ? 'open' : 'plot') + (open ? '' : 'Plot · ') + places[place].title);
   else if (near >= 0) html('enter', icon('open') + 'Enter ' + sightName(near));
+}
+// Every open place can be reached by rickshaw from the street map.
+export function rideList(p) {
+  return [
+    ['home', 'Tawa House'],
+    ...[...p.city.leads.keys()].map((i) => [i, sightName(i)]),
+    ...Object.keys(places)
+      .filter((k) => placeBuilt(p.city, k))
+      .map((k) => [k, places[k].title]),
+  ];
+}
+export function ride(id) {
+  if (!beginRide(ui.walker, id)) return notify('You are already there');
+  view.reach = undefined;
+  drawStreet(state.sim);
 }

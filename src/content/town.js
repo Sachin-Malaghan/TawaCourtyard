@@ -1,19 +1,19 @@
-// The town plan, in metres. Two boulevards cross at a fountain circus. Blocks,
-// streets and a ring road grow outwards from it. The drawings, the map, the
-// people, the traffic and the walls all read this one plan.
-export const centre = { x: 0, z: 96 };
+// The town plan. One unit is one metre in real life, for every road, block and
+// building. Two boulevards cross at a fountain circus, and streets and a ring
+// road grow outwards. The drawings, map, people, traffic and walls read this.
+export const centre = { x: 0, z: 120 };
 export const circus = { island: 12.5, ring: 24, lane: 18.3 };
 // The high street divides the property from the town.
-export const highRoad = { z: 47, half: 5, reach: 105 };
-export const limits = { x: 105.4, top: 52, bottom: 196.6 };
+export const highRoad = { z: 47, half: 5, reach: 156 };
+export const limits = { x: 155.4, top: 52, bottom: 268.6 };
 export const boulevard = 8,
   street = 5,
   pavement = 5;
-export const columns = [-101, -52, 0, 52, 101],
-  rows = [centre.z, 145, 191];
-const across = [-76.5, -27.5, 27.5, 76.5],
-  down = [70, 122, 168];
-export const blockSize = { w: 39, d: 36 };
+export const columns = [-151, -77, 0, 77, 151],
+  rows = [centre.z, 193, 263];
+const across = [-114, -40, 40, 114],
+  down = [82, 158, 228];
+export const blockSize = { w: 64, d: 60 };
 const site = (col, row) => ({
   x: across[col],
   z: down[row],
@@ -21,92 +21,128 @@ const site = (col, row) => ({
 });
 export const blocks = across.flatMap((_, col) => down.map((_, row) => site(col, row)));
 
-// Footprints are local to the block: [x, z, width, depth] or [x, z, radius].
-// Houses are [x, z, style, floors] and towers are [x, z, style, height].
-export const house = { w: 8.9, d: 9.7 },
-  high = { w: 11.4, d: 10.6 };
+// Real heights. Shops on the ground floor are taller than the floors above.
+export const shopFloor = 4.3,
+  upperFloor = 3.2;
+export const heightOf = (floors) => shopFloor + (floors - 1) * upperFloor;
+const roof = (x, z, w, d, floors) => ({ x, z, w, d, floors, y: heightOf(floors) });
+// Footprints are local to the block. Buildings are
+// [x, z, width, depth, floors, colour, glass]. Solids are [x, z, width, depth]
+// or [x, z, radius].
 export const grounds = {
   office: {
     ...site(1, 0),
-    houses: [
-      [-9.6, -8.1, 1, 3],
-      [9.6, -8.1, 3, 3],
+    buildings: [
+      [-18.5, -16, 16, 17, 6, 0],
+      [2, -15, 22, 19, 14, 1, 1],
+      [20.5, -16.5, 13, 16, 5, 2],
+      [-19.5, 8, 14, 24, 5, 3],
     ],
-    towers: [[0, -7.9, 0, 9]],
-    office: [-5.6, 5.4],
+    office: [-1.5, 12],
   },
   homes: {
     ...site(1, 1),
-    houses: [
-      [-9.6, 8.1, 2, 3],
-      [0, 8.1, 3, 4],
-      [9.6, 8.1, 4, 3],
-      [-9.6, -3.5, 0, 3],
+    buildings: [
+      [-18.5, 17, 17, 15, 7, 4],
+      [0, 17, 17, 15, 9, 1],
+      [18.5, 17, 17, 15, 6, 0],
+      [-20, -2, 14, 19, 5, 5],
+      [-16, -18.5, 22, 12, 4, 3],
     ],
   },
   market: {
     ...site(2, 1),
-    houses: [
-      [-9.6, 8.1, 1, 2],
-      [0, 8.1, 4, 3],
-      [9.6, 8.1, 5, 2],
+    buildings: [
+      [-18.5, 17, 17, 15, 4, 2],
+      [0, 17, 17, 15, 6, 5],
+      [18.5, 17, 17, 15, 5, 0],
+      [20, -4, 14, 22, 4, 4],
     ],
-    stalls: [0, 1, 2, 3, 4, 5].map((i) => [2.4 + (i % 3) * 4.6, i < 3 ? -8.4 : -2]),
+    stalls: [0, 1, 2, 3, 4, 5, 6, 7].map((i) => [-8 + (i % 4) * 5.4, i < 4 ? -14 : -4]),
   },
-  bank: { ...site(1, 2), solids: [[0, 1.2, 25.6, 19.6]] },
-  rail: { ...site(2, 2), solids: [[0, 1, 26, 18]] },
+  bank: {
+    ...site(1, 2),
+    buildings: [
+      [0, 6, 46, 30, 2, 6],
+      [-11, 2, 22, 20, 18, 1, 1],
+      [12.5, 2, 18, 18, 13, 7, 1],
+    ],
+  },
+  rail: {
+    ...site(2, 2),
+    buildings: [
+      [0, 6, 46, 30, 2, 6],
+      [-11.5, 2, 20, 18, 11, 7, 1],
+      [11, 2, 20, 20, 15, 1, 1],
+    ],
+  },
   corner: {
     ...site(2, 0),
-    houses: [
-      [-9.6, -8.1, 5, 3],
-      [0, -8.1, 2, 4],
-      [9.6, -8.1, 0, 3],
-      [9.6, 3, 3, 4],
+    buildings: [
+      [-18.5, -17, 17, 15, 5, 5],
+      [0, -17, 17, 15, 7, 4],
+      [18.5, -17, 17, 15, 6, 1],
+      [20, 7, 14, 26, 5, 3],
     ],
-    round: [-4, 3, 5],
+    round: [-13, 11, 6],
     tables: [
-      [-10.4, 1.2],
-      [-10.8, -2.2],
-      [-2.4, 10.4],
-      [1.6, 11.4],
+      [-21.5, 5],
+      [-22, 0.5],
+      [-21, 11],
+      [-6, 19],
+      [-1, 20.5],
+      [-3.4, 14],
+      [2.4, 15.6],
     ],
   },
   park: {
     ...site(0, 0),
     solids: [
-      [6, -3, 5.2],
-      [-6.5, -2, 1.1],
-      [-7, 8.4, 3.4, 2.6],
+      [11, -7, 9],
+      [-12, -5, 1.6],
+      [-13, 17, 3.4, 2.6],
     ],
   },
   rooftop: {
     ...site(3, 0),
-    solids: [[0, -2, 24, 16]],
-    roof: { x: 0, z: -2, w: 24, d: 16, y: 14.2, floors: 4 },
+    buildings: [
+      [0, 11, 34, 20, 5, 8],
+      [-18, -17, 17, 14, 3, 5],
+      [0, -17, 17, 14, 4, 2],
+      [18, -17, 17, 14, 3, 0],
+    ],
+    roof: roof(0, 11, 34, 20, 5),
   },
-  maidan: { ...site(0, 1), solids: [[0, -10.4, 14, 3.4]] },
-  cinema: { ...site(3, 1), solids: [[0, -1.5, 26, 17]] },
+  maidan: { ...site(0, 1), solids: [[0, -21.6, 30, 5.4]] },
+  cinema: {
+    ...site(3, 1),
+    buildings: [
+      [-18, -17.5, 17, 13, 5, 3],
+      [0, -17.5, 17, 13, 4, 4],
+      [18, -17.5, 17, 13, 6, 5],
+    ],
+    solids: [[0, 5.6, 41.6, 27.2]],
+  },
   trucks: {
     ...site(0, 2),
+    buildings: [
+      [-18, -17.5, 17, 13, 4, 1],
+      [0, -17.5, 17, 13, 6, 0],
+      [18, -17.5, 17, 13, 5, 2],
+    ],
     solids: [
-      [-8.6, -7.6, 6.2, 2.8],
-      [0, -7.6, 6.2, 2.8],
-      [8.6, -7.6, 6.2, 2.8],
-      [-10.8, 2.4, 2.8, 6.2],
+      [-18, -6, 6.2, 2.8],
+      [-6, -6, 6.2, 2.8],
+      [6, -6, 6.2, 2.8],
+      [18, -6, 6.2, 2.8],
     ],
-    tables: [
-      [-3.4, 0],
-      [1.6, 0],
-      [6.6, 0],
-      [-3.4, 5.4],
-      [1.6, 5.4],
-      [6.6, 5.4],
-    ],
+    tables: [2, 9, 16].flatMap((z) => [-18, -10, -2, 6, 14].map((x) => [x + (z % 2) * 2, z])),
   },
   hotel: {
     ...site(3, 2),
-    solids: [[0, -1, 26, 16]],
-    roof: { x: 0, z: -1, w: 26, d: 16, y: 26.6, floors: 8 },
+    buildings: [[0, 9, 42, 24, 12, 6]],
+    solids: [[0, -14, 18, 9]],
+    roof: roof(0, 9, 42, 24, 12),
   },
 };
 // Places the player opens one by one. Each needs its neighbour first, so the
@@ -193,18 +229,18 @@ export const placeKeys = Object.keys(places);
 export const placeAt = (key) => (key === 'fountain' ? centre : grounds[key]);
 // Where the player stands to look at a place or to go in.
 export const placeDoor = (key) =>
-  key === 'fountain' ? { x: 0, z: centre.z + 9.6 } : { x: grounds[key].x, z: grounds[key].z + 14.4 };
+  key === 'fountain'
+    ? { x: 0, z: centre.z + 9.6 }
+    : { x: grounds[key].x, z: grounds[key].z + blockSize.d / 2 - 3.4 };
 export const roofOf = (key) => {
   const g = grounds[key],
     r = g?.roof;
   return r && { x: g.x + r.x, z: g.z + r.z, w: r.w, d: r.d, y: r.y };
 };
 export function solidsOf(key) {
-  const g = grounds[key],
-    at = (list, w, d) => (list || []).map(([x, z]) => [x, z, w, d]);
+  const g = grounds[key];
   return [
-    ...at(g.houses, house.w, house.d),
-    ...at(g.towers, high.w, high.d),
+    ...(g.buildings || []).map((b) => b.slice(0, 4)),
     ...(g.stalls || []).map(([x, z]) => [x, z + 3.6, 3.9, 1.4]),
     ...(g.tables || []).map(([x, z]) => [x, z, 0.75]),
     ...(g.round ? [g.round] : []),
@@ -305,18 +341,29 @@ const arc = (from, to, n = 12) =>
 // share its directions, so no two routes ever cross.
 export const routes = [
   round(
-    [...arc(Math.PI / 2 + 0.24, Math.PI - 0.24), [-98.6, centre.z + 4.3], [-98.6, 188.5], [-4.3, 188.5]],
+    [
+      ...arc(Math.PI / 2 + 0.24, Math.PI - 0.24),
+      [-148.6, centre.z + 4.3],
+      [-148.6, 260.5],
+      [-4.3, 260.5],
+    ],
     4,
   ),
-  round([...arc(0.24, Math.PI / 2 - 0.24), [4.3, 188.5], [98.6, 188.5], [98.6, centre.z + 4.3]], 4),
+  round([...arc(0.24, Math.PI / 2 - 0.24), [4.3, 260.5], [148.6, 260.5], [148.6, centre.z + 4.3]], 4),
   [
-    [-106, centre.z - 4.3],
+    [-156, centre.z - 4.3],
     ...arc(-Math.PI + 0.24, -0.24, 16).map(([x, z]) => [x, z]),
-    [106, centre.z - 4.3],
+    [156, centre.z - 4.3],
   ],
 ].map((points, i) => track(points, i < 2));
-// Metro columns stand in the middle of the street behind the first blocks.
-export const metroLine = { z: 145, x: 24, gap: 16 };
+// Metro columns stand in the middle of the street behind the first blocks, and
+// never on a crossing.
+export const metroLine = {
+  z: 193,
+  x: 40,
+  pillars: [16, 32, 48, 64, 90, 106, 122, 138].flatMap((x) => [-x, x]),
+};
+export const airport = { x: 0, z: 292 };
 const staffed = (p) => p.shops.filter((s) => s.ceo).length;
 export const placeBuilt = (city, key) => !!city.places?.[key];
 export const placeMissing = (city, key) =>
@@ -332,3 +379,82 @@ export function placeLock(p, key) {
 }
 export const placeIncome = (city) =>
   placeKeys.reduce((n, key) => n + (placeBuilt(city, key) ? places[key].yield : 0), 0);
+
+// Rides follow the roads and keep left. The circus is only for walking and
+// through traffic, so a ride goes around it.
+const lines = [highRoad.z, ...rows];
+const laneOf = (vertical, at) => (at === (vertical ? centre.x : centre.z) ? 4.2 : 2.5);
+function kerbside({ x, z }) {
+  const span = (v, list) => Math.max(list[0], Math.min(list.at(-1), v)),
+    options = [
+      ...columns.map((c) => ({ x: c, z: span(z, lines), vertical: true })),
+      ...lines.map((l) => ({ x: span(x, columns), z: l, vertical: false })),
+    ].filter((o) => Math.hypot(o.x - centre.x, o.z - centre.z) > circus.ring + 2);
+  return options.reduce((a, b) =>
+    Math.hypot(b.x - x, b.z - z) < Math.hypot(a.x - x, a.z - z) - 0.01 ? b : a,
+  );
+}
+export function rideRoute(from, to) {
+  const start = kerbside(from),
+    end = kerbside(to),
+    nodes = [start, end];
+  for (const x of columns)
+    for (const z of lines) if (x !== centre.x || z !== centre.z) nodes.push({ x, z });
+  // Two points are joined when no crossing and no circus lies between them.
+  const joined = (a, b) => {
+    const up = a.x === b.x,
+      flat = a.z === b.z;
+    if (up === flat || (up ? !columns.includes(a.x) : !lines.includes(a.z))) return false;
+    const k = up ? 'z' : 'x',
+      low = Math.min(a[k], b[k]),
+      high = Math.max(a[k], b[k]);
+    if ((up ? a.x === centre.x : a.z === centre.z) && low < centre[k] && high > centre[k]) return false;
+    return !(up ? lines : columns).some((v) => v > low && v < high);
+  };
+  const far = nodes.map((_, i) => (i ? Infinity : 0)),
+    back = [],
+    open = new Set(nodes.keys());
+  while (open.size) {
+    const i = [...open].reduce((a, b) => (far[b] < far[a] ? b : a));
+    open.delete(i);
+    if (i === 1) break;
+    for (const j of open)
+      if (joined(nodes[i], nodes[j])) {
+        // A turn costs a little, so rides prefer long straight roads.
+        const d = far[i] + Math.abs(nodes[i].x - nodes[j].x) + Math.abs(nodes[i].z - nodes[j].z) + 6;
+        if (d < far[j]) {
+          far[j] = d;
+          back[j] = i;
+        }
+      }
+  }
+  if (far[1] === Infinity || (start.x === end.x && start.z === end.z)) return null;
+  const way = [end];
+  for (let i = back[1]; i !== undefined; i = back[i]) way.unshift(nodes[i]);
+  // Keep only the turns, then move each stretch to its left lane.
+  const turns = way.filter(
+    (a, i) =>
+      !i ||
+      i === way.length - 1 ||
+      !(
+        (way[i - 1].x === a.x && way[i + 1].x === a.x) ||
+        (way[i - 1].z === a.z && way[i + 1].z === a.z)
+      ),
+  );
+  const legs = turns.slice(1).map((b, i) => {
+    const a = turns[i],
+      vertical = a.x === b.x,
+      gap = laneOf(vertical, vertical ? a.x : a.z);
+    return vertical
+      ? { vertical, at: a.x + Math.sign(b.z - a.z) * gap }
+      : { vertical, at: a.z - Math.sign(b.x - a.x) * gap };
+  });
+  const points = turns.map((p, i) => {
+    const near = [legs[i - 1], legs[i]].filter(Boolean),
+      up = near.find((l) => l.vertical),
+      flat = near.find((l) => !l.vertical);
+    return [up ? up.at : p.x, flat ? flat.at : p.z];
+  });
+  const curved = round(points, 5).slice(5, -5);
+  return track([points[0], ...curved, points.at(-1)], false);
+}

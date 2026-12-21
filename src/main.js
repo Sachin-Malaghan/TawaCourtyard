@@ -2,6 +2,8 @@ import { wireTaps } from './ui/taps.js';
 import { canvasState } from './art/engine.js';
 import { applyQuality, measure, startQuality } from './art/quality.js';
 import { venues } from './content/venues.js';
+import { testing } from './art/bench.js';
+import { drawTest, wireTest } from './ui/speedtest.js';
 import { drawMarkers } from './ui/markers.js';
 import { updatePanel } from './ui/menus.js';
 
@@ -116,6 +118,7 @@ wireCamera();
 wireMinimap();
 wireStreet();
 wireTaps();
+wireTest();
 document.addEventListener('pointerdown', audioOn, { passive: true });
 document.addEventListener('keydown', audioOn);
 const away = Date.now() - (state.progress.stamp || Date.now());
@@ -146,6 +149,10 @@ function frame(now) {
   const dt = Math.min(0.15, elapsed);
   last = now;
   if (suspended || document.hidden) return requestAnimationFrame(frame);
+  if (testing()) {
+    drawTest(elapsed);
+    return requestAnimationFrame(frame);
+  }
   if (state.paused && canvasState.stale) {
     canvasState.stale = false;
     draw(state.sim, 0);

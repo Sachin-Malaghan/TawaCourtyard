@@ -31,7 +31,7 @@ import {
 } from './engine.js';
 import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 import { building, grounds } from './estate.js';
-import { person } from './people.js';
+import { person, stature } from './people.js';
 import { quality, simple } from './quality.js';
 import { drawNightlife } from './nightlife.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
@@ -110,7 +110,8 @@ function character(kind, id, x, z, v, rank, angle) {
     z,
   );
   o.rotation.y = angle;
-  o.scale.setScalar(kind === 'owner' ? 1.09 : 1);
+  // Guests differ in height as people do. Everyone else keeps their uniform fit.
+  o.scale.setScalar(kind === 'owner' ? 1.04 : kind === 'guest' ? stature(id) : 1);
   return o;
 }
 function walking(a, v, s, dt, load) {
@@ -455,7 +456,8 @@ export function draw(sim, dt) {
     for (const w of sh.workers) walking(w, v, s, dt, w.load < 0 ? [-1] : Array(w.load).fill(s.id));
   }
   const street = ui.mode === 'walk';
-  if (p.shops.length)
+  // A passenger sits inside the rickshaw.
+  if (p.shops.length && !(street && ui.walker.ride))
     walking(
       street || ui.away ? ui.walker : sim.player,
       venues[0],
@@ -464,8 +466,8 @@ export function draw(sim, dt) {
       street || ui.away ? [] : p.bag,
     );
   // Distance haze closes the horizon that only the street camera can see.
-  scene.fog.near = street ? 90 : 400;
-  scene.fog.far = street ? 290 : 500;
+  scene.fog.near = street ? 130 : 700;
+  scene.fog.far = street ? 420 : 900;
   scene.fog.color.copy(scene.background);
   for (const list of models.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
   const c = sim.shifts[0]?.courier ?? { phase: 'away', x: 0 };

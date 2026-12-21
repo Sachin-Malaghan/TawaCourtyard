@@ -138,11 +138,11 @@ export function drawMarkers(sim) {
   const site = sim.p.city.site;
   if (site && ['city', 'walk'].includes(ui.mode))
     pin('place-clock', 'work-clock', placeAt(site.key), 6, durationText(site.until - sim.now));
-  if (ui.mode === 'walk' && !ui.walker.roof)
+  if (ui.mode === 'walk' && !ui.walker.roof && !ui.walker.ride)
     for (const id of toVisit(sim.p)) {
       const at = doorstep(id);
       // Labels far down the street would only pile up on the horizon.
-      if (Math.hypot(at.x - ui.walker.x, at.z - ui.walker.z) < 70)
+      if (Math.hypot(at.x - ui.walker.x, at.z - ui.walker.z) < 90)
         pin('door-' + id, 'work-clock visit', at, 2.4, sightName(id));
     }
   for (const sh of sim.shifts) {
