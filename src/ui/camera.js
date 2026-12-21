@@ -4,7 +4,7 @@ import { clearing } from '../content/projects.js';
 import { isOpen, openingStep } from '../content/opening.js';
 import { completionFrame, dismissCompletion } from './completions.js';
 import { celebrate } from '../art/upgrade.js';
-import { sound, audioOn } from '../art/audio.js';
+import { applaud, audioOn } from '../art/audio.js';
 import { text, icon, notify } from './components.js';
 import { siteFor } from '../content/opening.js';
 import { currentJob } from '../sim/construction.js';
@@ -30,11 +30,11 @@ function showCompletion(sim) {
       text('resultTitle', shot.title);
       text('resultDetail', shot.detail);
       el.dataset.phase = 'moving';
-      sound(shot.opened ? 970 : 810);
     }
   }
   if (shot?.shown && !shot.celebrated) {
     shot.celebrated = true;
+    applaud(!!shot.opened);
     el.dataset.phase = 'arrived';
     celebrate(sim, shot.point, shot.wide, shot.hire);
   }
@@ -381,6 +381,17 @@ export function wireCamera() {
   $('#resultSkip').innerHTML = icon('close');
   $('#completion').onclick = interrupt;
   let dismissTap = false;
+  // The return button hands its finger to the canvas, so the same press that
+  // brings the view back can keep dragging as the joystick.
+  $('#return').onclick = follow;
+  $('#return').onpointerdown = (e) => {
+    if (state.paused) return;
+    release();
+    follow();
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
+    drag = { x: e.clientX, z: e.clientY, moved: false, handed: true };
+  };
   document.addEventListener(
     'pointerdown',
     (e) => {
@@ -453,7 +464,7 @@ export function wireCamera() {
   };
   canvas.onpointerup = (e) => {
     if (ui.mode === 'walk') return streetUp(e);
-    const click = drag && !drag.moved && pointers.size === 1;
+    const click = drag && !drag.moved && !drag.handed && pointers.size === 1;
     release();
     if (click && !dismissTap) tap(e.clientX, e.clientY);
   };

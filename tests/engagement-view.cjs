@@ -44,6 +44,7 @@ const { key, sample } = require('./state.cjs');
           'pause',
           'goal',
           'build',
+          'return',
           'compass',
           'pad',
           'run',
@@ -101,15 +102,39 @@ const { key, sample } = require('./state.cjs');
     await p.waitForFunction(() => document.querySelector('#location').textContent === 'Marigold');
 
     await tap('pause');
-    assert.match(await p.locator('#musicLevel').innerText(), /Full/);
-    await tap('musicLevel');
-    assert.match(await p.locator('#musicLevel').innerText(), /Soft/);
+    assert.match(await p.locator('#soundLevel').innerText(), /Full/);
+    await tap('soundLevel');
+    assert.match(await p.locator('#soundLevel').innerText(), /Soft/);
     await tap('masterKey');
     await p.getByRole('button', { name: 'Start test mode', exact: true }).tap();
     await tap('unlockCity');
     for (const [w, h] of sizes) await clear(w, h);
     await p.setViewportSize({ width: 390, height: 820 });
     await shot('City-map');
+    // The gold button always leads back to the player, with a tap or a drag.
+    const away = async () => {
+      const b = await p.locator('#minimap').boundingBox();
+      await p.touchscreen.tap(b.x + b.width * 0.5, b.y + b.height * 0.93);
+      await p.locator('#return').waitFor();
+    };
+    await tap('return');
+    await p.locator('#return').waitFor({ state: 'hidden' });
+    assert.equal(await p.locator('#land').innerText(), 'Land');
+    await away();
+    const back = await p.locator('#return').boundingBox();
+    const thumb = await p.context().newCDPSession(p);
+    const press = (type, points) =>
+      thumb.send('Input.dispatchTouchEvent', { type, touchPoints: points });
+    const at = { x: back.x + 30, y: back.y + 28 };
+    await press('touchStart', [at]);
+    await press('touchMove', [{ x: at.x + 20, y: at.y }]);
+    await press('touchMove', [{ x: at.x + 60, y: at.y }]);
+    await p.locator('#joystick').waitFor();
+    assert.equal(await p.locator('#land').innerText(), 'Land');
+    await shot('Return-walk');
+    await press('touchEnd', []);
+    await p.locator('#joystick').waitFor({ state: 'hidden' });
+    await away();
     await tap('walk');
     await p.waitForFunction(() => document.querySelector('#stage').textContent === 'STREET VIEW');
     await shot('Street-view');
@@ -149,7 +174,7 @@ const { key, sample } = require('./state.cjs');
     // Nothing earned in the tester sandbox reaches the normal save.
     assert.equal((await data()).club.rounds, 0);
     assert.deepEqual(faults, []);
-    console.log('Minimap, goals, music setting, street view and control layout passed');
+    console.log('Minimap, goals, sound setting, street view and control layout passed');
   } finally {
     await b.close();
   }

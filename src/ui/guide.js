@@ -96,7 +96,7 @@ export function help(m) {
   element(host, 'small', '', 'Movement');
   copy(
     host,
-    'Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. Tap Follow to return to your character. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner.',
+    'Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. From any other view, tap the gold Back to player button, or drag it to return and walk straight away. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner.',
   );
   element(host, 'small', '', 'Your first shift');
   copy(

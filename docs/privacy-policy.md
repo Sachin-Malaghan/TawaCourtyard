@@ -10,7 +10,7 @@ The game does not collect, transmit or share any personal data. It has no accoun
 
 ## What is stored on your device
 
-The game saves your progress locally on your device only: restaurants and land owned, upgrades, staff, sales, daily goals, stamps and medals, settings such as sound, music and night mode, and timestamps used to track play time. This data never leaves your device. We cannot see it.
+The game saves your progress locally on your device only: restaurants and land owned, upgrades, staff, sales, daily goals, stamps and medals, settings such as sound and night mode, and timestamps used to track play time. This data never leaves your device. We cannot see it.
 
 ## Network access and permissions
 

@@ -455,7 +455,7 @@ export function objective(sim, s) {
     return instruction(
       'Inspecting · ' + v.name,
       'Tap here to walk to this restaurant',
-      'Or tap Follow to return to your player.',
+      'Or tap Back to player to return.',
       () => visit(s.id),
     );
   if (s.server === false && (!p.bag.length || p.bag.includes(-1) || p.bag.includes(s.id)))

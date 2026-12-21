@@ -38,23 +38,14 @@ export function move(sim, o, dx, dz, others, slip = true) {
   }
   return false;
 }
+function clearLine(sim, a, b) {
+  const n = Math.ceil(distance(a, b) / 0.1);
+  for (let i = 1; i <= n; i++)
+    if (!walkable(sim, a.x + ((b.x - a.x) * i) / n, a.z + ((b.z - a.z) * i) / n)) return false;
+  return true;
+}
 export function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
   if (o.yieldUntil > sim.time) return false;
-  // In a single-file gap, let one walker back out to the nearest aisle.
-  if (
-    o.kind === 'staff' &&
-    sim.goal &&
-    (o.backUntil > sim.time ||
-      (o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09))
-  ) {
-    if (!(o.backUntil > sim.time)) {
-      o.backUntil = sim.time + 0.67;
-      o.backSign = o.z > sim.player.z ? 1 : -1;
-    }
-    move(sim, o, 0, o.backSign * speed * dt, others);
-    o.path = null;
-    return false;
-  }
   const d = distance(o, to);
   if (d < range) {
     o.path = null;
@@ -64,37 +55,18 @@ export function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
   if (o.to !== to || retry || !o.path) {
     o.to = to;
     o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
+    // From between two grid points, a direct first leg could clip a table corner.
+    if (o.path.length && !clearLine(sim, o, o.path[0])) o.path.unshift(grid.closest(o));
     o.retry = sim.time + 0.46;
     o.stall = 0;
   }
-  // At owner speed, an occupied grid corner can cause repeated sidesteps around a waypoint.
-  while (
-    o.path.length &&
-    distance(o, o.path[0]) < (o.kind === 'owner' && o.path.length > 1 ? 0.29 : 0.11)
-  )
-    o.path.shift();
+  while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
   const next = o.path[0] || to;
   let before = distance(o, next);
   const k = Math.min(1, (speed * dt) / Math.max(0.001, before));
   move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
   if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
   else o.stall = 0;
-  // An idle owner can block the narrow strip between a stove and a counter.
-  // Sidestep only when no movement, payment or construction is requested.
-  const owner = sim.player;
-  if (
-    o.kind === 'staff' &&
-    o.job &&
-    o.stall > 0.14 &&
-    !sim.goal &&
-    !sim.selected &&
-    !sim.stick[0] &&
-    !sim.stick[1] &&
-    distance(owner, o) < 1.05
-  ) {
-    const r = distance(owner, o) || 1;
-    move(sim, owner, ((owner.x - o.x) * dt * 2.6) / r, ((owner.z - o.z) * dt * 2.6) / r, others);
-  }
   return distance(o, to) < range;
 }
 // Guests get priority over the walking controls. A bystander steps to a free
@@ -223,13 +195,14 @@ export function settle(sim) {
   const group = [];
   for (const sh of sim.shifts) group.push(...sh.guests);
   for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
-    if (!walkable(sim, o.x, o.z) || obstacle(group, o, o.x, o.z)) {
+    const near = o === sim.player ? [] : group;
+    if (!walkable(sim, o.x, o.z) || obstacle(near, o, o.x, o.z)) {
       // Only construction or a newly hired worker can occupy a changed footprint.
       search: for (let n = 1; n < 22; n++)
         for (let i = 0; i < 18; i++) {
           let x = o.x + n * 0.25 * Math.sin(i * 0.35),
             z = o.z + n * 0.25 * Math.cos(i * 0.35);
-          if (walkable(sim, x, z) && !obstacle(group, o, x, z)) {
+          if (walkable(sim, x, z) && !obstacle(near, o, x, z)) {
             o.x = x;
             o.z = z;
             break search;
@@ -237,6 +210,6 @@ export function settle(sim) {
         }
       o.path = null;
     }
-    group.push(o);
+    if (o !== sim.player) group.push(o);
   }
 }

@@ -1,5 +1,6 @@
 import { rewards, openGift, ownsCard } from '../core/rewards.js';
 import { element, button, copy } from './components.js';
+import { applaud } from '../art/audio.js';
 import { venues } from '../content/venues.js';
 export function giftCards(m) {
   const { p, s, host } = m;
@@ -24,7 +25,9 @@ export function giftCards(m) {
         card,
         'Open gift · ' + name,
         () => {
-          if (openGift(p, key)) m.go('hr', s.id);
+          if (!openGift(p, key)) return;
+          applaud();
+          m.go('hr', s.id);
         },
         'hot wide',
       ).id = 'gift-' + key;

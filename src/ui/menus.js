@@ -3,7 +3,6 @@ import { goalsPanel } from './goals.js';
 import { cityMap } from './minimap.js';
 import { streetOpen } from '../core/engagement.js';
 import { beginStroll } from '../sim/stroll.js';
-import { volumes, musicLevel } from '../art/music.js';
 import { shorePanel } from './shore.js';
 import { itemPanel } from './items.js';
 import { collect } from '../sim/shift.js';
@@ -20,7 +19,7 @@ import { venues, spot } from '../content/venues.js';
 import { refresh, walkToGrid, routeTo } from '../sim/shift.js';
 import { upgrades, team, hr, expansion, report } from './business.js';
 import { button, copy, notify, card, element, money, text } from './components.js';
-import { sound, audioOn } from '../art/audio.js';
+import { audioOn, volumes, soundLevel } from '../art/audio.js';
 
 let live = [],
   tab = 'Dining',
@@ -233,7 +232,6 @@ function startPlot(id) {
   ui.focus = id;
   if (clearing(sim.p.shops[id])) target(venues[id], 'survey');
   else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
-  sound(640);
   notify(venues[id].name + ' · Land purchased');
 }
 export function firstPurchase() {
@@ -301,7 +299,6 @@ export function menu(id, focus, section, item) {
     if (key === 'land') return startPlot(i);
     refresh(sim);
     store(state);
-    sound(875);
     menu(id);
     notify(q.label + ' upgraded');
   }
@@ -420,23 +417,23 @@ export function menu(id, focus, section, item) {
     );
     card(
       host,
-      'Music and ambience',
-      p.sound ? volumes[musicLevel(p)] : 'Sound is off',
+      'Environment sound',
+      p.sound ? volumes[soundLevel(p)] : 'Sound is off',
       'Change',
       () => {
-        p.music = (musicLevel(p) + 2) % 3;
+        p.music = (soundLevel(p) + 2) % 3;
         audioOn();
         menu('pause');
       },
       'next',
-    ).id = 'musicLevel';
+    ).id = 'soundLevel';
     button(host, 'Player guide', () => menu('help'));
     button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
 
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.19 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.20 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'erase') {

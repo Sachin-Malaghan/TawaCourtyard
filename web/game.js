@@ -122,10 +122,10 @@
     });
     shape(p, geo.p, m, x, y, z, w, h, 1).rotation.x = -0.42;
   }
-  function bake(root2) {
-    root2.updateWorldMatrix(true, true);
-    let inv = root2.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
-    root2.traverse((o) => {
+  function bake(root) {
+    root.updateWorldMatrix(true, true);
+    let inv = root.matrixWorld.clone().invert(), sets = /* @__PURE__ */ new Map();
+    root.traverse((o) => {
       if (!o.isMesh) return;
       let m = o.material, key2 = m.map ? m : m.metalness ? "metal" : "paint";
       if (!sets.has(key2)) sets.set(key2, { position: [], normal: [], uv: [], color: [], index: [] });
@@ -135,7 +135,7 @@
         out.color.push(m.color.r, m.color.g, m.color.b);
       for (let i of g2.index.array) out.index.push(i + start);
     });
-    root2.clear();
+    root.clear();
     for (let [key2, data] of sets) {
       let g2 = new T.BufferGeometry();
       g2.setIndex(data.index);
@@ -149,15 +149,15 @@
       let mesh = new T.Mesh(g2, m);
       mesh.castShadow = mesh.receiveShadow = !m.transparent;
       mesh.userData.baked = true;
-      root2.add(mesh);
+      root.add(mesh);
     }
-    return root2;
+    return root;
   }
-  function dispose(root2) {
-    root2.traverse((o) => {
+  function dispose(root) {
+    root.traverse((o) => {
       if (o.userData.baked) o.geometry.dispose();
     });
-    root2.removeFromParent();
+    root.removeFromParent();
   }
   function resize() {
     const ratio = innerWidth / innerHeight;
@@ -558,13 +558,13 @@
       1
     ]
   ].map(
-    ([name, type, dish, x, z, level2, skill, sales, cost, ink, accent, price, manager, food, style], id) => ({
+    ([name, type, dish, x, z, level3, skill, sales, cost, ink, accent, price, manager, food, style], id) => ({
       name,
       type,
       dish,
       x,
       z,
-      level: level2,
+      level: level3,
       skill,
       sales,
       cost,
@@ -1785,9 +1785,9 @@
         }
       }
       const out = [];
-      for (let i = nearest, step2 = 0; i !== start; i = parent[i]) {
-        if (i - parent[i] !== step2) out.push(coord(i));
-        step2 = i - parent[i];
+      for (let i = nearest, step = 0; i !== start; i = parent[i]) {
+        if (i - parent[i] !== step) out.push(coord(i));
+        step = i - parent[i];
       }
       return out.reverse();
     }
@@ -1840,18 +1840,15 @@
     }
     return false;
   }
+  function clearLine(sim, a, b) {
+    const n = Math.ceil(distance(a, b) / 0.1);
+    for (let i = 1; i <= n; i++)
+      if (!walkable(sim, a.x + (b.x - a.x) * i / n, a.z + (b.z - a.z) * i / n)) return false;
+    return true;
+  }
   function follow(sim, o, to, grid, others, speed, dt, range = 0.28) {
     var _a;
     if (o.yieldUntil > sim.time) return false;
-    if (o.kind === "staff" && sim.goal && (o.backUntil > sim.time || o.stall > 0.12 && distance(o, sim.player) < 0.91 && sim.player.stall > 0.09)) {
-      if (!(o.backUntil > sim.time)) {
-        o.backUntil = sim.time + 0.67;
-        o.backSign = o.z > sim.player.z ? 1 : -1;
-      }
-      move(sim, o, 0, o.backSign * speed * dt, others);
-      o.path = null;
-      return false;
-    }
     const d = distance(o, to);
     if (d < range) {
       o.path = null;
@@ -1861,22 +1858,17 @@
     if (o.to !== to || retry || !o.path) {
       o.to = to;
       o.path = grid.find(o, to, o.stall > 0.12 ? others : []);
+      if (o.path.length && !clearLine(sim, o, o.path[0])) o.path.unshift(grid.closest(o));
       o.retry = sim.time + 0.46;
       o.stall = 0;
     }
-    while (o.path.length && distance(o, o.path[0]) < (o.kind === "owner" && o.path.length > 1 ? 0.29 : 0.11))
-      o.path.shift();
+    while (o.path.length && distance(o, o.path[0]) < 0.11) o.path.shift();
     const next = o.path[0] || to;
     let before = distance(o, next);
     const k = Math.min(1, speed * dt / Math.max(1e-3, before));
     move(sim, o, (next.x - o.x) * k, (next.z - o.z) * k, others);
     if (before - distance(o, next) < speed * dt * 0.3) o.stall = (o.stall || 0) + dt;
     else o.stall = 0;
-    const owner2 = sim.player;
-    if (o.kind === "staff" && o.job && o.stall > 0.14 && !sim.goal && !sim.selected && !sim.stick[0] && !sim.stick[1] && distance(owner2, o) < 1.05) {
-      const r = distance(owner2, o) || 1;
-      move(sim, owner2, (owner2.x - o.x) * dt * 2.6 / r, (owner2.z - o.z) * dt * 2.6 / r, others);
-    }
     return distance(o, to) < range;
   }
   function giveWay(sim, blocker, g2, dx, dz, people2, dt, depth = 0) {
@@ -1898,10 +1890,10 @@
     }
     const cross = (blocker.x - g2.x) * dz - (blocker.z - g2.z) * dx;
     const side = cross < 0 ? -1 : 1;
-    const step2 = dt * 3.4;
+    const step = dt * 3.4;
     for (const sign2 of [side, -side]) {
       for (const advance of [0.45, 1.2, 2, 0, 12, 1e4, -0.35, -0.75, -1.25, -3, -12]) {
-        let f = step2 / Math.hypot(advance, 1);
+        let f = step / Math.hypot(advance, 1);
         const x = blocker.x + f * (sign2 * dz + advance * dx), z = blocker.z + f * (-sign2 * dx + advance * dz);
         if (!walkable(sim, x, z) || obstacle(people2, blocker, x, z)) continue;
         blocker.movedAt = sim.time;
@@ -1973,11 +1965,12 @@
     const group2 = [];
     for (const sh of sim.shifts) group2.push(...sh.guests);
     for (const o of [sim.player, ...sim.shifts.flatMap((sh) => sh.workers)]) {
-      if (!walkable(sim, o.x, o.z) || obstacle(group2, o, o.x, o.z)) {
+      const near = o === sim.player ? [] : group2;
+      if (!walkable(sim, o.x, o.z) || obstacle(near, o, o.x, o.z)) {
         search: for (let n = 1; n < 22; n++)
           for (let i = 0; i < 18; i++) {
             let x = o.x + n * 0.25 * Math.sin(i * 0.35), z = o.z + n * 0.25 * Math.cos(i * 0.35);
-            if (walkable(sim, x, z) && !obstacle(group2, o, x, z)) {
+            if (walkable(sim, x, z) && !obstacle(near, o, x, z)) {
               o.x = x;
               o.z = z;
               break search;
@@ -1985,7 +1978,7 @@
           }
         o.path = null;
       }
-      group2.push(o);
+      if (o !== sim.player) group2.push(o);
     }
   }
 
@@ -2189,16 +2182,16 @@
     const s = p.shops[0];
     if (!(s == null ? void 0 : s.beach)) return;
     s.bookings ??= {};
-    for (const [key2, rate] of Object.entries(resortRates)) {
+    for (const [key2, rate2] of Object.entries(resortRates)) {
       if (!s[key2]) continue;
       const booking = s.bookings[key2] ??= { elapsed: 0, visits: 0, total: 0 };
       booking.elapsed += dt;
-      if (booking.elapsed < rate.time) continue;
-      booking.elapsed -= rate.time;
+      if (booking.elapsed < rate2.time) continue;
+      booking.elapsed -= rate2.time;
       booking.visits++;
-      booking.total += rate.income;
-      p.till += rate.income;
-      p.sales += rate.income;
+      booking.total += rate2.income;
+      p.till += rate2.income;
+      p.sales += rate2.income;
     }
   }
 
@@ -2467,12 +2460,6 @@
     const [x, z] = seatAt(v, i);
     return spot(v, x + Math.max(1.54, tableWidth(v, rank2) / 2 + 0.61), z - 0.53);
   };
-  function serviceSide(sim, v, i) {
-    const right = nearSeat(v, i, sim.shifts[v.id].s.tables[i]);
-    if (distance(sim.player, right) > 1.1) return right;
-    const [x] = seatAt(v, i);
-    return { x: 2 * (v.x + x) - right.x, z: right.z };
-  }
   var jobNames = {
     supply: "Stocking the pass",
     serve: "Serving table ",
@@ -2540,7 +2527,7 @@
     }
     const dirty = restoring(s, "wash") ? -1 : s.dirty.findIndex((d, i) => d && !reserved("clean", i));
     if (dirty !== -1 && can("Clean")) {
-      job("clean", serviceSide(sim, v, dirty), dirty);
+      job("clean", nearSeat(v, dirty, s.tables[dirty]), dirty);
       return;
     }
     if (supply()) return;
@@ -2577,7 +2564,7 @@
       } else if (s.stock && j.guest.stage === "wait") {
         w.load = 1;
         s.stock--;
-        return onward("serve", serviceSide(sim, v, j.i));
+        return onward("serve", nearSeat(v, j.i, s.tables[j.i]));
       }
     }
     if (j.kind === "clean" && s.dirty[j.i]) {
@@ -2738,15 +2725,15 @@
     p.till = 0;
     sim.effect("collect", sim.player, amount);
   }
-  function owner(sim, all, dt) {
+  function owner(sim, dt) {
     var _a;
     const { player: o, stick, p } = sim, speed = 5.4 + p.skill * 0.3;
-    if (clearing(p.shops[0]) || o.yieldUntil > sim.time) return;
+    if (clearing(p.shops[0])) return;
     if (stick[0] || stick[1]) {
       sim.manualUntil = sim.time + 1;
       sim.goal = null;
-      move(sim, o, stick[0] * dt * speed, stick[1] * dt * speed, all);
-    } else if (sim.goal && (follow(sim, o, sim.goal, sim.grid, all, speed, dt, 0.45) || sim.time > o.until))
+      move(sim, o, stick[0] * dt * speed, stick[1] * dt * speed, []);
+    } else if (sim.goal && (follow(sim, o, sim.goal, sim.grid, [], speed, dt, 0.45) || sim.time > o.until))
       sim.goal = null;
     const job = currentJob(sim);
     if (job && job.key !== "clean" && onSite(sim, job)) {
@@ -2853,13 +2840,11 @@
     if (!sim.p.shops.length) return;
     const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
     for (const actor2 of all) startMotion(actor2);
-    owner(sim, all, dt);
+    owner(sim, dt);
     if (workAtSite(sim, dt)) refresh(sim);
     for (const sh of sim.shifts) {
       const { s, v } = sh;
       const people2 = [...sh.guests, ...sh.workers];
-      if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
-        people2.push(sim.player);
       if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
       if (!restoring(s, "style") && !(restoring(s, "kitchen") && s.work.job.refit))
         cookBatch(sim.p, sh, dt);
@@ -3137,274 +3122,302 @@
     button(host, "Restaurant expansion", () => m.go("expand"));
   }
 
-  // src/art/music.js
-  var root = 146.83;
-  var hz = (semi) => root * 2 ** (semi / 12);
-  var moods = {
-    court: {
-      beat: 0.6,
-      chords: [
-        [0, 7, 16],
-        [9, 16, 24],
-        [5, 12, 21],
-        [7, 14, 23]
-      ],
-      lead: [
-        [24, 0, 28, 31, 0, 28, 26, 0],
-        [33, 0, 31, 28, 0, 24, 26, 28],
-        [29, 0, 33, 31, 0, 29, 28, 0],
-        [26, 0, 31, 0, 35, 33, 31, 0]
-      ],
-      flute: 0.5,
-      drum: 0.8,
-      pluck: 1
-    },
-    shore: {
-      beat: 0.78,
-      chords: [
-        [0, 12, 19],
-        [5, 12, 21],
-        [9, 16, 24],
-        [5, 12, 19]
-      ],
-      lead: [
-        [31, 0, 0, 28, 0, 0, 24, 0],
-        [33, 0, 0, 31, 0, 29, 0, 0],
-        [28, 0, 0, 31, 0, 0, 33, 0],
-        [31, 0, 29, 0, 28, 0, 0, 0]
-      ],
-      flute: 0.75,
-      drum: 0,
-      pluck: 0.7
-    },
-    city: {
-      beat: 0.5,
-      chords: [
-        [0, 7, 16],
-        [7, 14, 23],
-        [9, 16, 24],
-        [5, 12, 21]
-      ],
-      lead: [
-        [28, 31, 0, 36, 0, 35, 31, 0],
-        [26, 31, 0, 35, 0, 33, 31, 0],
-        [28, 33, 0, 36, 0, 35, 33, 31],
-        [29, 0, 33, 0, 36, 33, 31, 29]
-      ],
-      flute: 0.6,
-      drum: 1,
-      pluck: 0.9
-    },
-    night: {
-      beat: 0.85,
-      chords: [
-        [9, 16, 24],
-        [5, 12, 21],
-        [0, 7, 16],
-        [7, 14, 21]
-      ],
-      lead: [
-        [24, 0, 0, 0, 28, 0, 0, 0],
-        [21, 0, 0, 24, 0, 0, 0, 0],
-        [28, 0, 0, 0, 26, 0, 24, 0],
-        [23, 0, 0, 0, 26, 0, 0, 0]
-      ],
-      flute: 0.45,
-      drum: 0,
-      pluck: 0.6
-    }
-  };
-  var volumes = ["Off", "Soft", "Full"];
-  var musicLevel = (p) => p.music ?? 2;
-  var rig = null;
-  var step = 0;
-  var bar2 = 0;
-  var nextAt = 0;
-  var current = "court";
-  var timer = 0;
-  function build(ctx3) {
-    const master = ctx3.createGain();
-    master.gain.value = 0;
-    const limit = ctx3.createDynamicsCompressor();
-    limit.threshold.value = -16;
-    master.connect(limit).connect(ctx3.destination);
-    const n = Math.floor(ctx3.sampleRate * 1.9), impulse = ctx3.createBuffer(2, n, ctx3.sampleRate);
-    for (let k = 0; k < 2; k++) {
-      const d = impulse.getChannelData(k);
-      for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n) ** 3.2;
-    }
-    const reverb = ctx3.createConvolver();
-    reverb.buffer = impulse;
-    const wet = ctx3.createGain();
-    wet.gain.value = 0.3;
-    const music = ctx3.createGain();
-    music.connect(master);
-    music.connect(reverb).connect(wet).connect(master);
-    const noise = ctx3.createBuffer(1, ctx3.sampleRate * 3, ctx3.sampleRate), data = noise.getChannelData(0);
-    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
-    const bed = (type, freq, q) => {
-      const src = ctx3.createBufferSource(), filter = ctx3.createBiquadFilter(), gain = ctx3.createGain();
-      src.buffer = noise;
-      src.loop = true;
-      filter.type = type;
-      filter.frequency.value = freq;
-      filter.Q.value = q;
-      gain.gain.value = 0;
-      src.connect(filter).connect(gain).connect(master);
-      src.start();
-      return gain;
+  // src/art/foley.js
+  var rate = 24e3;
+  var tau = Math.PI * 2;
+  function dice(seed) {
+    let s = seed;
+    return () => {
+      s = s * 1664525 + 1013904223 >>> 0;
+      return s / 4294967296;
     };
-    return { ctx: ctx3, master, music, waves: bed("lowpass", 620, 0.4), air: bed("bandpass", 190, 0.6) };
   }
-  function note(freq, at, length, peak, type, attack = 6e-3, cutoff = 0) {
-    const { ctx: ctx3, music } = rig, o = ctx3.createOscillator(), g2 = ctx3.createGain();
-    o.type = type;
-    o.frequency.setValueAtTime(freq, at);
-    g2.gain.setValueAtTime(1e-4, at);
-    g2.gain.exponentialRampToValueAtTime(peak, at + attack);
-    g2.gain.exponentialRampToValueAtTime(1e-4, at + length);
-    if (cutoff) {
-      const f = ctx3.createBiquadFilter();
-      f.type = "lowpass";
-      f.frequency.value = cutoff;
-      o.connect(f).connect(g2).connect(music);
-    } else o.connect(g2).connect(music);
-    o.start(at);
-    o.stop(at + length + 0.03);
-    return o;
+  function resonator(freq, width) {
+    const r = Math.exp(-Math.PI * width / rate), a = 2 * r * Math.cos(tau * freq / rate), b = -r * r, g2 = (1 - r * r) * Math.sin(tau * freq / rate);
+    let y1 = 0, y2 = 0;
+    return (x) => {
+      const y = g2 * x + a * y1 + b * y2;
+      y2 = y1;
+      y1 = y;
+      return y;
+    };
   }
-  function pluck(semi, at, power) {
-    const f = hz(semi);
-    note(f, at, 1.5, 0.075 * power, "triangle", 4e-3);
-    note(f * 2.003, at, 0.62, 0.026 * power, "sine", 3e-3);
-    note(f * 3.01, at, 0.2, 0.012 * power, "sine", 2e-3);
+  function lowpass(freq) {
+    const k = 1 - Math.exp(-tau * freq / rate);
+    let y = 0;
+    return (x) => y += k * (x - y);
   }
-  function flute(semi, at, length, power) {
-    const { ctx: ctx3 } = rig, o = note(hz(semi), at, length, 0.05 * power, "sine", 0.09);
-    const v = ctx3.createOscillator(), g2 = ctx3.createGain();
-    v.frequency.value = 4.9;
-    g2.gain.value = 5;
-    v.connect(g2).connect(o.detune);
-    v.start(at + 0.16);
-    v.stop(at + length);
+  function* level2(out, rms) {
+    let mean = 0, power = 0;
+    for (const v of out) mean += v / out.length;
+    for (const v of out) power += (v - mean) ** 2 / out.length;
+    const g2 = rms / Math.sqrt(power || 1);
+    for (let i = 0; i < out.length; i++) {
+      if (!(i & 4095)) yield;
+      out[i] = 0.8 * Math.tanh((out[i] - mean) * g2 / 0.8);
+    }
+    return out;
   }
-  function pad(chord, at, length) {
-    for (const semi of chord)
-      for (const cents of [-5, 5])
-        note(hz(semi), at, length, 0.03, "sawtooth", length * 0.34, 740).detune.value = cents;
-    note(hz(chord[0] - 12), at, length, 0.06, "sine", 0.08);
+  function loop(raw, fade) {
+    const n = raw.length - fade, out = raw.slice(0, n);
+    for (let i = 0; i < fade; i++) {
+      const t = i / fade * (Math.PI / 2);
+      out[i] = raw[i] * Math.sin(t) + raw[n + i] * Math.cos(t);
+    }
+    return out;
   }
-  function drum(at, low, power) {
-    const o = note(low ? 128 : 236, at, low ? 0.32 : 0.13, (low ? 0.16 : 0.055) * power, "sine", 2e-3);
-    o.frequency.exponentialRampToValueAtTime(low ? 66 : 190, at + 0.1);
-  }
-  function bird(at) {
-    const f = 2300 + Math.random() * 1300;
-    for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
-      const t = at + i * 0.13;
-      note(f, t, 0.1, 9e-3, "sine", 0.02).frequency.linearRampToValueAtTime(
-        f * (1.12 + Math.random() * 0.2),
-        t + 0.09
-      );
+  var vowels = [
+    [730, 1090, 2440],
+    [570, 840, 2410],
+    [440, 1020, 2240],
+    [530, 1840, 2480],
+    [300, 870, 2240]
+  ];
+  function* voice(out, random, { pitch, gain, shout }) {
+    let phase = random(), next = 0, start = 0, end = 0, loud = 0, glide = 1, mouth = null;
+    const soften = lowpass(2600);
+    for (let i = 0; i < out.length; i++) {
+      if (!(i & 2047)) yield;
+      if (i >= next) {
+        const pause = random() < 0.16 ? 0.35 + random() * 0.9 : 0.02 + random() * 0.05;
+        const length = 0.11 + random() * 0.15;
+        start = i;
+        end = i + length * rate;
+        next = end + pause * rate;
+        loud = 0.45 + random() * 0.55;
+        glide = 0.9 + random() * 0.22;
+        const v = vowels[Math.floor(random() * vowels.length)];
+        mouth = v.map((f, k) => resonator(f * (0.94 + random() * 0.14), 90 + k * 50));
+      }
+      const u = (i - start) / (end - start);
+      phase += pitch * glide * (1 + 0.05 * Math.sin(u * 3)) / rate;
+      const saw = 2 * (phase % 1) - 1;
+      const env = u < 1 ? Math.sin(Math.PI * u) * loud : 0;
+      const breath = (random() - 0.5) * (shout ? 0.5 : 0.35);
+      const x = soften(saw + breath) * env;
+      out[i] += gain * (mouth[0](x) + 0.6 * mouth[1](x) + 0.22 * mouth[2](x));
     }
   }
-  function mood() {
-    var _a;
-    if (runtime.progress.night) return "night";
-    if (["shore", "resort"].includes(interfaceState.mode)) return "shore";
-    if (interfaceState.mode === "city") return ((_a = interfaceState.tracked) == null ? void 0 : _a.site) === 2 ? "shore" : "city";
-    return interfaceState.mode === "walk" ? "city" : "court";
-  }
-  function schedule() {
-    const { ctx: ctx3 } = rig;
-    if (nextAt < ctx3.currentTime) nextAt = ctx3.currentTime + 0.08;
-    while (nextAt < ctx3.currentTime + 0.5) {
-      if (step === 0) current = mood();
-      const m = moods[current], chord = m.chords[bar2 % 4], phrase = Math.floor(bar2 / 4) % 4;
-      if (step === 0) pad(chord, nextAt, m.beat * 4.5);
-      const lead = m.lead[bar2 % 4][step];
-      if (phrase !== 3) pluck(chord[step % 3] + 12, nextAt, 0.42 * m.pluck);
-      else if (step % 4 === 0) pluck(chord[step / 4] + 12, nextAt, 0.5 * m.pluck);
-      if (lead && phrase === 1) pluck(lead, nextAt, m.pluck);
-      if (lead && phrase === 2) flute(lead, nextAt, m.beat * 1.25, m.flute);
-      if (m.drum && phrase !== 3) {
-        if (step === 0 || step === 5) drum(nextAt, true, m.drum);
-        if ([2, 3, 6].includes(step)) drum(nextAt, false, m.drum);
-      }
-      if (current !== "night" && step === 3 && Math.random() < 0.3) bird(nextAt);
-      nextAt += m.beat / 2;
-      if (++step === 8) {
-        step = 0;
-        bar2++;
+  function* chatter() {
+    const random = dice(41), raw = new Float32Array(rate * 10);
+    for (let i = 0; i < 11; i++)
+      yield* voice(raw, random, {
+        pitch: i % 2 ? 175 + random() * 55 : 105 + random() * 40,
+        gain: 0.5 + random() * 0.5
+      });
+    for (let i = 0; i < 9; i++) {
+      const at = Math.floor(random() * (raw.length - rate)), f = 2300 + random() * 1700, g2 = 0.02 + random() * 0.03;
+      for (let j = 0; j < rate * 0.16; j++) {
+        const t = j / rate;
+        raw[at + j] += g2 * Math.min(1, t * 700) * Math.exp(-t * 38) * Math.sin(tau * f * t);
       }
     }
+    return yield* level2(loop(raw, rate), 0.11);
   }
-  function balance() {
-    const { ctx: ctx3, master, waves, air } = rig, t = ctx3.currentTime, p = runtime.progress;
-    const gain = p.sound ? [0, 0.85, 1.9][musicLevel(p)] : 0;
-    master.gain.setTargetAtTime(gain, t, 0.4);
-    const place = mood();
-    const sea2 = place === "shore" || ["shore", "resort"].includes(interfaceState.mode) ? 0.06 : 0.01;
-    waves.gain.setTargetAtTime(sea2 * (0.62 + 0.38 * Math.sin(t * 0.74)), t, 0.5);
-    air.gain.setTargetAtTime(place === "city" ? 0.045 : 0.012, t, 0.8);
-    return gain;
+  function* waves() {
+    const random = dice(7), raw = new Float32Array(rate * 14), body2 = lowpass(900), spray = lowpass(3200);
+    for (let i = 0; i < raw.length; i++) {
+      if (!(i & 2047)) yield;
+      const t = i / rate, n = random() * 2 - 1;
+      const a = Math.max(0, Math.sin(tau * t / 6.5)) ** 2, b = Math.max(0, Math.sin(tau * t / 4.33 + 2)) ** 3;
+      raw[i] = body2(n) * (0.5 + a + 0.6 * b) + spray(n) * 0.16 * (a * a + b);
+    }
+    return yield* level2(loop(raw, rate), 0.11);
   }
-  function startMusic() {
-    const ctx3 = interfaceState.audioContext;
-    if (!ctx3 || timer) return;
-    rig ??= build(ctx3);
-    const tick2 = () => {
-      if (ctx3.state === "running" && balance() > 0) schedule();
-    };
-    tick2();
-    timer = setInterval(tick2, 160);
+  function* traffic() {
+    const random = dice(19), raw = new Float32Array(rate * 12), hum = lowpass(420), tyres = lowpass(1300);
+    const cars = [1.5, 4.6, 7.4, 10.2];
+    for (let i = 0; i < raw.length; i++) {
+      if (!(i & 2047)) yield;
+      const t = i / rate, n = random() * 2 - 1;
+      let near = 0;
+      for (const at of cars) near += Math.exp(-(((t - at) / 0.75) ** 2));
+      raw[i] = hum(n) * 0.8 + tyres(n) * 0.5 * near;
+    }
+    return yield* level2(loop(raw, rate), 0.1);
   }
-  function stopMusic() {
-    clearInterval(timer);
-    timer = 0;
+  function* crickets() {
+    const out = new Float32Array(rate * 6);
+    for (const [f, every, shift, g2] of [
+      [4100, 1, 0, 1],
+      [4500, 1.5, 0.4, 0.6]
+    ])
+      for (let i = 0; i < out.length; i++) {
+        if (!(i & 2047)) yield;
+        const t = (i / rate + shift) % every;
+        if (t < 0.42)
+          out[i] += g2 * Math.sin(Math.PI * (t / 0.42)) * Math.sin(tau * 14 * t) ** 2 * Math.sin(tau * f * t);
+      }
+    return yield* level2(out, 0.05);
+  }
+  function* bird(kind) {
+    const random = dice(90 + kind * 13), out = new Float32Array(rate), notes = 2 + kind % 3;
+    for (let k = 0; k < notes; k++) {
+      const at = Math.floor((0.03 + k * 0.17) * rate), length = Math.floor((0.08 + random() * 0.05) * rate), from = 2500 + random() * 900, to = from * (0.86 + random() * 0.4);
+      let phase = 0;
+      for (let j = 0; j < length; j++) {
+        const u = j / length;
+        phase += (from + (to - from) * u) / rate;
+        out[at + j] += Math.sin(Math.PI * u) ** 2 * Math.sin(tau * phase);
+      }
+    }
+    return yield* level2(out, 0.05);
+  }
+  function* cheer(big) {
+    const random = dice(big ? 77 : 53), seconds = big ? 3 : 1.9, out = new Float32Array(Math.floor(rate * seconds));
+    const people2 = big ? 18 : 9;
+    for (let i = 0; i < people2; i++) {
+      const at = random() * 0.22, length = (big ? 1.5 : 0.9) + random() * (big ? 0.9 : 0.45), low = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
+      const mouth = [
+        resonator(560 + wide * 260, 110),
+        resonator(1250 + wide * 550, 150),
+        resonator(2550, 220)
+      ];
+      const soften = lowpass(3e3);
+      let phase = random();
+      const from = Math.floor(at * rate), n = Math.min(out.length - from, Math.floor(length * rate));
+      for (let j = 0; j < n; j++) {
+        if (!(j & 2047)) yield;
+        const u = j / n, t = j / rate;
+        const lift = 1 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.25) ** 0.7);
+        phase += low * lift * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate;
+        const env = Math.min(1, t / 0.09) * (1 - u) ** 0.8;
+        const x = soften(2 * (phase % 1) - 1 + (random() - 0.5) * 0.9) * env * gain;
+        out[from + j] += mouth[0](x) + 0.75 * mouth[1](x) + 0.3 * mouth[2](x);
+      }
+    }
+    const claps = big ? 95 : 42;
+    for (let i = 0; i < claps; i++) {
+      const at = Math.floor((0.15 + random() ** 1.3 * (seconds - 0.5)) * rate), tone = resonator(1e3 + random() * 1100, 700), g2 = (0.5 + random() * 0.8) * (1 - at / out.length);
+      yield;
+      for (let j = 0; j < 0.05 * rate && at + j < out.length; j++) {
+        const t = j / rate;
+        out[at + j] += g2 * tone((random() * 2 - 1) * Math.min(1, t * 1500) * Math.exp(-t * 95));
+      }
+    }
+    yield* level2(out, big ? 0.13 : 0.1);
+    const tail = Math.floor(rate * 0.35);
+    for (let j = 0; j < tail; j++) out[out.length - 1 - j] *= j / tail;
+    return out;
   }
 
   // src/art/audio.js
-  function bell(f, delay, peak, length) {
-    const ctx3 = interfaceState.audioContext;
-    if (!runtime.progress.sound || !ctx3 || ctx3.state !== "running") return;
-    const at = ctx3.currentTime + delay;
-    for (const [ratio, amount, decay] of [
-      [1, 1, 1],
-      [2.01, 0.34, 0.6]
-    ]) {
-      const a = ctx3.createOscillator(), g2 = ctx3.createGain();
-      a.frequency.value = f * ratio;
-      g2.gain.setValueAtTime(1e-4, at);
-      g2.gain.exponentialRampToValueAtTime(peak * amount, at + 5e-3);
-      g2.gain.exponentialRampToValueAtTime(1e-4, at + length * decay);
-      a.connect(g2).connect(ctx3.destination);
-      a.start(at);
-      a.stop(at + length + 0.02);
-    }
-  }
-  var sound = (f) => bell(f, 0, 0.045, 0.24);
-  var cues = {
-    coins: [880, 1174.7, 1479.98],
-    reward: [587.3, 740, 880, 1174.7],
-    fanfare: [587.3, 587.3, 880, 740, 880, 1174.7, 1480]
+  var volumes = ["Off", "Soft", "Full"];
+  var soundLevel = (p) => p.music ?? 2;
+  var places = {
+    court: { chatter: 0.42, waves: 0.2, traffic: 0.08, crickets: 0 },
+    shore: { chatter: 0.1, waves: 0.62, traffic: 0, crickets: 0 },
+    city: { chatter: 0.22, waves: 0.04, traffic: 0.42, crickets: 0 },
+    night: { chatter: 0.26, waves: 0.26, traffic: 0.06, crickets: 0.2 }
   };
-  function cue(name) {
-    const gap2 = name === "coins" ? 0.055 : name === "reward" ? 0.085 : 0.12;
-    cues[name].forEach((f, i) => bell(f, i * gap2, 0.05, name === "coins" ? 0.26 : 0.6));
+  var makers = {
+    cheer: () => cheer(false),
+    ovation: () => cheer(true),
+    waves,
+    chatter,
+    traffic,
+    crickets,
+    bird0: () => bird(0),
+    bird1: () => bird(1),
+    bird2: () => bird(2),
+    bird3: () => bird(3)
+  };
+  var rig = null;
+  var timer = 0;
+  var wanted = "";
+  var birdAt = 0;
+  var balanceAt = 0;
+  var quietUntil = 0;
+  function build(ctx3) {
+    const out = ctx3.createBiquadFilter();
+    out.type = "highpass";
+    out.frequency.value = 160;
+    out.connect(ctx3.destination);
+    const scene2 = ctx3.createGain();
+    scene2.gain.value = 0;
+    scene2.connect(out);
+    return { ctx: ctx3, out, scene: scene2, beds: {}, clips: {}, queue: Object.keys(makers) };
+  }
+  function prepare() {
+    if (!rig.queue.length) return;
+    const name = rig.queue[0], until = performance.now() + 4;
+    rig.work ??= makers[name]();
+    let step;
+    do
+      step = rig.work.next();
+    while (!step.done && performance.now() < until);
+    if (!step.done) return;
+    rig.queue.shift();
+    rig.work = null;
+    const { ctx: ctx3, clips } = rig, buffer = ctx3.createBuffer(1, step.value.length, rate);
+    buffer.copyToChannel(step.value, 0);
+    clips[name] = buffer;
+    if (!(name in places.court)) return;
+    const gain = play(name, 0, rig.scene, true);
+    rig.beds[name] = gain;
+    wanted = "";
+  }
+  function play(name, volume, into, repeat = false) {
+    const { ctx: ctx3, clips } = rig;
+    if (!clips[name]) return null;
+    const source = ctx3.createBufferSource(), gain = ctx3.createGain();
+    source.buffer = clips[name];
+    source.loop = repeat;
+    gain.gain.value = volume;
+    source.connect(gain).connect(into);
+    source.start();
+    return gain;
+  }
+  function place() {
+    var _a;
+    if (["shore", "resort"].includes(interfaceState.mode) || interfaceState.mode === "city" && ((_a = interfaceState.tracked) == null ? void 0 : _a.site) === 2)
+      return "shore";
+    if (runtime.progress.night) return "night";
+    return ["city", "walk"].includes(interfaceState.mode) ? "city" : "court";
+  }
+  function balance() {
+    const { ctx: ctx3, scene: scene2, beds } = rig, p = runtime.progress, here = place(), volume = p.sound ? [0, 0.4, 0.85][soundLevel(p)] : 0;
+    if (volume && here !== "night" && ctx3.currentTime > birdAt) {
+      if (birdAt) play("bird" + Math.floor(Math.random() * 4), 0.25 + Math.random() * 0.3, scene2);
+      birdAt = ctx3.currentTime + 5 + Math.random() * 9;
+    }
+    if (wanted === here + volume) return;
+    wanted = here + volume;
+    const glide = (param, value) => {
+      param.cancelScheduledValues(ctx3.currentTime);
+      param.setTargetAtTime(value, ctx3.currentTime, 0.7);
+    };
+    glide(scene2.gain, volume);
+    for (const [name, gain] of Object.entries(beds)) glide(gain.gain, places[here][name]);
   }
   function audioOn() {
-    if (!runtime.progress.sound) return;
+    if (!runtime.progress.sound && !rig) return;
     try {
-      interfaceState.audioContext ??= new AudioContext();
-      if (interfaceState.audioContext.state === "suspended") interfaceState.audioContext.resume();
-      startMusic();
+      interfaceState.audioContext ??= new AudioContext({ latencyHint: "playback" });
+      const ctx3 = interfaceState.audioContext;
+      if (ctx3.state === "suspended") ctx3.resume();
+      rig ??= build(ctx3);
+      if (timer) return;
+      timer = setInterval(() => {
+        if (ctx3.state !== "running") return;
+        prepare();
+        if (performance.now() < balanceAt) return;
+        balanceAt = performance.now() + 400;
+        balance();
+      }, 30);
     } catch {
     }
   }
+  function applaud(big = false) {
+    const ctx3 = interfaceState.audioContext;
+    if (!runtime.progress.sound || !rig || ctx3.state !== "running" || ctx3.currentTime < quietUntil) return;
+    quietUntil = ctx3.currentTime + (big ? 3.4 : 2.4);
+    play(big ? "ovation" : "cheer", 0.8, rig.out);
+  }
   function audioOff() {
     var _a;
-    stopMusic();
+    clearInterval(timer);
+    timer = 0;
     (_a = interfaceState.audioContext) == null ? void 0 : _a.suspend();
   }
 
@@ -3446,7 +3459,7 @@
           () => {
             const won = claimTask(p, i);
             if (!won) return;
-            cue(won.card ? "fanfare" : "reward");
+            applaud(won.card || won.stamped);
             burst(won.card ? 34 : 16);
             notify(
               won.card ? "Stamp card complete \xB7 " + money(won.paid) : won.stamped ? "All goals done \xB7 New stamp \xB7 " + money(won.paid) : money(won.paid) + " added to your wallet"
@@ -3481,7 +3494,7 @@
         s.ready ? () => {
           const paid = claimMedal(p, key2);
           if (!paid) return;
-          cue("reward");
+          applaud();
           burst(20);
           notify(title2 + " medal \xB7 " + money(paid));
           done();
@@ -3697,14 +3710,14 @@
       "Build on the sand one project at a time. The poolside lot, pool and cottages have separate prices. All sales go to Collect."
     );
     for (const key2 of coastKeys) {
-      const [title2, info, , x, z] = coast[key2], rate = resortRates[key2];
-      const earning = rate ? " \xB7 " + money(rate.income) + " every " + rate.time + "s" : "";
+      const [title2, info, , x, z] = coast[key2], rate2 = resortRates[key2];
+      const earning = rate2 ? " \xB7 " + money(rate2.income) + " every " + rate2.time + "s" : "";
       if (s[key2]) {
         const visits2 = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
         card(
           host,
           title2,
-          info + earning + (rate ? " \xB7 " + visits2 + " bookings" : ""),
+          info + earning + (rate2 ? " \xB7 " + visits2 + " bookings" : ""),
           "View",
           () => m.watch({ x, z, view: "resort" }),
           "plot",
@@ -3715,8 +3728,8 @@
       const job = project(p, s, key2), q = quote(p, s, key2);
       const price = job ? balanceDue(s, job) : q.cost;
       const label = ((_c = s.work) == null ? void 0 : _c.job.key) === key2 ? "Building" : q.lock || (m.free ? "Free" : money(price));
-      const note2 = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
-      const b = card(host, title2, info + earning + note2, label, () => m.pay(key2), "build", !!job);
+      const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level(p))) : "";
+      const b = card(host, title2, info + earning + note, label, () => m.pay(key2), "build", !!job);
       b.disabled = !job;
     }
     if (p.till) button(host, "Collect " + money(p.till), m.collect);
@@ -3911,7 +3924,7 @@
     element(host, "small", "", "Movement");
     copy(
       host,
-      "Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. Tap Follow to return to your character. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner."
+      "Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. From any other view, tap the gold Back to player button, or drag it to return and walk straight away. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner."
     );
     element(host, "small", "", "Your first shift");
     copy(
@@ -3976,7 +3989,9 @@
           card2,
           "Open gift \xB7 " + name,
           () => {
-            if (openGift(p, key2)) m.go("hr", s.id);
+            if (!openGift(p, key2)) return;
+            applaud();
+            m.go("hr", s.id);
           },
           "hot wide"
         ).id = "gift-" + key2;
@@ -4522,7 +4537,6 @@
     interfaceState.focus = id;
     if (clearing(sim.p.shops[id])) target(venues[id], "survey");
     else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
-    sound(640);
     notify(venues[id].name + " \xB7 Land purchased");
   }
   function firstPurchase() {
@@ -4581,7 +4595,6 @@
       if (key2 === "land") return startPlot(i);
       refresh(sim);
       store(runtime);
-      sound(875);
       menu(id);
       notify(q.label + " upgraded");
     }
@@ -4700,22 +4713,22 @@
       );
       card(
         host,
-        "Music and ambience",
-        p.sound ? volumes[musicLevel(p)] : "Sound is off",
+        "Environment sound",
+        p.sound ? volumes[soundLevel(p)] : "Sound is off",
         "Change",
         () => {
-          p.music = (musicLevel(p) + 2) % 3;
+          p.music = (soundLevel(p) + 2) % 3;
           audioOn();
           menu("pause");
         },
         "next"
-      ).id = "musicLevel";
+      ).id = "soundLevel";
       button(host, "Player guide", () => menu("help"));
       button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.19 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.20 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "erase") {
@@ -5083,29 +5096,29 @@
       let ease2 = 1 - Math.exp(-dt * 10), phase = g2.phase || 0, walk = g2.gait || 0;
       g2.lower = (g2.lower || 0) + ((g2.seated ? 1 : 0) - (g2.lower || 0)) * ease2;
       g2.hold = (g2.hold || 0) + ((loaded ? 1 : 0) - (g2.hold || 0)) * ease2;
-      let sit = g2.lower, hold = g2.hold * (1 - sit), step2 = walk * (1 - sit), reach2 = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
+      let sit = g2.lower, hold = g2.hold * (1 - sit), step = walk * (1 - sit), reach2 = Math.sin(Math.PI * Math.min(1, (runtime.time - (g2.handoff ?? -9)) / 0.52));
       let mouth = g2.waiting ? 0 : sit * (0.5 - 0.5 * Math.cos((runtime.time - (g2.mealTime || 0)) * 3.5));
-      pelvis.position.y = 0.79 - step2 * (0.06 + 0.048 * Math.cos(phase * 2)) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
+      pelvis.position.y = 0.79 - step * (0.06 + 0.048 * Math.cos(phase * 2)) - 0.218 * sit + 6e-3 * Math.sin(runtime.time * 2 + index);
       spine.rotation.set(
-        0.095 * step2 + 0.17 * reach2 + 0.14 * mouth,
-        0.115 * step2 * Math.sin(phase) * (1 - hold),
-        0.035 * step2 * Math.cos(phase)
+        0.095 * step + 0.17 * reach2 + 0.14 * mouth,
+        0.115 * step * Math.sin(phase) * (1 - hold),
+        0.035 * step * Math.cos(phase)
       );
       if (g2.turn !== void 0 && reach2 > 0.01) {
         let delta = g2.turn - g2.rotation.y;
         spine.rotation.y += Math.max(-0.64, Math.min(0.64, Math.atan2(Math.sin(delta), Math.cos(delta)))) * reach2;
       }
-      head.rotation.x = -0.065 * step2 + 0.23 * mouth + 0.08 * hold;
-      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step2);
+      head.rotation.x = -0.065 * step + 0.23 * mouth + 0.08 * hold;
+      head.rotation.y = 0.07 * Math.sin(runtime.time * 1.33 + index) * (1 - step);
       for (let { i, hip, knee, arm, elbow } of limbs) {
         const cycle = ((phase / (2 * Math.PI) + (i < 0 ? 0.5 : 0)) % 1 + 1) % 1;
         const u = Math.max(0, 2 * cycle - 1);
         const travel2 = cycle < 0.5 ? 0.38 - 1.52 * cycle : -0.38 + 0.76 * u * u * (3 - 2 * u);
-        const lift = 0.156 * Math.sin(Math.PI * u) * step2;
+        const lift = 0.156 * Math.sin(Math.PI * u) * step;
         const vertical = Math.max(0.36, pelvis.position.y - 0.072 - lift);
-        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel2 * step2) / 0.72));
-        const swing = travel2 * step2 / 0.38;
-        hip.rotation.x = (-Math.atan2(travel2 * step2, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
+        const bend = 2 * Math.acos(Math.min(1, Math.hypot(vertical, travel2 * step) / 0.72));
+        const swing = travel2 * step / 0.38;
+        hip.rotation.x = (-Math.atan2(travel2 * step, vertical) - bend * 0.5) * (1 - sit) - 1.51 * sit;
         knee.rotation.x = bend * (1 - sit) + 1.32 * sit;
         let eat = i < 0 ? mouth : 0;
         arm.rotation.x = (0.51 * swing - 0.07) * (1 - hold) * (1 - sit) - 0.81 * hold - 0.61 * sit - (1.16 - 0.8 * hold) * reach2 - 0.22 * eat;
@@ -5320,7 +5333,7 @@
     return bake(ship);
   }
   function buildPort(world) {
-    const root2 = group(world, -55, 0, -21), p = group(root2);
+    const root = group(world, -55, 0, -21), p = group(root);
     box(p, 7043976, 0, -0.04, 6, 31, 0.61, 17);
     box(p, 11122361, 0, 0.285, 6, 31, 0.07, 17);
     for (let i = -15; i <= 15; i++) {
@@ -5370,16 +5383,16 @@
     }
     sign(p, "WEST PORT", -5, 4.32, 13.93, 7, 1.25);
     bake(p);
-    const ship = freighter(root2), lift = group(root2);
+    const ship = freighter(root), lift = group(root);
     box(lift, orange, 0, 0, 0, 3.25, 0.25, 1.45);
     cargo(lift, 0, -0.76, 0, 3);
     bake(lift);
-    const trolley = group(root2);
+    const trolley = group(root);
     box(trolley, ocean, 0, 7.99, 0, 5.88, 0.43, 1.49);
     bake(trolley);
-    const lines = [-1.25, 1.25].map((x) => box(root2, dark, x, 0, 0, 0.058, 1, 0.062));
+    const lines = [-1.25, 1.25].map((x) => box(root, dark, x, 0, 0, 0.058, 1, 0.062));
     const crew2 = [0, 1, 2].map((k) => {
-      const g2 = person(root2, 2 * k, false, true, k === 1 ? 16020770 : yellow);
+      const g2 = person(root, 2 * k, false, true, k === 1 ? 16020770 : yellow);
       const load2 = group(g2, 0, 1.03, 0.44);
       box(load2, 12943422, 0, 0, 0, 0.57, 0.49, 0.42);
       box(load2, white2, 0, 0, 0, 0.096, 0.51, 0.44);
@@ -5387,7 +5400,7 @@
       return { g: g2, load: load2 };
     });
     return {
-      root: root2,
+      root,
       step(t, dt, c) {
         const v = c.voyage, age = v ? 1 - v.left / v.duration : 0;
         const outbound = (v == null ? void 0 : v.type) === "export";
@@ -5802,8 +5815,8 @@
       box(g2, grass, j * 4.92, 0.43, 3.77, 2.06, 0.08, 1.46);
     }
   }
-  function campus(root2, phase, staff2) {
-    const p = group(root2), moving = group(root2), steps2 = [];
+  function campus(root, phase, staff2) {
+    const p = group(root), moving = group(root), steps2 = [];
     streets(p);
     for (const i of [-2, -1, 0, 1, 2])
       for (const z of [64, 82]) {
@@ -5814,7 +5827,7 @@
           cyl(g2, navy, side * 7.99, 1.21, -6.39, 0.073, 2.42);
           box(g2, white, side * 7.99, 2.43, -6.71, 0.29, 0.19, 0.83);
         }
-        if (i === 0 && z === 82 && staff2) headquarters(group(root2, 0, 0, z), staff2);
+        if (i === 0 && z === 82 && staff2) headquarters(group(root, 0, 0, z), staff2);
         else if (i === -1 && z === 82 && phase >= 1) residences(g2, 2);
         else if (i === 1 && z === 82 && phase >= 2) bazaar(g2);
         else if (i === 0 && z === 64 && phase >= 4) bank(g2);
@@ -5905,7 +5918,7 @@
     const range = interfaceState.mode === "walk" ? 160 : visuals.radius * 1.35;
     visits(world, p, sim.time);
     city.visible = z + range > 48 || x - range < -46;
-    if (city.visible) for (const step2 of steps) step2(sim.time, dt);
+    if (city.visible) for (const step of steps) step(sim.time, dt);
     if (c.built >= 3 && !port) port = buildPort(world);
     if (port) {
       port.root.visible = c.built >= 3 && x - range < -37 && z - range < -5;
@@ -6377,8 +6390,8 @@
 
   // src/art/overgrowth.js
   var lots2 = [];
-  function sapling(root2, x, z, h) {
-    const tree2 = group(root2, x, 0, z);
+  function sapling(root, x, z, h) {
+    const tree2 = group(root, x, 0, z);
     cyl(tree2, wood, 0, h * 0.25, 0, h * 0.055, h * 0.51, 0.56);
     for (const i of [-1, 1])
       cyl(tree2, 6767401, i * h * 0.092, h * 0.449, 0, h * 0.025, h * 0.312).rotation.z = -i * 0.71;
@@ -6392,9 +6405,9 @@
     }
     return bake(tree2);
   }
-  function patch(root2, i, id) {
+  function patch(root, i, id) {
     const [x, z] = debris[i];
-    const g2 = group(root2, x, 0, z);
+    const g2 = group(root, x, 0, z);
     const tree2 = sapling(g2, 0, 0, 2.82 + 0.52 * ((i + id) % 4));
     const junk = group(g2);
     const dir = x < 0 ? 1 : -1;
@@ -6428,9 +6441,9 @@
     return { g: g2, tree: tree2, junk };
   }
   function create(world, v) {
-    const root2 = group(world, v.x, 0, v.z);
-    const patches = [0, 1, 2, 3].map((i) => patch(root2, i, v.id));
-    return { root: root2, patches };
+    const root = group(world, v.x, 0, v.z);
+    const patches = [0, 1, 2, 3].map((i) => patch(root, i, v.id));
+    return { root, patches };
   }
   function drawOvergrowth(world, sim) {
     for (const v of venues) {
@@ -6439,8 +6452,8 @@
         if (lots2[v.id]) lots2[v.id].root.visible = false;
         continue;
       }
-      const { root: root2, patches } = lots2[v.id] ??= create(world, v);
-      root2.visible = true;
+      const { root, patches } = lots2[v.id] ??= create(world, v);
+      root.visible = true;
       const progress = s ? clearedFraction(sim, s) : 0;
       patches.forEach(({ g: g2, tree: tree2, junk }, i) => {
         const r = Math.min(1, Math.max(0, ((i + 1) / 4 - progress) * 11));
@@ -6586,8 +6599,8 @@
   var sites2 = [];
   var yellow2 = 15770926;
   var rubber2 = 2307386;
-  function sweeper(root2) {
-    const vehicle2 = group(root2);
+  function sweeper(root) {
+    const vehicle2 = group(root);
     const frame4 = group(vehicle2);
     box(frame4, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
     box(frame4, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
@@ -6612,7 +6625,7 @@
     });
     const beacon = cyl(vehicle2, 16735524, 0, 1.446, -0.33, 0.136, 0.214);
     const patches = Array.from({ length: 4 }, (_, i) => {
-      const patch2 = group(root2);
+      const patch2 = group(root);
       for (let j = 0; j < 16; j++) {
         const x = Math.sin(j * 41) * 0.89, z = Math.cos(j * 12) * 0.54;
         box(
@@ -6650,13 +6663,13 @@
       beacon.visible = Math.sin(9 * t) > 0.05;
       patches.forEach((o, index) => {
         const point = siteFor({ key: "clean", index, id: work.job.id }).pad;
-        o.position.set(point.x - root2.parent.position.x, 0, point.z - root2.parent.position.z - 1.45);
+        o.position.set(point.x - root.parent.position.x, 0, point.z - root.parent.position.z - 1.45);
         o.visible = index >= work.helped && r < 0.96;
       });
     };
   }
-  function fitters(root2) {
-    const surface2 = group(root2);
+  function fitters(root) {
+    const surface2 = group(root);
     for (const side of [-1, 1]) {
       for (let h of [0.24, 0.59]) box(surface2, yellow2, 0, h, side * 0.72, 2.16, 0.141, 0.078);
       for (let i = -3; i <= 3; i++)
@@ -6666,19 +6679,19 @@
     bake(surface2);
     const stack = Array.from(
       { length: 6 },
-      (_, n) => box(root2, n % 2 ? wood : gold, 0, 0.13 + n * 0.176, 0, 1.76, 0.169, 1.18)
+      (_, n) => box(root, n % 2 ? wood : gold, 0, 0.13 + n * 0.176, 0, 1.76, 0.169, 1.18)
     );
-    const hammer = group(root2);
+    const hammer = group(root);
     cyl(hammer, wood, 0, 0.45, 0, 0.067, 0.94);
     box(hammer, steel, 0, 0.94, 0, 0.53, 0.24, 0.232);
     box(hammer, rubber2, -0.26, 0.94, 0, 0.124, 0.28, 0.27);
     bake(hammer);
-    const pipe = group(root2);
+    const pipe = group(root);
     cyl(pipe, steel, 0, 0.25, 0, 0.074, 0.5);
     cyl(pipe, 2988181, 0, 0.5, 0, 0.421, 0.102);
     box(pipe, cream, 0, 0.6, 0, 0.83, 0.09, 0.119);
     bake(pipe);
-    const sparks = Array.from({ length: 7 }, () => oval(root2, 16763473, 0, 0, 0, 0.067, 0.061));
+    const sparks = Array.from({ length: 7 }, () => oval(root, 16763473, 0, 0, 0, 0.067, 0.061));
     return (t, r, work) => {
       const key2 = work.job.key, plumbing = key2 === "wash";
       const lift = key2 === "table" || key2 === "restroom" || ["pool", "lodge", "poolPlot", "beach", "terrace"].includes(key2) || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
@@ -6975,14 +6988,14 @@
   }
   var marker;
   function createMarker(world) {
-    const root2 = group(world), arrow = group(root2);
+    const root = group(world), arrow = group(root);
     const canvas2 = document.createElement("canvas");
     canvas2.width = 384;
     canvas2.height = 288;
     const map = new T.CanvasTexture(canvas2);
     map.colorSpace = T.SRGBColorSpace;
     decal(
-      root2,
+      root,
       new T.MeshBasicMaterial({ map, transparent: true, depthWrite: false }),
       0,
       0,
@@ -6994,7 +7007,7 @@
     for (const side of [-1, 1]) {
       box(arrow, gold2, 0.187 * side, 0, 0, 0.613, 0.195, 0.203).rotation.z = side * 0.68;
     }
-    return { root: root2, arrow, map };
+    return { root, arrow, map };
   }
   function paint2(map, job, label, fraction) {
     const c = map.image.getContext("2d");
@@ -7031,19 +7044,19 @@
       return;
     }
     marker ??= createMarker(world);
-    const { root: root2, map, arrow } = marker;
-    const { pad: pad3 } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
+    const { root, map, arrow } = marker;
+    const { pad: pad2 } = siteFor(job), due = balanceDue(sim.p.shops[job.id], job);
     const label = sim.unlimited ? "FREE" : "\u2726" + due;
     const stamp2 = job.id + "-" + job.token + "-" + label;
     if (marker.stamp !== stamp2) {
       paint2(map, job, label, 1 - due / job.cost);
       marker.stamp = stamp2;
     }
-    root2.visible = true;
-    root2.position.set(pad3.x, 0, pad3.z);
+    root.visible = true;
+    root.position.set(pad2.x, 0, pad2.z);
     arrow.visible = !onSite(sim, job);
     arrow.position.set(0, 1.18 + 0.155 * Math.sin(sim.time * 5), -0.94);
-    return pad3;
+    return pad2;
   }
 
   // src/art/upgrade.js
@@ -7053,7 +7066,7 @@
   }
   function drawUpgrade(world, sim) {
     if (!fx) {
-      const root2 = group(world);
+      const root = group(world);
       const glow3 = new T.MeshBasicMaterial({
         color: 16764247,
         transparent: true,
@@ -7061,14 +7074,14 @@
         side: T.DoubleSide
       });
       const ring2 = new T.Mesh(new T.RingGeometry(0.962, 1, 56), glow3);
-      root2.add(ring2);
+      root.add(ring2);
       ring2.rotation.x = -Math.PI / 2;
       ring2.position.y = 0.131;
       const flakes = Array.from(
         { length: 28 },
-        (_, i) => box(root2, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
+        (_, i) => box(root, [16761395, 16775356, 2600083, 16287044][i % 4], 0, 0, 0, 0.076, 0.176, 0.045)
       );
-      fx = { root: root2, ring: ring2, glow: glow3, flakes };
+      fx = { root, ring: ring2, glow: glow3, flakes };
     }
     const event = sim.upgrade;
     const age = event ? sim.time - event.start : 10;
@@ -7143,8 +7156,8 @@
   // src/art/stations.js
   var cookHeight = [1.34, 1.58, 1.26, 1.216, 1.573, 1.44];
   var body = [1064512, 1524791, 1656424, 13197935, 3416373, 553578];
-  function stove(root2, v, s, x, z) {
-    const r = s.kitchen, g2 = group(root2, x, 0, z);
+  function stove(root, v, s, x, z) {
+    const r = s.kitchen, g2 = group(root, x, 0, z);
     cabinets(g2, 0, 0, 3.36, r === 1 ? wood : body[v.id], r);
     const p = group(g2, -0.61, 0, 0);
     if (v.id === 0) {
@@ -7211,8 +7224,8 @@
   function richClay(r) {
     return [0, 12016698, 8731956, 9053e3][r];
   }
-  function counter(root2, v, r, x, z) {
-    const g2 = group(root2, x, 0, z);
+  function counter(root, v, r, x, z) {
+    const g2 = group(root, x, 0, z);
     const w = 2.75 + r * 0.209;
     cabinets(g2, 0, 0, w - 0.16, r > 1 ? body[v.id] : v.ink, r);
     terminal2(g2, 1.013, 0, r);
@@ -7390,9 +7403,9 @@
   }
 
   // src/art/dining.js
-  function table(root2, v, i, tier, style) {
+  function table(root, v, i, tier, style) {
     const r = Math.min(3, tier);
-    const [x, z] = seatAt(v, i), p = group(root2, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
+    const [x, z] = seatAt(v, i), p = group(root, x, 0, z), w = tableWidth(v, tier), rich = r === 3;
     shadow(p, 0, -0.27, w * 1.59, 2.74);
     const top = [timber, timber, stone, 1651768][r];
     const trim2 = rich ? gold : wood;
@@ -7705,8 +7718,8 @@
   }
 
   // src/art/street.js
-  function highStreet(root2) {
-    const p = group(root2, 0, 0, 32.3);
+  function highStreet(root) {
+    const p = group(root, 0, 0, 32.3);
     p.rotation.y = Math.PI;
     const asphalt = grain("asphalt", "#384452", "#0c1623", 0);
     box(p, asphalt, 0, -0.21, -13.25, 150, 0.13, 6.55);
@@ -7771,7 +7784,7 @@
       }
     }
   }
-  function traffic(dt = 0) {
+  function traffic2(dt = 0) {
     const length = vehiclesPerLane * spacing;
     yieldTraffic(visuals.world.cars, interfaceState.mode === "walk" && interfaceState.walker, dt);
     for (const car2 of visuals.world.cars) {
@@ -7869,27 +7882,27 @@
     return part;
   }
   function grounds(parent) {
-    const root2 = group(parent);
-    box(root2, 8177754, 0, -0.648, 13, 400, 0.4, 300);
-    box(root2, 15785134, 0, -0.228, 16, 80, 0.36, 50);
+    const root = group(parent);
+    box(root, 8177754, 0, -0.648, 13, 400, 0.4, 300);
+    box(root, 15785134, 0, -0.228, 16, 80, 0.36, 50);
     for (let i = -40; i <= 40; i++) {
-      for (let z of [13.98, 18.02]) box(root2, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
+      for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
     }
     for (let x of [-39.7, 39.7])
       for (let j = 0; j < 12; j++) {
         let z = j * 4.13 - 6;
-        cyl(root2, wood, x, 0.97, z, 0.27, 2.1);
-        oval(root2, 2787918, x, 2.89, z, 1.62, 1.87, 1.6);
-        oval(root2, 6470990, x - 0.3, 3.61, z, 1.33, 1.28);
-        shadow(root2, x, z, 5, 4);
+        cyl(root, wood, x, 0.97, z, 0.27, 2.1);
+        oval(root, 2787918, x, 2.89, z, 1.62, 1.87, 1.6);
+        oval(root, 6470990, x - 0.3, 3.61, z, 1.33, 1.28);
+        shadow(root, x, z, 5, 4);
       }
     for (let x of [-26, 0, 26]) {
-      cyl(root2, 12490326, x, -0.04, 16, 1.74, 0.023);
-      cyl(root2, 2446418, x, -0.025, 16, 1.62, 0.017);
+      cyl(root, 12490326, x, -0.04, 16, 1.74, 0.023);
+      cyl(root, 2446418, x, -0.025, 16, 1.62, 0.017);
       for (let n = 0; n < 8; n++) {
         const a = n * Math.PI / 4;
         oval(
-          root2,
+          root,
           gold,
           x + 0.82 * Math.sin(a),
           -9e-3,
@@ -7899,17 +7912,17 @@
           0.56
         ).rotation.y = a;
       }
-      cyl(root2, gold, x, 3e-3, 16, 0.166, 0.012);
+      cyl(root, gold, x, 3e-3, 16, 0.166, 0.012);
     }
     for (let z of [13.31, 18.69])
       for (let x of [-26, 0, 26]) {
-        box(root2, 9727046, x, -0.043, z, 22, 0.013, 0.127);
+        box(root, 9727046, x, -0.043, z, 22, 0.013, 0.127);
         for (let a of [-8, -4, 0, 4, 8])
-          box(root2, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
+          box(root, gold, x + a, -0.035, z, 0.357, 0.021, 0.357).rotation.y = Math.PI / 4;
       }
-    highStreet(root2);
-    bake(root2);
-    return root2;
+    highStreet(root);
+    bake(root);
+    return root;
   }
 
   // src/art/render.js
@@ -8222,10 +8235,10 @@
       }
     }
   }
-  function route(sim, pad3) {
+  function route(sim, pad2) {
     const a = sim.player;
     icons[0].position.set(a.x, 0.091, a.z);
-    const goal = sim.goal ?? pad3;
+    const goal = sim.goal ?? pad2;
     const dx = goal ? goal.x - a.x : 0, dz = goal ? goal.z - a.z : 0;
     const d = Math.hypot(dx, dz);
     for (let i = 1; i < icons.length; i++) {
@@ -8312,7 +8325,7 @@
     drawWork(visuals.world, sim);
     route(sim, drawSite(visuals.world, sim));
     icons[0].visible = p.shops.length > 0 && !street;
-    traffic(dt);
+    traffic2(dt);
     drawBeach(sim, dt);
     drawCity(visuals.world, sim, dt);
     const x = visuals.cameraTarget.x, z = visuals.cameraTarget.y;
@@ -8389,10 +8402,10 @@
       );
     }
     const { job, tab: tab2, label } = nextLesson(s);
-    const step2 = "Opening \xB7 " + (s.step + 1) + " of " + openingPlan(s).length;
+    const step = "Opening \xB7 " + (s.step + 1) + " of " + openingPlan(s).length;
     if (job.key === "table")
       return instruction(
-        step2,
+        step,
         "Place your " + job.name.toLowerCase(),
         "Tap a dotted spot or use the suggested spot.",
         () => menu("item", s.id, null, { key: "table", index: job.index }),
@@ -8402,7 +8415,7 @@
     if (s.soloOpening) {
       const cook = job.key === "cook";
       return instruction(
-        step2,
+        step,
         cook ? "Hire your cook" : "Build your billing counter",
         cook ? "Open HR & skills, then tap Hire a cook." : "Tap Build, then Build counter. The stove and sink come with it.",
         () => menu(tab2, s.id),
@@ -8419,7 +8432,7 @@
       "Choose Hire a cook. The cook stays at the stove.",
       "Choose Hire to start serving customers."
     ];
-    return instruction(step2, "Tap " + label + " \xB7 " + job.title, tips[s.step], () => menu(tab2, s.id), tab2);
+    return instruction(step, "Tap " + label + " \xB7 " + job.title, tips[s.step], () => menu(tab2, s.id), tab2);
   }
   function firstShift(sim, sh) {
     const { s, v } = sh, p = sim.p;
@@ -8720,7 +8733,7 @@
       return instruction(
         "Inspecting \xB7 " + v.name,
         "Tap here to walk to this restaurant",
-        "Or tap Follow to return to your player.",
+        "Or tap Back to player to return.",
         () => visit(s.id)
       );
     if (s.server === false && (!p.bag.length || p.bag.includes(-1) || p.bag.includes(s.id)))
@@ -8843,6 +8856,10 @@
     );
     html("walk", icon("walk") + "Walk");
     $("#walk").onclick = stroll;
+    html(
+      "return",
+      "<i>" + icon("walk") + "</i><span><strong>Back to player</strong><small>Tap, or drag to walk</small></span>"
+    );
     $("#deal").onclick = firstPurchase;
     html("dismiss", icon("close"));
     $("#dismiss").onclick = close;
@@ -8900,8 +8917,9 @@
     $("#collect").classList.toggle("hot", !!p.till);
     html(
       "land",
-      icon(interfaceState.mode === "follow" ? "plot" : "focus") + (interfaceState.mode === "follow" ? "Land" : "Follow")
+      icon(interfaceState.mode === "follow" ? "plot" : "focus") + (interfaceState.mode === "follow" ? "Land" : "Player")
     );
+    $("#return").hidden = interfaceState.mode === "follow";
     $("#test").hidden = !runtime.sandbox;
     const { label, hint, tip, action: fn, tab: tab2, cta } = objective(sim, s);
     for (const id of ["build", "team", "hr", "expand", "progress", "collect"])
@@ -8938,7 +8956,7 @@
   var reach = 52;
   var fingers = /* @__PURE__ */ new Map();
   var base = null;
-  function pad2() {
+  function pad() {
     const el = $("#pad");
     el.style.left = base ? base.x + "px" : "";
     el.style.top = base ? base.y + "px" : "";
@@ -8950,14 +8968,14 @@
     fingers.clear();
     base = null;
     interfaceState.stick = [0, 0];
-    pad2();
+    pad();
   }
   function streetDown(e) {
     const at = { x: e.clientX, y: e.clientY };
     const move2 = !base && at.x < innerWidth * 0.46 && at.y > innerHeight * 0.3;
     if (move2) base = at;
     fingers.set(e.pointerId, { ...at, move: move2 });
-    if (move2) pad2();
+    if (move2) pad();
   }
   function streetMove(e) {
     const f = fingers.get(e.pointerId);
@@ -8965,7 +8983,7 @@
     if (f.move) {
       const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach, Math.hypot(dx, dy));
       interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
-      pad2();
+      pad();
     } else {
       visuals.angle -= (e.clientX - f.x) * 62e-4;
       visuals.tilt = Math.max(0.02, Math.min(0.95, (visuals.tilt ?? 0.3) + (e.clientY - f.y) * 42e-4));
@@ -8980,7 +8998,7 @@
     if (!(f == null ? void 0 : f.move)) return;
     base = null;
     interfaceState.stick = [0, 0];
-    pad2();
+    pad();
   }
   function wireStreet() {
     html("run", icon("walk") + "Run");
@@ -9022,11 +9040,11 @@
         text("resultTitle", shot.title);
         text("resultDetail", shot.detail);
         el.dataset.phase = "moving";
-        sound(shot.opened ? 970 : 810);
       }
     }
     if ((shot == null ? void 0 : shot.shown) && !shot.celebrated) {
       shot.celebrated = true;
+      applaud(!!shot.opened);
       el.dataset.phase = "arrived";
       celebrate(sim, shot.point, shot.wide, shot.hire);
     }
@@ -9241,8 +9259,8 @@
     }
     const job = currentJob(sim);
     if (job) {
-      const { pad: pad3, at } = siteFor(job);
-      if (distance(pos, pad3) < 1.56 || distance(pos, at) < 1.2) {
+      const { pad: pad2, at } = siteFor(job);
+      if (distance(pos, pad2) < 1.56 || distance(pos, at) < 1.2) {
         walkToJob(job);
         return;
       }
@@ -9303,6 +9321,15 @@
     $("#resultSkip").innerHTML = icon("close");
     $("#completion").onclick = interrupt;
     let dismissTap = false;
+    $("#return").onclick = follow2;
+    $("#return").onpointerdown = (e) => {
+      if (runtime.paused) return;
+      release();
+      follow2();
+      canvas2.setPointerCapture(e.pointerId);
+      pointers.set(e.pointerId, { x: e.clientX, z: e.clientY });
+      drag = { x: e.clientX, z: e.clientY, moved: false, handed: true };
+    };
     document.addEventListener(
       "pointerdown",
       (e) => {
@@ -9371,7 +9398,7 @@
     };
     canvas2.onpointerup = (e) => {
       if (interfaceState.mode === "walk") return streetUp(e);
-      const click = drag && !drag.moved && pointers.size === 1;
+      const click = drag && !drag.moved && !drag.handed && pointers.size === 1;
       release();
       if (click && !dismissTap) tap(e.clientX, e.clientY);
     };
@@ -9402,7 +9429,6 @@
     var _a;
     if (key2 === "started" || key2 === "helped") {
       store(runtime);
-      sound(755);
       if (key2 === "helped" && !at.starter) notify("Area cleared \xB7 \u2212" + value + " seconds");
       return;
     }
@@ -9413,7 +9439,7 @@
     }
     if (key2 === "cargo") {
       store(runtime);
-      sound(945);
+      applaud();
       notify(
         at.type === "export" ? "Export complete \xB7 " + money(value) + " in the till" : "West Port \xB7 " + value + " spice sacks received"
       );
@@ -9428,17 +9454,15 @@
         9: "Courier service is open"
       };
       notify(unlock[value] || "New milestone \xB7 Check your next task");
-      cue("reward");
+      applaud(true);
     } else if (key2 === "collect") {
       notify(money(value) + " collected");
-      cue("coins");
       burst(10);
     } else if (key2 === "delivery") {
       notify(
         "Courier \xB7 " + money(value) + (((_a = runtime.progress.shops[at.id]) == null ? void 0 : _a.ceo) ? " sent to wallet" : " in the till")
       );
-      sound(780);
-    } else if (Math.hypot(at.x - runtime.sim.player.x, at.z - runtime.sim.player.z) < 13) sound(642);
+    }
   }
   runtime.restart = (p) => {
     runtime.progress = p;
@@ -9469,7 +9493,7 @@
       notify(
         "City rank " + rank2 + " \xB7 " + ranks[rank2 - 1][0] + (streetOpen(p) ? " \xB7 Street view open" : "")
       );
-      cue("fanfare");
+      applaud(true);
       burst(36);
     } else if (fresh2)
       notify((sim.time < 5 && away > 36e5 ? "Welcome back \xB7 " : "") + "Three new goals today");
@@ -9502,7 +9526,6 @@
         const tip = interfaceState.walker.nearby >= 0 ? greet(sim.p, interfaceState.walker.nearby) : 0;
         if (tip) {
           notify(districts[interfaceState.walker.nearby].title + " \xB7 Visit bonus " + money(tip));
-          cue("coins");
           burst(12);
         }
       }

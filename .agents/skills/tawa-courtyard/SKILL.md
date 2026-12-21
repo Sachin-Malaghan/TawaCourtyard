@@ -15,7 +15,7 @@ Read [AGENTS.md](../../../AGENTS.md) and the relevant table in the [development 
 | Land, table costs, growth or timers | Trace quote, job token, partial payments, deadline and completion. Exercise a saved game as well as fresh progress. | node tests/projects.cjs and node tests/gameplay.cjs |
 | Guests stuck, staff assignments or layout | Check the chosen seat, approach pad, clean route, exit aisle and role. Test every first-table position. | node tests/operations.cjs, node tests/first-shift.cjs and node tests/flow.cjs |
 | Seafront, night, marketing, refits or lifecycle | Exercise paid site routes, four concurrent diners, focus loss, test isolation and shared revenue. | node tests/resort.cjs and node tests/resort-view.cjs |
-| Goals, ranks, minimap, street view or music | Read the engagement section of the development handoff. Keep closed time unpaid and stamps permanent. | node tests/engagement.cjs and node tests/engagement-view.cjs |
+| Goals, ranks, minimap, street view or sound | Read the engagement section of the development handoff. Keep closed time unpaid and stamps permanent. | node tests/engagement.cjs and node tests/engagement-view.cjs |
 | Art, road traffic or camera | Reuse geometry and bake static pieces. Keep moving parts separate. Inspect the normal play view as well as close zoom. | node tests/street.cjs, node tests/completions.cjs, node tests/inspection.cjs and node tests/land-view.cjs |
 
 ## Finish the update

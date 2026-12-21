@@ -7,7 +7,7 @@ import { runtime as state, interfaceState as ui, visuals } from './core/session.
 import { initialize, tick } from './sim/shift.js';
 import { store, load } from './core/persistence.js';
 import { draw, setup } from './art/render.js';
-import { sound, cue, audioOn, audioOff } from './art/audio.js';
+import { applaud, audioOn, audioOff } from './art/audio.js';
 import { hud, wireHUD } from './ui/hud.js';
 import { release, axes, cameraStep, wireCamera } from './ui/camera.js';
 import { notify, money, burst } from './ui/components.js';
@@ -21,7 +21,6 @@ import { strollStep } from './sim/stroll.js';
 function effect(key, at, value) {
   if (key === 'started' || key === 'helped') {
     store(state);
-    sound(755);
     if (key === 'helped' && !at.starter) notify('Area cleared · −' + value + ' seconds');
     return;
   }
@@ -32,7 +31,7 @@ function effect(key, at, value) {
   }
   if (key === 'cargo') {
     store(state);
-    sound(945);
+    applaud();
     notify(
       at.type === 'export'
         ? 'Export complete · ' + money(value) + ' in the till'
@@ -49,10 +48,9 @@ function effect(key, at, value) {
       9: 'Courier service is open',
     };
     notify(unlock[value] || 'New milestone · Check your next task');
-    cue('reward');
+    applaud(true);
   } else if (key === 'collect') {
     notify(money(value) + ' collected');
-    cue('coins');
     burst(10);
   } else if (key === 'delivery') {
     notify(
@@ -60,8 +58,7 @@ function effect(key, at, value) {
         money(value) +
         (state.progress.shops[at.id]?.ceo ? ' sent to wallet' : ' in the till'),
     );
-    sound(780);
-  } else if (Math.hypot(at.x - state.sim.player.x, at.z - state.sim.player.z) < 13) sound(642);
+  }
 }
 state.restart = (p) => {
   state.progress = p;
@@ -96,7 +93,7 @@ function engagement(sim) {
     notify(
       'City rank ' + rank + ' · ' + ranks[rank - 1][0] + (streetOpen(p) ? ' · Street view open' : ''),
     );
-    cue('fanfare');
+    applaud(true);
     burst(36);
   } else if (fresh)
     notify((sim.time < 5 && away > 36e5 ? 'Welcome back · ' : '') + 'Three new goals today');
@@ -130,7 +127,6 @@ function frame(now) {
       const tip = ui.walker.nearby >= 0 ? greet(sim.p, ui.walker.nearby) : 0;
       if (tip) {
         notify(districts[ui.walker.nearby].title + ' · Visit bonus ' + money(tip));
-        cue('coins');
         burst(12);
       }
     }

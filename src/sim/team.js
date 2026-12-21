@@ -19,13 +19,6 @@ export const nearSeat = (v, i, rank = 1) => {
   const [x, z] = seatAt(v, i);
   return spot(v, x + Math.max(1.54, tableWidth(v, rank) / 2 + 0.61), z - 0.53);
 };
-// An owner who just paid for a table often stands on the usual serving side.
-function serviceSide(sim, v, i) {
-  const right = nearSeat(v, i, sim.shifts[v.id].s.tables[i]);
-  if (distance(sim.player, right) > 1.1) return right;
-  const [x] = seatAt(v, i);
-  return { x: 2 * (v.x + x) - right.x, z: right.z };
-}
 const jobNames = {
   supply: 'Stocking the pass',
   serve: 'Serving table ',
@@ -99,7 +92,7 @@ function assign(sim, sh, w) {
   }
   const dirty = restoring(s, 'wash') ? -1 : s.dirty.findIndex((d, i) => d && !reserved('clean', i));
   if (dirty !== -1 && can('Clean')) {
-    job('clean', serviceSide(sim, v, dirty), dirty);
+    job('clean', nearSeat(v, dirty, s.tables[dirty]), dirty);
     return;
   }
   if (supply()) return;
@@ -143,7 +136,7 @@ function finish(sim, sh, w) {
     } else if (s.stock && j.guest.stage === 'wait') {
       w.load = 1;
       s.stock--;
-      return onward('serve', serviceSide(sim, v, j.i));
+      return onward('serve', nearSeat(v, j.i, s.tables[j.i]));
     }
   }
   if (j.kind === 'clean' && s.dirty[j.i]) {

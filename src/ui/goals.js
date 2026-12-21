@@ -16,7 +16,7 @@ import {
 import { store } from '../core/persistence.js';
 import { runtime } from '../core/session.js';
 import { element, button, copy, bar, card, money, notify, text, icon, burst } from './components.js';
-import { cue } from '../art/audio.js';
+import { applaud } from '../art/audio.js';
 
 const names = {
   orders: (n) => 'Serve ' + n + ' meals',
@@ -61,7 +61,7 @@ export function goalsPanel(m) {
         () => {
           const won = claimTask(p, i);
           if (!won) return;
-          cue(won.card ? 'fanfare' : 'reward');
+          applaud(won.card || won.stamped);
           burst(won.card ? 34 : 16);
           notify(
             won.card
@@ -106,7 +106,7 @@ export function goalsPanel(m) {
         ? () => {
             const paid = claimMedal(p, key);
             if (!paid) return;
-            cue('reward');
+            applaud();
             burst(20);
             notify(title + ' medal · ' + money(paid));
             done();

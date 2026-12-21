@@ -106,22 +106,20 @@ export function collect(sim) {
   p.till = 0;
   sim.effect('collect', sim.player, amount);
 }
-function owner(sim, all, dt) {
+// People never block the owner. Only walls, fixtures and building work do.
+function owner(sim, dt) {
   const { player: o, stick, p } = sim,
     speed = 5.4 + p.skill * 0.3;
-  if (clearing(p.shops[0]) || o.yieldUntil > sim.time) return;
+  if (clearing(p.shops[0])) return;
   if (stick[0] || stick[1]) {
     sim.manualUntil = sim.time + 1;
     sim.goal = null;
-    move(sim, o, stick[0] * dt * speed, stick[1] * dt * speed, all);
-  } else if (
-    sim.goal &&
-    (follow(sim, o, sim.goal, sim.grid, all, speed, dt, 0.45) || sim.time > o.until)
-  )
+    move(sim, o, stick[0] * dt * speed, stick[1] * dt * speed, []);
+  } else if (sim.goal && (follow(sim, o, sim.goal, sim.grid, [], speed, dt, 0.45) || sim.time > o.until))
     sim.goal = null;
   const job = currentJob(sim);
   if (job && job.key !== 'clean' && onSite(sim, job)) {
-    // Stop at the edge if another person occupies the centre of a grid.
+    // Stop at the edge if something fixed covers the centre of a grid.
     if (sim.goal && distance(sim.goal, siteFor(job).pad) < 0.5 && o.stall > 0.17) sim.goal = null;
     return;
   }
@@ -256,13 +254,11 @@ export function tick(sim, dt) {
   if (!sim.p.shops.length) return;
   const all = [sim.player, ...sim.shifts.flatMap((sh) => [...sh.workers, ...sh.guests])];
   for (const actor of all) startMotion(actor);
-  owner(sim, all, dt);
+  owner(sim, dt);
   if (workAtSite(sim, dt)) refresh(sim);
   for (const sh of sim.shifts) {
     const { s, v } = sh;
     const people = [...sh.guests, ...sh.workers];
-    if (Math.abs(sim.player.x - v.x) < 13.6 && Math.abs(sim.player.z - v.z) < 12.5)
-      people.push(sim.player);
     if (s.campaign > 0) s.campaign = Math.max(0, s.campaign - dt);
     if (!restoring(s, 'style') && !(restoring(s, 'kitchen') && s.work.job.refit))
       cookBatch(sim.p, sh, dt);

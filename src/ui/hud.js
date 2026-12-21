@@ -50,6 +50,12 @@ export function wireHUD() {
   );
   html('walk', icon('walk') + 'Walk');
   $('#walk').onclick = stroll;
+  html(
+    'return',
+    '<i>' +
+      icon('walk') +
+      '</i><span><strong>Back to player</strong><small>Tap, or drag to walk</small></span>',
+  );
   $('#deal').onclick = firstPurchase;
   html('dismiss', icon('close'));
   $('#dismiss').onclick = close;
@@ -122,8 +128,9 @@ export function hud(sim) {
   $('#collect').classList.toggle('hot', !!p.till);
   html(
     'land',
-    icon(ui.mode === 'follow' ? 'plot' : 'focus') + (ui.mode === 'follow' ? 'Land' : 'Follow'),
+    icon(ui.mode === 'follow' ? 'plot' : 'focus') + (ui.mode === 'follow' ? 'Land' : 'Player'),
   );
+  $('#return').hidden = ui.mode === 'follow';
   $('#test').hidden = !state.sandbox;
   const { label, hint, tip, action: fn, tab, cta } = objective(sim, s);
   for (const id of ['build', 'team', 'hr', 'expand', 'progress', 'collect'])
