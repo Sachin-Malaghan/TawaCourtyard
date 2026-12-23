@@ -131,10 +131,12 @@ export function table(root, v, i, tier, style) {
       box(seat, cream, u, 1.115, -0.256, 0.841, 0.017, 0.481);
       box(seat, gold, u, 1.128, -0.48, 0.74, 0.016, 0.029);
       box(seat, wood, u, 0.24, -0.9, 0.941, 0.46, 0.59);
-      oval(seat, v.accent, u, 0.496, -0.9, 0.483, 0.112, 0.321);
+      // Upholstered cushions with a piped edge, not balloons.
+      box(seat, v.accent, u, 0.53, -0.88, 0.9, 0.12, 0.56);
+      box(seat, v.ink, u, 0.53, -0.6, 0.9, 0.05, 0.02);
       box(seat, v.ink, u, 0.901, -1.21, 0.987, 0.93, 0.102);
-      oval(seat, v.accent, u, 0.932, -1.164, 0.453, 0.402, 0.089);
-      for (const a of [-1, 1]) oval(seat, gold, u + a * 0.144, 1.11, -1.091, 0.037, 0.034);
+      box(seat, v.accent, u, 0.95, -1.13, 0.9, 0.68, 0.1);
+      for (const a of [-1, 0, 1]) box(seat, v.ink, u + a * 0.3, 0.95, -1.078, 0.015, 0.6, 0.01);
       box(seat, gold, u, 1.364, -1.21, 0.996, 0.047, 0.107);
     }
   } else if (r === 1) {

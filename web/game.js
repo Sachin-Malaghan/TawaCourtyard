@@ -1993,8 +1993,11 @@
       box(body2, 15218471, -1.35, 0.7, s * 0.5, 0.05, 0.14, 0.14);
     }
     box(body2, 5975837, -0.75, 0.98, 0, 0.6, 0.16, 1.04);
-    oval(body2, 9075276, 0.28, 1.12, 0, 0.17, 0.3, 0.2);
-    oval(body2, 9128496, 0.32, 1.45, 0, 0.12, 0.14, 0.12);
+    cyl(body2, 10127960, 0.28, 1.12, 0, 0.15, 0.42, 1.2).scale.z = 0.12;
+    cyl(body2, 9128496, 0.3, 1.38, 0, 0.045, 0.1);
+    oval(body2, 9128496, 0.31, 1.48, 0, 0.09, 0.11, 0.085);
+    oval(body2, 2300439, 0.29, 1.53, 0, 0.095, 0.07, 0.09);
+    for (const s of [-1, 1]) cyl(body2, 10127960, 0.48, 1.13, s * 0.17, 0.045, 0.34).rotation.z = -1.1;
   }
   function scooter(body2, paint3, n) {
     box(body2, paint3, -0.32, 0.56, 0, 0.86, 0.34, 0.32);
@@ -2004,9 +2007,11 @@
     box(body2, trim, 0.44, 1.06, 0, 0.06, 0.06, 0.62);
     box(body2, bulb, 0.56, 0.92, 0, 0.08, 0.12, 0.16);
     const shirt = [3108804, 14240570, 2068351][n % 3];
-    oval(body2, shirt, -0.2, 1.14, 0, 0.18, 0.34, 0.21).rotation.z = -0.12;
-    oval(body2, 16053492, -0.14, 1.58, 0, 0.16, 0.16, 0.15);
-    oval(body2, 9128496, -0.08, 1.53, 0, 0.12, 0.12, 0.11);
+    cyl(body2, shirt, -0.2, 1.12, 0, 0.15, 0.48, 1.25).rotation.z = -0.12;
+    cyl(body2, 9128496, -0.15, 1.42, 0, 0.05, 0.12);
+    oval(body2, 9128496, -0.13, 1.53, 0, 0.09, 0.11, 0.085);
+    oval(body2, 16053492, -0.15, 1.58, 0, 0.125, 0.115, 0.12);
+    box(body2, 1910576, -0.05, 1.55, 0, 0.05, 0.07, 0.17);
     for (const s of [-1, 1]) {
       oval(body2, 2503228, 0.02, 0.8, s * 0.16, 0.28, 0.1, 0.09);
       oval(body2, 2503228, 0.24, 0.56, s * 0.16, 0.09, 0.26, 0.08);
@@ -2165,8 +2170,8 @@
       mesh.setColorAt(i, tint.setHex(c));
     }
     const lean = sit ? 0.1 + eat * 0.06 : 0.056 * walking2;
-    part(ellipsoid, shirt, 0, hip + 0.27, lean, 0.282, 0.373, 0.207);
-    if (crew2 || chef2) part(ellipsoid, apron, 0, hip + 0.125, lean, 0.278, 0.252, 0.226);
+    part(ellipsoid, shirt, 0, hip + 0.32, lean, 0.225, 0.36, 0.15);
+    if (crew2 || chef2) part(ellipsoid, apron, 0, hip + 0.18, lean + 0.04, 0.2, 0.3, 0.13);
     for (const side of [-1, 1]) {
       const sideStep = side * swing, leg = sit ? -1.33 : sideStep * 0.56;
       const knee = -0.35 * Math.sin(leg), foot = knee + (sit ? 0 : -0.32 * Math.sin(leg + 0.24 * Math.abs(swing)));
@@ -2206,34 +2211,34 @@
       part(
         ellipsoid,
         shirt,
-        side * 0.293,
-        hip + 0.3,
+        side * 0.235,
+        hip + 0.42,
         lean + 0.15 * Math.sin(use2),
-        0.107,
-        0.195,
-        0.119,
+        0.075,
+        0.19,
+        0.08,
         -use2
       );
       part(
         ellipsoid,
         skin2,
-        side * 0.303,
-        hip + 0.389 - 0.42 * Math.cos(use2) + reach3 * 0.15,
+        side * 0.245,
+        hip + 0.47 - 0.42 * Math.cos(use2) + reach3 * 0.15,
         lean + 0.49 * Math.sin(use2),
-        0.087,
-        0.195,
-        0.096,
+        0.062,
+        0.2,
+        0.068,
         -use2 - 0.28
       );
     }
-    part(ellipsoid, skin2, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
-    part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
-    if (guest3 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
-    if (office3) part(block, 16764532, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
+    part(ellipsoid, skin2, 0, hip + 0.76, lean, 0.13, 0.155, 0.14);
+    part(ellipsoid, hair, 0, hip + 0.83, lean - 0.03, 0.142, 0.1, 0.148);
+    if (guest3 && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.71, lean - 0.12, 0.12, 0.15, 0.08);
+    if (office3) part(block, 16764532, 0, hip + 0.4, lean + 0.14, 0.04, 0.13, 0.02);
     if (chef2 || crew2) {
       const cap = chef2 ? 16776169 : apron;
-      part(ellipsoid, cap, 0, hip + (chef2 ? 1.014 : 0.921), lean, 0.241, chef2 ? 0.167 : 0.097, 0.242);
-      if (crew2) part(ellipsoid, 1328452, 0, hip + 0.875, lean + 0.188, 0.19, 0.04, 0.168);
+      part(ellipsoid, cap, 0, hip + (chef2 ? 0.97 : 0.9), lean, 0.16, chef2 ? 0.12 : 0.07, 0.16);
+      if (crew2) part(ellipsoid, 1328452, 0, hip + 0.87, lean + 0.13, 0.13, 0.03, 0.11);
     }
     if (load2) {
       part(ellipsoid, 16777195, 0, hip + 0.328, 0.515, 0.341, 0.054, 0.314);
@@ -2244,18 +2249,24 @@
   // src/art/people.js
   var stature = (id) => 0.94 + id * 7 % 10 * 0.0155;
   function person(p, index, chef2 = false, staff2 = false, uniform = 24924, rank2 = 1) {
-    let g2 = group(p), pelvis = group(g2, 0, 0.79, 0), spine = group(pelvis), body2 = group(spine), head = group(spine, 0, 0.575, 0);
+    let g2 = group(p), pelvis = group(g2, 0, 0.79, 0), spine = group(pelvis), body2 = group(spine), head = group(spine, 0, 0.64, 0);
+    head.scale.setScalar(0.74);
     let skin2 = [9128496, 15841417, 5056798, 12746320, 16765359, 10509886][index % 6], shirt = chef2 ? 16775655 : [12272185, 1472883, 15902003, 3232634, 9713233, 6715961][(index * 7 + Math.floor(index / 6)) % 6];
     if (staff2) shirt = rank2 >= 3 ? 16774876 : 16767378;
     if (staff2 === "manager") shirt = 1650246;
     if (staff2 === "hr") shirt = 10896717;
     let pants = chef2 || staff2 ? 2372666 : 2898247;
     shadow(g2, 0.07, -0.03, 1.04, 0.73);
-    oval(body2, shirt, 0, 0.245, 0, 0.245, 0.34, 0.156);
-    oval(body2, pants, 0, -4e-3, 0, 0.193, 0.14, 0.14);
-    cyl(body2, skin2, 0, 0.546, 0, 0.081, 0.146);
+    cyl(body2, shirt, 0, 0.29, 0, 0.165, 0.5, 1.26).scale.z = 0.108;
+    oval(body2, shirt, 0, 0.53, 0, 0.21, 0.075, 0.118);
+    oval(body2, pants, 0, -4e-3, 0, 0.18, 0.13, 0.12);
+    cyl(body2, skin2, 0, 0.6, 0, 0.055, 0.14);
+    const dim = new T.Color(shirt).multiplyScalar(0.78).getHex();
+    cyl(body2, dim, 0, 0.555, 0, 0.075, 0.04, 1.1).scale.z = 0.07;
+    if (!chef2 && !staff2 && !(index % 2)) box(body2, 2759958, 0, 0.06, 0, 0.34, 0.045, 0.23);
     oval(head, skin2, 0, 0.132, 6e-3, 0.154, 0.202, 0.168);
-    oval(head, skin2, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
+    oval(head, skin2, 0, 0.065, 0.02, 0.13, 0.12, 0.135);
+    box(head, skin2, 0, 0.118, 0.168, 0.026, 0.06, 0.03).rotation.x = -0.25;
     const hair = [2300439, 4598301, 1643540, 6631969, 11632971, 3154464][index % 6];
     oval(head, hair, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
     if (index % 2) {
@@ -2271,14 +2282,15 @@
     }
     for (let i of [-1, 1]) {
       oval(head, skin2, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
-      oval(head, 3218194, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 9e-3);
+      oval(head, 16052198, 0.062 * i, 0.151, 0.15, 0.026, 0.014, 0.01);
+      oval(head, 2758672, 0.062 * i, 0.151, 0.157, 0.013, 0.012, 8e-3);
       oval(head, 3744798, 0.062 * i, 0.183, 0.15, 0.036, 7e-3, 9e-3);
     }
     oval(head, 7618098, 0, 0.055, 0.164, 0.037, 6e-3, 7e-3);
     if (chef2) {
       cyl(head, 16184031, 0, 0.372, 0, 0.174, 0.166, 1.12);
       oval(head, 16776433, 0, 0.474, 0, 0.213, 0.097, 0.207);
-      oval(body2, uniform, 0, 0.164, 0.095, 0.232, 0.317, 0.097);
+      box(body2, uniform, 0, 0.2, 0.118, 0.33, 0.56, 0.025);
       cyl(body2, 12214320, 0, 0.126, 0, 0.247, 0.05).scale.z = 0.193;
       for (let i of [-1, 1]) box(body2, uniform, 0.118 * i, 0.413, 0.128, 0.04, 0.24, 0.03);
       box(body2, 13866314, 0, 0.126, 0.193, 0.085, 0.053, 0.016);
@@ -2291,7 +2303,7 @@
       cyl(head, uniform, 0, 0.303, -0.01, 0.187, 0.145, 1.05);
       oval(head, 410695, 0, 0.263, 0.148, 0.174, 0.026, 0.125);
       box(head, gold, 0, 0.326, 0.181, 0.093, 0.052, 0.026);
-      oval(body2, uniform, 0, 0.167, 0.084, 0.233, 0.297, 0.107);
+      box(body2, uniform, 0, 0.2, 0.118, 0.33, 0.56, 0.025);
       box(body2, uniform, 0, 0.076, -0.151, 0.36, 0.241, 0.057);
       for (let i of [-1, 1]) {
         box(body2, 410955, 0.125 * i, 0.426, 0, 0.041, 0.228, 0.266);
@@ -2312,12 +2324,14 @@
       cyl(thigh, pants, 0, -0.167, 0, 0.081, 0.332, 1.19);
       oval(thigh, pants, 0, -0.343, 0, 0.082, 0.094, 0.083);
       cyl(shin, pants, 0, -0.164, 0, 0.064, 0.34, 1.28);
+      cyl(shin, new T.Color(pants).multiplyScalar(0.75).getHex(), 0, -0.325, 0, 0.068, 0.03);
       oval(shin, 2694940, 0, -0.36, 0.054, 0.084, 0.067, 0.154);
       oval(shin, 6505778, 0, -0.401, 0.054, 0.086, 0.026, 0.155);
-      let arm = group(spine, i * 0.255, 0.432, 0), sleeve = group(arm), elbow = group(arm, 0, -0.261, 0), fore = group(elbow);
-      oval(sleeve, shirt, 0, -0.069, 0, 0.087, 0.157, 0.097);
-      cyl(sleeve, skin2, 0, -0.207, 0, 0.056, 0.12, 1.16);
-      oval(sleeve, skin2, 0, -0.26, 0, 0.056, 0.058);
+      let arm = group(spine, i * 0.225, 0.53, 0), sleeve = group(arm), elbow = group(arm, 0, -0.29, 0), fore = group(elbow);
+      oval(sleeve, shirt, 0, -0.01, 0, 0.072, 0.07, 0.075);
+      cyl(sleeve, shirt, 0, -0.085, 0, 0.066, 0.17, 1.08);
+      cyl(sleeve, skin2, 0, -0.225, 0, 0.052, 0.13, 1.12);
+      oval(sleeve, skin2, 0, -0.29, 0, 0.05, 0.052);
       cyl(fore, skin2, 0, -0.11, 0, 0.042, 0.236, 1.38);
       oval(fore, skin2, 0, -0.257, 0.018, 0.051, 0.079, 0.056);
       for (let segment of [thigh, shin, sleeve, fore]) bake(segment);
@@ -11830,10 +11844,11 @@
         box(seat3, cream, u, 1.115, -0.256, 0.841, 0.017, 0.481);
         box(seat3, gold, u, 1.128, -0.48, 0.74, 0.016, 0.029);
         box(seat3, wood, u, 0.24, -0.9, 0.941, 0.46, 0.59);
-        oval(seat3, v.accent, u, 0.496, -0.9, 0.483, 0.112, 0.321);
+        box(seat3, v.accent, u, 0.53, -0.88, 0.9, 0.12, 0.56);
+        box(seat3, v.ink, u, 0.53, -0.6, 0.9, 0.05, 0.02);
         box(seat3, v.ink, u, 0.901, -1.21, 0.987, 0.93, 0.102);
-        oval(seat3, v.accent, u, 0.932, -1.164, 0.453, 0.402, 0.089);
-        for (const a of [-1, 1]) oval(seat3, gold, u + a * 0.144, 1.11, -1.091, 0.037, 0.034);
+        box(seat3, v.accent, u, 0.95, -1.13, 0.9, 0.68, 0.1);
+        for (const a of [-1, 0, 1]) box(seat3, v.ink, u + a * 0.3, 0.95, -1.078, 0.015, 0.6, 0.01);
         box(seat3, gold, u, 1.364, -1.21, 0.996, 0.047, 0.107);
       }
     } else if (r === 1) {

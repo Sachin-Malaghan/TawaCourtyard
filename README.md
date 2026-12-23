@@ -134,7 +134,7 @@ Tap **Build** for the current café level. Every 18 orders earns a level. The th
 
 ## Look of the town
 
-Roads, pavements, lawns and café walkways have surface textures laid in real metres: asphalt grit, paving slabs, mown grass, wooden boards and stone flags. Trees have forked trunks and full crowns, road islands carry trimmed shrubs with flowers, and the sky fades to deeper blue overhead with clouds at street level. All of it is drawn by the game's own code.
+Roads, pavements, lawns and café walkways have surface textures laid in real metres: asphalt grit, paving slabs, mown grass, wooden boards and stone flags. Trees have forked trunks and full crowns, road islands carry trimmed shrubs with flowers, and the sky fades to deeper blue overhead with clouds at street level. People have adult proportions (the head about one eighth of the height), collars, belts, flat aprons and simple faces, and the distant crowd matches them. All of it is drawn by the game's own code.
 
 ## Venue designs
 

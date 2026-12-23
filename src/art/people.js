@@ -8,7 +8,9 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     pelvis = group(g, 0, 0.79, 0),
     spine = group(pelvis),
     body = group(spine),
-    head = group(spine, 0, 0.575, 0);
+    head = group(spine, 0, 0.64, 0);
+  // A head about one eighth of the height, as in real adults.
+  head.scale.setScalar(0.74);
   let skin = [0x8b4a30, 0xf1b889, 0x4d291e, 0xc27e50, 0xffd1af, 0xa05e3e][index % 6],
     shirt = chef
       ? 0xfff9e7
@@ -20,11 +22,19 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
   if (staff === 'hr') shirt = 0xa6454d;
   let pants = chef || staff ? 0x24343a : 0x2c3947;
   shadow(g, 0.07, -0.03, 1.04, 0.73);
-  oval(body, shirt, 0, 0.245, 0, 0.245, 0.34, 0.156);
-  oval(body, pants, 0, -0.004, 0, 0.193, 0.14, 0.14);
-  cyl(body, skin, 0, 0.546, 0, 0.081, 0.146);
+  // The torso widens from the waist to the shoulders.
+  cyl(body, shirt, 0, 0.29, 0, 0.165, 0.5, 1.26).scale.z = 0.108;
+  oval(body, shirt, 0, 0.53, 0, 0.21, 0.075, 0.118);
+  oval(body, pants, 0, -0.004, 0, 0.18, 0.13, 0.12);
+  cyl(body, skin, 0, 0.6, 0, 0.055, 0.14);
+  // A collar at the neck, a belt at the waist and a hem at the bottom.
+  const dim = new T.Color(shirt).multiplyScalar(0.78).getHex();
+  cyl(body, dim, 0, 0.555, 0, 0.075, 0.04, 1.1).scale.z = 0.07;
+  if (!chef && !staff && !(index % 2)) box(body, 0x2a1d16, 0, 0.06, 0, 0.34, 0.045, 0.23);
   oval(head, skin, 0, 0.132, 0.006, 0.154, 0.202, 0.168);
-  oval(head, skin, 0, 0.117, 0.171, 0.031, 0.041, 0.033);
+  // A narrower jaw and chin shape the face; the nose is slim and straight.
+  oval(head, skin, 0, 0.065, 0.02, 0.13, 0.12, 0.135);
+  box(head, skin, 0, 0.118, 0.168, 0.026, 0.06, 0.03).rotation.x = -0.25;
   const hair = [0x231a17, 0x462a1d, 0x191414, 0x653221, 0xb1814b, 0x302220][index % 6];
   oval(head, hair, 0, 0.251, -0.037, 0.164, 0.136, 0.161);
   if (index % 2) {
@@ -40,14 +50,15 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
   }
   for (let i of [-1, 1]) {
     oval(head, skin, 0.15 * i, 0.113, 0, 0.031, 0.05, 0.031);
-    oval(head, 0x311b12, 0.062 * i, 0.151, 0.155, 0.016, 0.011, 0.009);
+    oval(head, 0xf4efe6, 0.062 * i, 0.151, 0.15, 0.026, 0.014, 0.01);
+    oval(head, 0x2a1810, 0.062 * i, 0.151, 0.157, 0.013, 0.012, 0.008);
     oval(head, 0x39241e, 0.062 * i, 0.183, 0.15, 0.036, 0.007, 0.009);
   }
   oval(head, 0x743e32, 0, 0.055, 0.164, 0.037, 0.006, 0.007);
   if (chef) {
     cyl(head, 0xf6f2df, 0, 0.372, 0, 0.174, 0.166, 1.12);
     oval(head, 0xfffcf1, 0, 0.474, 0, 0.213, 0.097, 0.207);
-    oval(body, uniform, 0, 0.164, 0.095, 0.232, 0.317, 0.097);
+    box(body, uniform, 0, 0.2, 0.118, 0.33, 0.56, 0.025);
     cyl(body, 0xba6030, 0, 0.126, 0, 0.247, 0.05).scale.z = 0.193;
     for (let i of [-1, 1]) box(body, uniform, 0.118 * i, 0.413, 0.128, 0.04, 0.24, 0.03);
     box(body, 0xd3954a, 0, 0.126, 0.193, 0.085, 0.053, 0.016);
@@ -60,7 +71,7 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     cyl(head, uniform, 0, 0.303, -0.01, 0.187, 0.145, 1.05);
     oval(head, 0x064447, 0, 0.263, 0.148, 0.174, 0.026, 0.125);
     box(head, gold, 0, 0.326, 0.181, 0.093, 0.052, 0.026);
-    oval(body, uniform, 0, 0.167, 0.084, 0.233, 0.297, 0.107);
+    box(body, uniform, 0, 0.2, 0.118, 0.33, 0.56, 0.025);
     box(body, uniform, 0, 0.076, -0.151, 0.36, 0.241, 0.057);
     for (let i of [-1, 1]) {
       box(body, 0x06454b, 0.125 * i, 0.426, 0, 0.041, 0.228, 0.266);
@@ -84,15 +95,17 @@ export function person(p, index, chef = false, staff = false, uniform = 0x00615c
     cyl(thigh, pants, 0, -0.167, 0, 0.081, 0.332, 1.19);
     oval(thigh, pants, 0, -0.343, 0, 0.082, 0.094, 0.083);
     cyl(shin, pants, 0, -0.164, 0, 0.064, 0.34, 1.28);
+    cyl(shin, new T.Color(pants).multiplyScalar(0.75).getHex(), 0, -0.325, 0, 0.068, 0.03);
     oval(shin, 0x291f1c, 0, -0.36, 0.054, 0.084, 0.067, 0.154);
     oval(shin, 0x634532, 0, -0.401, 0.054, 0.086, 0.026, 0.155);
-    let arm = group(spine, i * 0.255, 0.432, 0),
+    let arm = group(spine, i * 0.225, 0.53, 0),
       sleeve = group(arm),
-      elbow = group(arm, 0, -0.261, 0),
+      elbow = group(arm, 0, -0.29, 0),
       fore = group(elbow);
-    oval(sleeve, shirt, 0, -0.069, 0, 0.087, 0.157, 0.097);
-    cyl(sleeve, skin, 0, -0.207, 0, 0.056, 0.12, 1.16);
-    oval(sleeve, skin, 0, -0.26, 0, 0.056, 0.058);
+    oval(sleeve, shirt, 0, -0.01, 0, 0.072, 0.07, 0.075);
+    cyl(sleeve, shirt, 0, -0.085, 0, 0.066, 0.17, 1.08);
+    cyl(sleeve, skin, 0, -0.225, 0, 0.052, 0.13, 1.12);
+    oval(sleeve, skin, 0, -0.29, 0, 0.05, 0.052);
     cyl(fore, skin, 0, -0.11, 0, 0.042, 0.236, 1.38);
     oval(fore, skin, 0, -0.257, 0.018, 0.051, 0.079, 0.056);
     for (let segment of [thigh, shin, sleeve, fore]) bake(segment);

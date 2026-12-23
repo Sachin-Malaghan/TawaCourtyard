@@ -1,5 +1,5 @@
 import { pool } from './pool.js';
-import { T, bake, box, bulb, group, oval, shadow, shape, steel } from './engine.js';
+import { T, bake, box, bulb, cyl, group, oval, shadow, shape, steel } from './engine.js';
 
 // Horizontal sections follow the curves of the bonnet, glass and roof.
 // Each entry is [height, rear, front, half-width, corner radius].
@@ -234,8 +234,12 @@ function rickshaw(body, paint) {
     box(body, 0xe83727, -1.35, 0.7, s * 0.5, 0.05, 0.14, 0.14);
   }
   box(body, 0x5b2f1d, -0.75, 0.98, 0, 0.6, 0.16, 1.04);
-  oval(body, 0x8a7a4c, 0.28, 1.12, 0, 0.17, 0.3, 0.2);
-  oval(body, 0x8b4a30, 0.32, 1.45, 0, 0.12, 0.14, 0.12);
+  // The driver: khaki shirt, neck, head with dark hair, hands on the bar.
+  cyl(body, 0x9a8a58, 0.28, 1.12, 0, 0.15, 0.42, 1.2).scale.z = 0.12;
+  cyl(body, 0x8b4a30, 0.3, 1.38, 0, 0.045, 0.1);
+  oval(body, 0x8b4a30, 0.31, 1.48, 0, 0.09, 0.11, 0.085);
+  oval(body, 0x231a17, 0.29, 1.53, 0, 0.095, 0.07, 0.09);
+  for (const s of [-1, 1]) cyl(body, 0x9a8a58, 0.48, 1.13, s * 0.17, 0.045, 0.34).rotation.z = -1.1;
 }
 function scooter(body, paint, n) {
   box(body, paint, -0.32, 0.56, 0, 0.86, 0.34, 0.32);
@@ -245,9 +249,12 @@ function scooter(body, paint, n) {
   box(body, trim, 0.44, 1.06, 0, 0.06, 0.06, 0.62);
   box(body, bulb, 0.56, 0.92, 0, 0.08, 0.12, 0.16);
   const shirt = [0x2f6fc4, 0xd94b3a, 0x1f8f7f][n % 3];
-  oval(body, shirt, -0.2, 1.14, 0, 0.18, 0.34, 0.21).rotation.z = -0.12;
-  oval(body, 0xf4f4f4, -0.14, 1.58, 0, 0.16, 0.16, 0.15);
-  oval(body, 0x8b4a30, -0.08, 1.53, 0, 0.12, 0.12, 0.11);
+  // The rider sits upright with a helmet and a dark visor.
+  cyl(body, shirt, -0.2, 1.12, 0, 0.15, 0.48, 1.25).rotation.z = -0.12;
+  cyl(body, 0x8b4a30, -0.15, 1.42, 0, 0.05, 0.12);
+  oval(body, 0x8b4a30, -0.13, 1.53, 0, 0.09, 0.11, 0.085);
+  oval(body, 0xf4f4f4, -0.15, 1.58, 0, 0.125, 0.115, 0.12);
+  box(body, 0x1d2730, -0.05, 1.55, 0, 0.05, 0.07, 0.17);
   for (const s of [-1, 1]) {
     oval(body, 0x26323c, 0.02, 0.8, s * 0.16, 0.28, 0.1, 0.09);
     oval(body, 0x26323c, 0.24, 0.56, s * 0.16, 0.09, 0.26, 0.08);

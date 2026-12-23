@@ -68,8 +68,8 @@ export function distant(kind, id, x, z, yaw, v, t, a, load = 0) {
     mesh.setColorAt(i, tint.setHex(c));
   }
   const lean = sit ? 0.1 + eat * 0.06 : 0.056 * walking;
-  part(ellipsoid, shirt, 0, hip + 0.27, lean, 0.282, 0.373, 0.207);
-  if (crew || chef) part(ellipsoid, apron, 0, hip + 0.125, lean, 0.278, 0.252, 0.226);
+  part(ellipsoid, shirt, 0, hip + 0.32, lean, 0.225, 0.36, 0.15);
+  if (crew || chef) part(ellipsoid, apron, 0, hip + 0.18, lean + 0.04, 0.2, 0.3, 0.13);
   for (const side of [-1, 1]) {
     const sideStep = side * swing,
       leg = sit ? -1.33 : sideStep * 0.56;
@@ -118,34 +118,34 @@ export function distant(kind, id, x, z, yaw, v, t, a, load = 0) {
     part(
       ellipsoid,
       shirt,
-      side * 0.293,
-      hip + 0.3,
+      side * 0.235,
+      hip + 0.42,
       lean + 0.15 * Math.sin(use),
-      0.107,
-      0.195,
-      0.119,
+      0.075,
+      0.19,
+      0.08,
       -use,
     );
     part(
       ellipsoid,
       skin,
-      side * 0.303,
-      hip + 0.389 - 0.42 * Math.cos(use) + reach * 0.15,
+      side * 0.245,
+      hip + 0.47 - 0.42 * Math.cos(use) + reach * 0.15,
       lean + 0.49 * Math.sin(use),
-      0.087,
-      0.195,
-      0.096,
+      0.062,
+      0.2,
+      0.068,
       -use - 0.28,
     );
   }
-  part(ellipsoid, skin, 0, hip + 0.71, lean, 0.193, 0.232, 0.199);
-  part(ellipsoid, hair, 0, hip + 0.814, lean - 0.042, 0.211, 0.164, 0.21);
-  if (guest && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.649, lean - 0.185, 0.175, 0.184, 0.116);
-  if (office) part(block, 0xffce74, 0, hip + 0.336, lean + 0.191, 0.046, 0.137, 0.026);
+  part(ellipsoid, skin, 0, hip + 0.76, lean, 0.13, 0.155, 0.14);
+  part(ellipsoid, hair, 0, hip + 0.83, lean - 0.03, 0.142, 0.1, 0.148);
+  if (guest && id % 3 === 0) part(ellipsoid, hair, 0, hip + 0.71, lean - 0.12, 0.12, 0.15, 0.08);
+  if (office) part(block, 0xffce74, 0, hip + 0.4, lean + 0.14, 0.04, 0.13, 0.02);
   if (chef || crew) {
     const cap = chef ? 0xfffbe9 : apron;
-    part(ellipsoid, cap, 0, hip + (chef ? 1.014 : 0.921), lean, 0.241, chef ? 0.167 : 0.097, 0.242);
-    if (crew) part(ellipsoid, 0x144544, 0, hip + 0.875, lean + 0.188, 0.19, 0.04, 0.168);
+    part(ellipsoid, cap, 0, hip + (chef ? 0.97 : 0.9), lean, 0.16, chef ? 0.12 : 0.07, 0.16);
+    if (crew) part(ellipsoid, 0x144544, 0, hip + 0.87, lean + 0.13, 0.13, 0.03, 0.11);
   }
   if (load) {
     part(ellipsoid, 0xffffeb, 0, hip + 0.328, 0.515, 0.341, 0.054, 0.314);
