@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.26 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.27 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -24,7 +24,7 @@ The design intentionally separates a shared till from spendable cash. A new site
 | Economy and time | [economy.js](../src/core/economy.js) quotes costs, gates plots, applies payments and finishes jobs. [revenue.js](../src/core/revenue.js) computes guest bills. [projects.js](../src/content/projects.js) defines clocks and cleanup. [construction.js](../src/sim/construction.js) resolves deadlines and payments. |
 | Movement and service | [shift.js](../src/sim/shift.js) owns each tick and player interactions. [grid.js](../src/sim/grid.js) and [navigation.js](../src/sim/navigation.js) handle reachability and movement. [guests.js](../src/sim/guests.js) manages seats, queues, dining and departures. [team.js](../src/sim/team.js) assigns and performs work. |
 | Teaching the player | [objectives.js](../src/ui/objectives.js) selects the next instruction and its action. [hud.js](../src/ui/hud.js) displays it. [markers.js](../src/ui/markers.js) projects world targets. [training.js](../src/ui/training.js) and [guide.js](../src/ui/guide.js) cover lessons and help. [menus.js](../src/ui/menus.js) connects the panels to the simulation. The actual controls and CSS are in [index.html](../web/index.html). |
-| 3D presentation | [engine.js](../src/art/engine.js) provides shared Three.js primitives and mesh baking. [render.js](../src/art/render.js) updates visible scenes. [vehicles.js](../src/art/vehicles.js) builds reusable car and bus bodies with separate rolling axles. [street.js](../src/art/street.js) places road props and moves traffic. [camera.js](../src/ui/camera.js) and [completions.js](../src/ui/completions.js) track player and build events. |
+| 3D presentation | [engine.js](../src/art/engine.js) provides shared Three.js primitives and mesh baking. [render.js](../src/art/render.js) updates visible scenes. [ground.js](../src/art/ground.js) lays road, paving, lawn, deck and stone textures in world metres, so long pieces stay sharp and join up. [sky.js](../src/art/sky.js) draws the sky gradient and street-level clouds from the colour of the hour. [vehicles.js](../src/art/vehicles.js) builds reusable car and bus bodies with separate rolling axles. [street.js](../src/art/street.js) places road props and moves traffic. [camera.js](../src/ui/camera.js) and [completions.js](../src/ui/completions.js) track player and build events. |
 | Storage and Android | [persistence.js](../src/core/persistence.js) loads and migrates local progress. [Game.java](../android/Game.java) hosts the browser build. [build.ps1](../android/build.ps1) packages the contents of web into Android assets. |
 
 ## Debugging and verification

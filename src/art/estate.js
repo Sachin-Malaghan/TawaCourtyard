@@ -1,3 +1,4 @@
+import { lawn } from './ground.js';
 import { fittings, lightShop } from './ambience.js';
 import { plotInProgress } from '../content/opening.js';
 import { restoring, wcZ } from '../content/expansion.js';
@@ -68,7 +69,7 @@ export function building(parent, p, v) {
 }
 export function grounds(parent) {
   const root = group(parent);
-  box(root, 0x7cc85a, 0, -0.648, 210, 760, 0.4, 700);
+  box(root, lawn(0x7cc85a), 0, -0.648, 210, 760, 0.4, 700);
   box(root, 0xf0dcae, 0, -0.228, 16, 80, 0.36, 50);
 
   for (let i = -40; i <= 40; i++) {

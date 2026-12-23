@@ -450,7 +450,7 @@ export function menu(id, focus, section, item) {
   else if (id === 'item') itemPanel(tools, item);
   else if (opening) lesson(tools, id);
   else if (training) roleLesson(tools);
-  else if (id === 'bench') {
+  else if (typeof STORE_BUILD === 'undefined' && id === 'bench') {
     drawResult(host);
     copy(
       host,
@@ -517,12 +517,14 @@ export function menu(id, focus, section, item) {
       (p.graphics ? '' : 'Now ' + quality().name + ' · ') + rate() + ' frames a second';
     button(host, 'Sound levels', () => menu('sound')).id = 'soundMix';
     button(host, 'Player guide', () => menu('help'));
-    button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
+    // The store build defines STORE_BUILD, so everything for testers is left out.
+    if (typeof STORE_BUILD === 'undefined')
+      button(host, 'Master key · Tester controls', () => menu('dev')).id = 'masterKey';
 
     if (!state.sandbox) button(host, 'Erase local progress', () => menu('erase'), 'wide danger');
     copy(
       host,
-      'Tawa Courtyard 0.26 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
+      'Tawa Courtyard 0.27 · Local save. Original procedural models and audio. Three.js r160 © three.js authors, MIT. See THREE-LICENSE.txt.',
     );
     button(host, 'Resume', close, 'wide hot');
   } else if (id === 'sound') {
@@ -560,7 +562,7 @@ export function menu(id, focus, section, item) {
       'wide danger',
     );
     button(host, 'Cancel', close, 'wide hot');
-  } else if (id === 'dev') developer(host);
+  } else if (typeof STORE_BUILD === 'undefined' && id === 'dev') developer(host);
   else ({ help, team, hr, build: upgrades, expand: expansion, progress: report })[id](tools, item);
   updatePanel();
 }

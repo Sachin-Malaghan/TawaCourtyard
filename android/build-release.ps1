@@ -5,7 +5,8 @@ param(
  [Parameter(Mandatory)]$Bundletool, # bundletool-all jar
  [Parameter(Mandatory)]$KeystoreProperties, # file with storeFile, alias, password; kept outside Git
  [Parameter(Mandatory)]$Scratch,
- [Parameter(Mandatory)]$Out         # output .aab path
+ [Parameter(Mandatory)]$Out,        # output .aab path
+ $Web="$PSScriptRoot\..\build\store" # store version; pass ..\web for a test build with the master key
 )
 # Builds the Play Store app bundle (.aab) signed with the upload key.
 $ErrorActionPreference='Stop'
@@ -17,6 +18,7 @@ function Invoke-BuildTool($program,[string[]]$parameters){
 }
 $env:JAVA_HOME=$Jdk
 $env:Path="$Jdk\bin;$env:Path"
+if(-not (Test-Path "$Web\game.js")){throw 'Run npm run build:store first'}
 $jar="$Platform\android.jar"
 $manifest="$PSScriptRoot\AndroidManifest.xml"
 $m=Get-Content $manifest -Raw
@@ -25,7 +27,7 @@ $name=[regex]::Match($m,'versionName="([^"]+)"').Groups[1].Value
 if(Test-Path $Scratch){Remove-Item -Recurse -Force $Scratch}
 New-Item -ItemType Directory -Force "$Scratch\classes","$Scratch\base" | Out-Null
 Invoke-BuildTool "$Tools\aapt2.exe" @('compile','--dir',"$PSScriptRoot\res",'-o',"$Scratch\res.zip")
-Invoke-BuildTool "$Tools\aapt2.exe" @('link','--proto-format',"$Scratch\res.zip",'-I',$jar,'--manifest',$manifest,'-A',"$PSScriptRoot\..\web",'--version-code',$code,'--version-name',$name,'-o',"$Scratch\proto.zip")
+Invoke-BuildTool "$Tools\aapt2.exe" @('link','--proto-format',"$Scratch\res.zip",'-I',$jar,'--manifest',$manifest,'-A',$Web,'--version-code',$code,'--version-name',$name,'-o',"$Scratch\proto.zip")
 Invoke-BuildTool "$Jdk\bin\javac.exe" @('--release','8','-Xlint:-options','-classpath',$jar,'-d',"$Scratch\classes","$PSScriptRoot\Game.java")
 Invoke-BuildTool "$Jdk\bin\jar.exe" @('cf',"$Scratch\game.jar",'-C',"$Scratch\classes",'.')
 Invoke-BuildTool "$Jdk\bin\java.exe" @('-cp',"$Tools\lib\d8.jar",'com.android.tools.r8.D8','--release','--min-api','26','--lib',$jar,'--output',$Scratch,"$Scratch\game.jar")

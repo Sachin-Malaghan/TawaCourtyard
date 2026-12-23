@@ -141,19 +141,21 @@
     return surface(name, 512, 512, (c, w, h) => {
       c.fillStyle = c1;
       c.fillRect(0, 0, w, h);
-      for (let i = 0; i < 15e3; i++) {
-        c.globalAlpha = Math.random() * 0.23;
-        c.fillStyle = Math.random() < 0.5 ? c2 : "#fffadf";
-        c.fillRect(
-          Math.random() * w,
-          Math.random() * h,
-          Math.random() * (planks ? 100 : 4),
-          1 + Math.random() * 2
-        );
+      const s = planks ? h / planks : 0;
+      for (let i = 0; i < (planks ? 2600 : 9e3); i++) {
+        c.globalAlpha = 0.08 + Math.random() * 0.14;
+        c.fillStyle = Math.random() < 0.55 ? c2 : "#fffadf";
+        if (planks) c.fillRect(Math.random() * w, Math.random() * h, 30 + Math.random() * 160, 1);
+        else
+          c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
       }
-      c.globalAlpha = 0.65;
+      c.globalAlpha = 0.6;
       c.fillStyle = c2;
-      for (let i = 0; i < planks; i++) c.fillRect(0, i * 512 / planks, 512, 3);
+      for (let i = 0; i < planks; i++) {
+        c.fillRect(0, i * s, w, 2);
+        c.fillRect(i * 197 % w + 20, i * s, 2, s);
+      }
+      c.globalAlpha = 1;
     });
   }
   var timber = grain("wood", "#a7572f", "#612d1b");
@@ -1646,6 +1648,11 @@
     } else {
       fronts[base2](p, w, d, n, trim2);
       if (base2 !== "hall") rear(p, w, d, n, trim2);
+      for (const s of [-1, 1])
+        for (const t of [-0.22, 0.18]) {
+          box(p, white, s * w / 2, 2.1, t * d, 0.12, 1.8, 1.6);
+          box(p, pane, s * (w / 2 + 0.03), 2.1, t * d, 0.1, 1.45, 1.25);
+        }
     }
     const upper = floors - 1, set = wall === "glass" ? Math.round(upper * 0.3) : roof2 === "steps" ? 2 : 0, low3 = rise * (upper - set) / upper, k = wall === "glass" ? 0.8 : 1, back = roof2 === "steps" ? 3.4 : 0;
     skin(p, 16777215, wall, 0, shopFloor + low3 / 2, 0, w, low3, d, upper - set);
@@ -1688,13 +1695,28 @@
     if (!crown) {
       crown = new T.IcosahedronGeometry(1, 1);
       crown.setIndex(Array.from({ length: crown.attributes.position.count }, (_, i) => i));
-      trunk = new T.CylinderGeometry(0.6, 1, 1, 6);
+      trunk = new T.CylinderGeometry(0.55, 1, 1, 7);
     }
-    const k = Math.abs(Math.round(n)), g2 = group(p, x, 0, z), h = (3.4 + k % 4 * 0.35) * size2, r = (1.95 + k % 3 * 0.2) * size2, c = greens[k % 4];
+    const k = Math.abs(Math.round(n)), g2 = group(p, x, 0, z), h = (3.2 + k % 4 * 0.35) * size2, r = (1.8 + k % 3 * 0.2) * size2, c = greens[k % 4], light = new T.Color(c).lerp(new T.Color(14217354), 0.35).getHex();
     g2.rotation.y = k;
-    shape(g2, trunk, 8015148, 0, h / 2, 0, 0.2 * size2, h, 0.2 * size2);
-    shape(g2, crown, c, 0, h + r * 0.55, 0, r, r * 1.1, r);
-    shape(g2, crown, 8177235, r * 0.55, h + r * 0.1, r * 0.3, r * 0.62, r * 0.6, r * 0.62);
+    shape(g2, trunk, 7227950, 0, h * 0.42, 0, 0.17 * size2, h * 0.84, 0.17 * size2);
+    for (const s of [-1, 1])
+      shape(
+        g2,
+        trunk,
+        7227950,
+        s * 0.32 * size2,
+        h * 0.9,
+        0,
+        0.09 * size2,
+        h * 0.45,
+        0.09 * size2
+      ).rotation.z = -s * 0.5;
+    shape(g2, crown, c, 0, h + r * 0.45, 0, r, r * 0.95, r);
+    shape(g2, crown, c, r * 0.62, h + r * 0.1, -r * 0.2, r * 0.68, r * 0.6, r * 0.68);
+    shape(g2, crown, c, -r * 0.55, h + r * 0.2, r * 0.3, r * 0.66, r * 0.62, r * 0.66);
+    shape(g2, crown, light, r * 0.1, h + r * 1, r * 0.25, r * 0.6, r * 0.5, r * 0.6);
+    shape(g2, crown, light, -r * 0.3, h + r * 0.55, -r * 0.55, r * 0.5, r * 0.45, r * 0.5);
   }
 
   // src/art/pool.js
@@ -6113,40 +6135,40 @@
     [530, 1840, 2480],
     [300, 870, 2240]
   ];
-  function* voice(out, random, { pitch: pitch2, gain, shout }) {
-    let phase = random(), next = 0, start = 0, end = 0, loud = 0, glide = 1, mouth = null;
+  function* voice(out, random2, { pitch: pitch2, gain, shout }) {
+    let phase = random2(), next = 0, start = 0, end = 0, loud = 0, glide = 1, mouth = null;
     const soften = lowpass(2600);
     for (let i = 0; i < out.length; i++) {
       if (!(i & 2047)) yield;
       if (i >= next) {
-        const pause2 = random() < 0.16 ? 0.35 + random() * 0.9 : 0.02 + random() * 0.05;
-        const length = 0.11 + random() * 0.15;
+        const pause2 = random2() < 0.16 ? 0.35 + random2() * 0.9 : 0.02 + random2() * 0.05;
+        const length = 0.11 + random2() * 0.15;
         start = i;
         end = i + length * rate2;
         next = end + pause2 * rate2;
-        loud = 0.45 + random() * 0.55;
-        glide = 0.9 + random() * 0.22;
-        const v = vowels[Math.floor(random() * vowels.length)];
-        mouth = v.map((f, k) => resonator(f * (0.94 + random() * 0.14), 90 + k * 50));
+        loud = 0.45 + random2() * 0.55;
+        glide = 0.9 + random2() * 0.22;
+        const v = vowels[Math.floor(random2() * vowels.length)];
+        mouth = v.map((f, k) => resonator(f * (0.94 + random2() * 0.14), 90 + k * 50));
       }
       const u = (i - start) / (end - start);
       phase += pitch2 * glide * (1 + 0.05 * Math.sin(u * 3)) / rate2;
       const saw = 2 * (phase % 1) - 1;
       const env = u < 1 ? Math.sin(Math.PI * u) * loud : 0;
-      const breath = (random() - 0.5) * (shout ? 0.5 : 0.35);
+      const breath = (random2() - 0.5) * (shout ? 0.5 : 0.35);
       const x = soften(saw + breath) * env;
       out[i] += gain * (mouth[0](x) + 0.6 * mouth[1](x) + 0.22 * mouth[2](x));
     }
   }
   function* chatter() {
-    const random = dice(41), raw = new Float32Array(rate2 * 10);
+    const random2 = dice(41), raw = new Float32Array(rate2 * 10);
     for (let i = 0; i < 11; i++)
-      yield* voice(raw, random, {
-        pitch: i % 2 ? 175 + random() * 55 : 105 + random() * 40,
-        gain: 0.5 + random() * 0.5
+      yield* voice(raw, random2, {
+        pitch: i % 2 ? 175 + random2() * 55 : 105 + random2() * 40,
+        gain: 0.5 + random2() * 0.5
       });
     for (let i = 0; i < 9; i++) {
-      const at = Math.floor(random() * (raw.length - rate2)), f = 2300 + random() * 1700, g2 = 0.02 + random() * 0.03;
+      const at = Math.floor(random2() * (raw.length - rate2)), f = 2300 + random2() * 1700, g2 = 0.02 + random2() * 0.03;
       for (let j = 0; j < rate2 * 0.16; j++) {
         const t = j / rate2;
         raw[at + j] += g2 * Math.min(1, t * 700) * Math.exp(-t * 38) * Math.sin(tau * f * t);
@@ -6155,21 +6177,21 @@
     return yield* level3(loop(raw, rate2), 0.11);
   }
   function* waves() {
-    const random = dice(7), raw = new Float32Array(rate2 * 14), body2 = lowpass(900), spray = lowpass(3200);
+    const random2 = dice(7), raw = new Float32Array(rate2 * 14), body2 = lowpass(900), spray = lowpass(3200);
     for (let i = 0; i < raw.length; i++) {
       if (!(i & 2047)) yield;
-      const t = i / rate2, n = random() * 2 - 1;
+      const t = i / rate2, n = random2() * 2 - 1;
       const a = Math.max(0, Math.sin(tau * t / 6.5)) ** 2, b = Math.max(0, Math.sin(tau * t / 4.33 + 2)) ** 3;
       raw[i] = body2(n) * (0.5 + a + 0.6 * b) + spray(n) * 0.16 * (a * a + b);
     }
     return yield* level3(loop(raw, rate2), 0.11);
   }
   function* traffic2() {
-    const random = dice(19), raw = new Float32Array(rate2 * 12), hum = lowpass(420), tyres = lowpass(1300);
+    const random2 = dice(19), raw = new Float32Array(rate2 * 12), hum = lowpass(420), tyres = lowpass(1300);
     const cars2 = [1.5, 4.6, 7.4, 10.2];
     for (let i = 0; i < raw.length; i++) {
       if (!(i & 2047)) yield;
-      const t = i / rate2, n = random() * 2 - 1;
+      const t = i / rate2, n = random2() * 2 - 1;
       let near3 = 0;
       for (const at of cars2) near3 += Math.exp(-(((t - at) / 0.75) ** 2));
       raw[i] = hum(n) * 0.8 + tyres(n) * 0.5 * near3;
@@ -6191,9 +6213,9 @@
     return yield* level3(out, 0.05);
   }
   function* bird(kind2) {
-    const random = dice(90 + kind2 * 13), out = new Float32Array(rate2), notes = 2 + kind2 % 3;
+    const random2 = dice(90 + kind2 * 13), out = new Float32Array(rate2), notes = 2 + kind2 % 3;
     for (let k = 0; k < notes; k++) {
-      const at = Math.floor((0.03 + k * 0.17) * rate2), length = Math.floor((0.08 + random() * 0.05) * rate2), from = 2500 + random() * 900, to = from * (0.86 + random() * 0.4);
+      const at = Math.floor((0.03 + k * 0.17) * rate2), length = Math.floor((0.08 + random2() * 0.05) * rate2), from = 2500 + random2() * 900, to = from * (0.86 + random2() * 0.4);
       let phase = 0;
       for (let j = 0; j < length; j++) {
         const u = j / length;
@@ -6204,17 +6226,17 @@
     return yield* level3(out, 0.05);
   }
   function* cheer(big) {
-    const random = dice(big ? 77 : 53), seconds = big ? 3 : 1.9, out = new Float32Array(Math.floor(rate2 * seconds));
+    const random2 = dice(big ? 77 : 53), seconds = big ? 3 : 1.9, out = new Float32Array(Math.floor(rate2 * seconds));
     const people3 = big ? 18 : 9;
     for (let i = 0; i < people3; i++) {
-      const at = random() * 0.22, length = (big ? 1.5 : 0.9) + random() * (big ? 0.9 : 0.45), low3 = (i % 2 ? 250 : 165) * (0.9 + random() * 0.3), gain = 0.5 + random() * 0.5, wide = random();
+      const at = random2() * 0.22, length = (big ? 1.5 : 0.9) + random2() * (big ? 0.9 : 0.45), low3 = (i % 2 ? 250 : 165) * (0.9 + random2() * 0.3), gain = 0.5 + random2() * 0.5, wide = random2();
       const mouth = [
         resonator(560 + wide * 260, 110),
         resonator(1250 + wide * 550, 150),
         resonator(2550, 220)
       ];
       const soften = lowpass(3e3);
-      let phase = random();
+      let phase = random2();
       const from = Math.floor(at * rate2), n = Math.min(out.length - from, Math.floor(length * rate2));
       for (let j = 0; j < n; j++) {
         if (!(j & 2047)) yield;
@@ -6222,17 +6244,17 @@
         const lift2 = 1 + 0.5 * Math.sin(Math.PI * Math.min(1, u * 1.25) ** 0.7);
         phase += low3 * lift2 * (1 + 0.012 * Math.sin(tau * 6 * t + i)) / rate2;
         const env = Math.min(1, t / 0.09) * (1 - u) ** 0.8;
-        const x = soften(2 * (phase % 1) - 1 + (random() - 0.5) * 0.9) * env * gain;
+        const x = soften(2 * (phase % 1) - 1 + (random2() - 0.5) * 0.9) * env * gain;
         out[from + j] += mouth[0](x) + 0.75 * mouth[1](x) + 0.3 * mouth[2](x);
       }
     }
     const claps = big ? 95 : 42;
     for (let i = 0; i < claps; i++) {
-      const at = Math.floor((0.15 + random() ** 1.3 * (seconds - 0.5)) * rate2), tone = resonator(1e3 + random() * 1100, 700), g2 = (0.5 + random() * 0.8) * (1 - at / out.length);
+      const at = Math.floor((0.15 + random2() ** 1.3 * (seconds - 0.5)) * rate2), tone = resonator(1e3 + random2() * 1100, 700), g2 = (0.5 + random2() * 0.8) * (1 - at / out.length);
       yield;
       for (let j = 0; j < 0.05 * rate2 && at + j < out.length; j++) {
         const t = j / rate2;
-        out[at + j] += g2 * tone((random() * 2 - 1) * Math.min(1, t * 1500) * Math.exp(-t * 95));
+        out[at + j] += g2 * tone((random2() * 2 - 1) * Math.min(1, t * 1500) * Math.exp(-t * 95));
       }
     }
     yield* level3(out, big ? 0.13 : 0.1);
@@ -7974,7 +7996,7 @@
     else if (id === "item") itemPanel(tools, item);
     else if (opening2) lesson(tools, id);
     else if (training) roleLesson(tools);
-    else if (id === "bench") {
+    else if (typeof STORE_BUILD === "undefined" && id === "bench") {
       drawResult(host);
       copy(
         host,
@@ -8039,11 +8061,12 @@
       speed.querySelector("p").textContent = (p.graphics ? "" : "Now " + quality().name + " \xB7 ") + rate() + " frames a second";
       button(host, "Sound levels", () => menu("sound")).id = "soundMix";
       button(host, "Player guide", () => menu("help"));
-      button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
+      if (typeof STORE_BUILD === "undefined")
+        button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
       if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
       copy(
         host,
-        "Tawa Courtyard 0.26 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+        "Tawa Courtyard 0.27 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
       );
       button(host, "Resume", close, "wide hot");
     } else if (id === "sound") {
@@ -8081,7 +8104,7 @@
         "wide danger"
       );
       button(host, "Cancel", close, "wide hot");
-    } else if (id === "dev") developer(host);
+    } else if (typeof STORE_BUILD === "undefined" && id === "dev") developer(host);
     else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools, item);
     updatePanel();
   }
@@ -8492,6 +8515,117 @@
     }
   }
 
+  // src/art/ground.js
+  function laid(name, size2, draw3, color = 16777215) {
+    const key2 = name + ":" + color;
+    if (mats[key2]) return mats[key2];
+    const a = document.createElement("canvas");
+    a.width = a.height = 256;
+    const c = a.getContext("2d");
+    draw3(c, 256, random(name));
+    const map = new T.CanvasTexture(a);
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.anisotropy = 8;
+    const m = new T.MeshStandardMaterial({ map, color, roughness: 0.92 });
+    const scale2 = (1 / size2).toFixed(5);
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace("#include <common>", "#include <common>\nvarying vec2 vLaid;").replace(
+        "#include <project_vertex>",
+        `#include <project_vertex>
+        vec4 laidAt = vec4(transformed, 1.0);
+        #ifdef USE_INSTANCING
+        laidAt = instanceMatrix * laidAt;
+        #endif
+        vLaid = (modelMatrix * laidAt).xz;`
+      );
+      s.fragmentShader = s.fragmentShader.replace("#include <common>", "#include <common>\nvarying vec2 vLaid;").replace("#include <map_fragment>", `diffuseColor *= texture2D(map, vLaid * ${scale2});`);
+    };
+    m.customProgramCacheKey = () => "laid" + scale2;
+    return mats[key2] = m;
+  }
+  function random(seed) {
+    let s = [...seed].reduce((a, ch) => a * 31 + ch.charCodeAt(0), 7) >>> 0;
+    return () => (s = s * 1664525 + 1013904223 >>> 0) / 4294967296;
+  }
+  var grey = (v, alpha = 1) => `rgba(${v},${v},${v},${alpha})`;
+  function grit(c, w, r) {
+    c.fillStyle = grey(236);
+    c.fillRect(0, 0, w, w);
+    for (let i = 0; i < 5; i++) {
+      c.fillStyle = grey(r() < 0.5 ? 222 : 246, 0.5);
+      c.fillRect(r() * w, r() * w, 30 + r() * 70, 20 + r() * 50);
+    }
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = grey(r() < 0.55 ? 200 + r() * 25 : 250, 0.7);
+      c.fillRect(r() * w, r() * w, 1 + r() * 1.5, 1 + r() * 1.5);
+    }
+  }
+  function slabs(c, w, r) {
+    c.fillStyle = grey(176);
+    c.fillRect(0, 0, w, w);
+    const n = 2, s = w / n;
+    for (let i = 0; i < n; i++)
+      for (let j = 0; j < n; j++) {
+        c.fillStyle = grey(232 + Math.floor(r() * 18));
+        c.fillRect(i * s + 2, j * s + 2, s - 4, s - 4);
+        for (let k = 0; k < 120; k++) {
+          c.fillStyle = grey(r() < 0.5 ? 215 : 252, 0.6);
+          c.fillRect(i * s + 3 + r() * (s - 7), j * s + 3 + r() * (s - 7), 1.5, 1.5);
+        }
+      }
+  }
+  function blades(c, w, r) {
+    c.fillStyle = grey(232);
+    c.fillRect(0, 0, w, w);
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = grey(r() < 0.5 ? 214 : 250, 0.45);
+      c.beginPath();
+      c.arc(r() * w, r() * w, 20 + r() * 40, 0, 7);
+      c.fill();
+    }
+    for (let i = 0; i < 1800; i++) {
+      c.fillStyle = grey(r() < 0.5 ? 190 + r() * 30 : 255, 0.75);
+      c.fillRect(r() * w, r() * w, 1.2, 2.5 + r() * 3);
+    }
+  }
+  function boards(c, w, r) {
+    const n = 8, s = w / n;
+    for (let i = 0; i < n; i++) {
+      const tone = r();
+      c.fillStyle = `rgb(${158 + tone * 30},${92 + tone * 22},${54 + tone * 14})`;
+      c.fillRect(0, i * s, w, s);
+      for (let k = 0; k < 14; k++) {
+        c.fillStyle = r() < 0.5 ? "rgba(90,45,22,.28)" : "rgba(255,230,190,.18)";
+        c.fillRect(r() * w, i * s + 2 + r() * (s - 4), 40 + r() * 140, 1);
+      }
+      c.fillStyle = "rgba(60,30,15,.75)";
+      c.fillRect(0, i * s, w, 2);
+      c.fillRect(Math.floor(r() * w), i * s, 2, s);
+    }
+  }
+  function flags(c, w, r) {
+    c.fillStyle = "#9d907a";
+    c.fillRect(0, 0, w, w);
+    const rows3 = 4, h = w / rows3;
+    for (let j = 0; j < rows3; j++) {
+      let x = j % 2 ? -h * 0.6 : 0;
+      while (x < w) {
+        const l = h * (1 + r() * 0.9), tone = 224 + r() * 22;
+        c.fillStyle = `rgb(${tone},${tone - 10},${tone - 26})`;
+        c.fillRect(x + 2, j * h + 2, l - 4, h - 4);
+        if (x + l > w) c.fillRect(x + 2 - w, j * h + 2, l - 4, h - 4);
+        x += l;
+      }
+    }
+  }
+  var asphalt = (color) => laid("asphalt", 4, grit, color);
+  var pavingOf = (color) => laid("paving", 1.2, slabs, color);
+  var lawn = (color) => laid("grass", 3, blades, color);
+  var concrete = (color) => laid("concrete", 3, grit, color);
+  var deck2 = () => laid("deck", 1.6, boards);
+  var flagstones = () => laid("flags", 2, flags);
+
   // src/art/port.js
   var white4 = 16775659;
   var ocean = 1132407;
@@ -8546,7 +8680,7 @@
   function buildPort(world) {
     const root = group(world, -55, 0, -21), p = group(root);
     box(p, 7043976, 0, -0.04, 6, 31, 0.61, 17);
-    box(p, 11122361, 0, 0.285, 6, 31, 0.07, 17);
+    box(p, concrete(11845568), 0, 0.285, 6, 31, 0.07, 17);
     for (let i = -15; i <= 15; i++) {
       box(p, i % 2 ? dark : yellow, i, 0.36, -2.37, 0.99, 0.17, 0.3);
       if (i % 3 === 0) cyl(p, dark, i, 0.04, -2.62, 0.42, 0.28).rotation.x = Math.PI / 2;
@@ -8582,17 +8716,27 @@
       cyl(p, steel, x, 2.84, 5, 0.12, 5);
     }
     cyl(p, steel, 10, 5.3, 5, 0.12, 4.2).rotation.z = Math.PI / 2;
-    box(p, ocean, -5, 2, 11, 16, 3.45, 5.3);
-    box(p, white4, -5, 3.82, 11, 16.43, 0.27, 5.58);
+    box(p, 15328470, -5, 2, 11, 16, 3.45, 5.3);
+    box(p, 9148579, -5, 0.45, 11, 16.1, 0.9, 5.4);
     for (let j = -2; j <= 2; j++) {
       const x = j * 3 - 5;
-      box(p, steel, x, 4, 11, 2.67, 0.16, 3.82);
-      for (let n = -1; n <= 1; n++) box(p, 2129069, x, 4.11, 11 + n * 1.17, 2.48, 0.08, 1.07);
-      box(p, white4, x, 1.66, 13.69, 2.56, 2.68, 0.11);
-      box(p, 4293810, x, 1.6, 13.76, 2.27, 2.48, 0.12);
-      for (let y = 1; y < 2.68; y += 0.51) box(p, ocean, x, y, 13.84, 2.26, 0.055, 0.05);
+      box(p, 10135472, x, 1.45, 13.68, 2.2, 2.5, 0.1);
+      for (let y = 0.35; y < 2.65; y += 0.25) box(p, 8161941, x, y, 13.74, 2.2, 0.05, 0.04);
+      box(p, j % 2 ? orange : yellow, x, 2.85, 13.72, 2.5, 0.22, 0.1);
     }
-    sign(p, "WEST PORT", -5, 4.32, 13.93, 7, 1.25);
+    for (const side of [-1, 1]) {
+      const roof2 = box(p, 6000560, -5, 4.3, 11 + side * 1.42, 16.8, 0.14, 3.2);
+      roof2.rotation.x = side * 0.42;
+      for (let x = -8; x <= 8; x += 0.8) {
+        const rib = box(p, 4881049, -5 + x, 4.38, 11 + side * 1.42, 0.08, 0.06, 3.2);
+        rib.rotation.x = side * 0.42;
+      }
+      box(p, white4, -5, 3.75, 11 + side * 2.72, 16.2, 0.2, 0.2);
+    }
+    box(p, white4, -5, 4.95, 11, 16.9, 0.18, 0.3);
+    for (const x of [-10, -5, 0]) box(p, 14217979, x, 4.55, 12.05, 1.6, 0.05, 1).rotation.x = 0.42;
+    for (let i = -14; i <= 14; i += 3.5) cyl(p, dark, i, 0.55, -1.9, 0.16, 0.45);
+    sign(p, "WEST PORT", -5, 3.35, 13.8, 6, 1.05);
     bake(p);
     const ship = freighter(root), lift2 = group(root);
     box(lift2, orange, 0, 0, 0, 3.25, 0.25, 1.45);
@@ -8751,9 +8895,9 @@
   function highStreet(root) {
     const p = group(root, 0, 0, 32.3);
     p.rotation.y = Math.PI;
-    const asphalt = grain("asphalt", "#384452", "#0c1623", 0), mid = 32.3 - highRoad.z, long2 = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
-    box(p, asphalt, 0, -0.21, mid, long2, 0.13, highRoad.half * 2);
-    box(p, 12371389, 0, -0.133, z + 1.35, long2, 0.22, 2.7);
+    const road4 = asphalt(4871784), mid = 32.3 - highRoad.z, long2 = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
+    box(p, road4, 0, -0.21, mid, long2, 0.13, highRoad.half * 2);
+    box(p, pavingOf(13883599), 0, -0.133, z + 1.35, long2, 0.22, 2.7);
     for (let j = -124; j <= 124; j++) {
       box(p, j % 2 ? 15905342 : 2569280, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
       if (Math.abs(j) < 48) box(p, 10334121, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);
@@ -8928,10 +9072,11 @@
   }
 
   // src/art/town.js
-  var road2 = 3753305;
+  var road2 = asphalt(4871784);
   var grass = 9165903;
   var kerb = 15985366;
-  var paving = 14473679;
+  var paving = pavingOf(14868438);
+  var groundOf = (c) => c.isMaterial ? c : (c >> 8) % 256 > (c >> 16) % 256 + 30 ? lawn(c) : pavingOf(c);
   function slab(p, c, points2, y, h) {
     const s = new T.Shape(points2.map(([x, z]) => new T.Vector2(x, -z))), g2 = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), n = g2.attributes.position.count;
     g2.setIndex(Array.from({ length: n }, (_, i) => i));
@@ -9020,22 +9165,26 @@
       const flat = z0 === z1, l = flat ? x1 - x0 : z1 - z0, u = (x0 + x1) / 2, t = (z0 + z1) / 2;
       if (l < 4) return;
       box(p, kerb, u, -0.02, t, flat ? l : 1.7, 0.18, flat ? 1.7 : l);
-      box(p, grass, u, 0.04, t, flat ? l - 0.4 : 1.3, 0.1, flat ? 1.3 : l - 0.4);
+      box(p, lawn(grass), u, 0.04, t, flat ? l - 0.4 : 1.3, 0.1, flat ? 1.3 : l - 0.4);
       const n = Math.max(1, Math.round(l / 7));
       for (let i = 0; i < n; i++) {
         const k = ((i + 0.5) / n - 0.5) * (l - 2);
         palm(p, u + (flat ? k : 0), t + (flat ? 0 : k), i);
-        for (const s of [-1.6, 1.6])
-          gem(
-            p,
-            [red, sun2, 14904272][i % 3],
-            u + (flat ? k + s : 0),
-            0.2,
-            t + (flat ? 0 : k + s),
-            0.3,
-            0.24,
-            0.3
-          );
+        for (const s of [-1.8, 1.8]) {
+          const fx2 = u + (flat ? k + s : 0), fz = t + (flat ? 0 : k + s);
+          oval(p, 4169036, fx2, 0.3, fz, flat ? 0.8 : 0.45, 0.36, flat ? 0.45 : 0.8);
+          for (let f = -1; f <= 1; f++)
+            oval(
+              p,
+              [red, sun2, 14904272, 16777215][(i + f + 3) % 4],
+              fx2 + (flat ? f * 0.45 : f % 2 * 0.18),
+              0.6,
+              fz + (flat ? f % 2 * 0.18 : f * 0.45),
+              0.17,
+              0.1,
+              0.17
+            );
+        }
       }
     };
     const gap2 = (cx, cz, away2) => {
@@ -9085,7 +9234,7 @@
     const made2 = [
       slab(p, kerb, outline(b), -0.09, 0.075),
       slab(p, paving, outline(b, 0.28), -0.09, 0.09),
-      slab(p, ground2, outline(b, pavement), -0.06, 0.075)
+      slab(p, groundOf(ground2), outline(b, pavement), -0.06, 0.075)
     ];
     const w = blockSize.w / 2 - 1.3, d = blockSize.d / 2 - 1.3;
     const clear = (x, z) => !b.inner || Math.hypot(x - centre.x, z - centre.z) > circus.ring + 1.6;
@@ -9983,7 +10132,7 @@
   var stone2 = 13481102;
   var grass2 = 8177233;
   var moving = [];
-  function boards(p, x, z, w, d, across2 = true) {
+  function boards2(p, x, z, w, d, across2 = true) {
     const n = Math.round((across2 ? d : w) / 0.55);
     box(p, timber, x, -0.03, z, w - 0.1, 0.1, d - 0.1);
     for (let i = 0; i < n; i++) {
@@ -10069,7 +10218,7 @@
   }
   var build3 = {
     kiosk(p, { lamp: lamp3, guest: guest3, root }) {
-      boards(p, 35.5, -16.7, 4.4, 3.6);
+      boards2(p, 35.5, -16.7, 4.4, 3.6);
       box(p, 16774364, 35.5, 0.62, -16.4, 3.3, 1.1, 1.5);
       for (let i = 0; i < 9; i++)
         box(p, i % 2 ? 16763210 : coral, 33.98 + i * 0.38, 0.6, -15.62, 0.36, 0.98, 0.07);
@@ -10097,8 +10246,8 @@
       lamp3(p, 33.2, 2.2, -14.9);
     },
     pier(p, { lamp: lamp3 }) {
-      boards(p, 11.8, -26.2, 2.3, 14.6);
-      boards(p, 11.8, -33.1, 5, 1.5);
+      boards2(p, 11.8, -26.2, 2.3, 14.6);
+      boards2(p, 11.8, -33.1, 5, 1.5);
       for (const a of [-1, 1]) {
         for (let i = 0; i < 6; i++) {
           const z = -19.4 - i * 2.8;
@@ -10114,8 +10263,8 @@
       }
     },
     boats(p, { lamp: lamp3, root }) {
-      boards(p, -14.5, -22.6, 1.9, 7.6);
-      boards(p, -14.5, -26.9, 5.4, 1.4);
+      boards2(p, -14.5, -22.6, 1.9, 7.6);
+      boards2(p, -14.5, -26.9, 5.4, 1.4);
       for (const a of [-1, 1]) for (const z of [-19.4, -22.3, -25.6]) post2(p, -14.5 + a * 0.95, z);
       lamp3(p, -12.1, 2.4, -27.2);
       lamp3(p, -16.9, 2.4, -27.2);
@@ -10143,11 +10292,11 @@
       });
     },
     floating(p, { lamp: lamp3, guest: guest3, root, dish }) {
-      boards(p, 7.6, -28, 6.4, 1.7, false);
+      boards2(p, 7.6, -28, 6.4, 1.7, false);
       for (const x of [5.2, 8, 10.4]) for (const a of [-1, 1]) post2(p, x, -28 + a * 0.9);
       for (let x = -7; x <= 4; x += 1.85)
         for (const z of [-33.1, -24.9]) cyl(p, 3117016, x, -0.05, z, 0.42, 1.4).rotation.z = Math.PI / 2;
-      boards(p, -1.4, -29, 12, 8, false);
+      boards2(p, -1.4, -29, 12, 8, false);
       box(p, 16774364, -1.4, 1.35, -31.4, 6, 2.6, 2.4);
       for (let i = -3; i <= 3; i++)
         box(p, i % 2 ? teal : 886144, -1.4 + i * 0.86, 0.5, -30.16, 0.84, 0.9, 0.08);
@@ -10183,7 +10332,7 @@
       for (const x of [-3.3, 0.5]) post2(p, x, -25.2);
     },
     lighthouse(p, { lamp: lamp3, palm: palm3, root }) {
-      boards(p, 16.5, -31.5, 7.4, 1.6, false);
+      boards2(p, 16.5, -31.5, 7.4, 1.6, false);
       for (const x2 of [13.6, 16.4, 19.2]) for (const a of [-1, 1]) post2(p, x2, -31.5 + a * 0.85);
       const x = 24.4, z = -32.6;
       oval(p, 16176794, x, -0.3, z, 6.4, 0.55, 4.9);
@@ -10438,11 +10587,11 @@
     }
     people2.push({ g: g2, x, z, mode: mode2, id });
   }
-  var deck2 = boards;
+  var deck3 = boards2;
   function terrace(parent) {
     const p = group(parent);
     for (const x of [-9, -3, 3, 9]) {
-      deck2(p, x, -14.42, 4.1, 3.1);
+      deck3(p, x, -14.42, 4.1, 3.1);
       cyl(p, wood, x, 0.54, -14.55, 0.135, 0.94);
       cyl(p, cream, x, 1, -14.55, 0.86, 0.14);
       cyl(p, wood, x, 1.53, -15.18, 0.073, 3.03);
@@ -10479,7 +10628,7 @@
   }
   function hotel(p) {
     for (let x = 16; x <= 30; x += 7) {
-      deck2(p, x, -15.76, 6, 6);
+      deck3(p, x, -15.76, 6, 6);
       box(p, 16773334, x, 1.47, -16.2, 5.32, 2.86, 4.7);
       for (let n = -3; n <= 3; n++) box(p, wood, x + n * 0.84, 1.51, -13.83, 0.096, 2.91, 0.14);
       for (const a of [-1, 1]) {
@@ -10513,7 +10662,7 @@
   }
   function pool2(parent) {
     const p = group(parent);
-    deck2(p, -24.7, -15.42, 13, 8);
+    deck3(p, -24.7, -15.42, 13, 8);
     const water2 = new T.Mesh(
       new T.PlaneGeometry(9, 5.78),
       new T.ShaderMaterial({
@@ -10635,7 +10784,7 @@
     bake(p);
     for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots2[key2] = group(world);
     const entry = group(lots2.beach);
-    deck2(entry, 0, -10.76, 4, 3.42);
+    deck3(entry, 0, -10.76, 4, 3.42);
     for (let a of [-1, 1]) lamp2(entry, a * 2, 2.17, -11);
     bake(entry);
     for (let a of [-1, 1])
@@ -10660,7 +10809,7 @@
     uniforms.clock.value = t;
     for (const lamp3 of lights2) lamp3.visible = visuals.lit;
     uniforms.night.value = k;
-    const blend = (color, day, night) => color.setHex(day).lerp(tint2.setHex(night), k);
+    const blend = (color, day, night2) => color.setHex(day).lerp(tint2.setHex(night2), k);
     sky2.intensity = 1.78 - 0.87 * k;
     blend(sky2.color, 16775930, 8559321);
     sun.intensity = 2.06 - 0.97 * k;
@@ -11107,7 +11256,7 @@
     decal(p, tiles2, 0, -5.27, 16, 9.03);
     decal(p, floor(v, s), 0, 4.5, 16, 10.5);
     for (let x of [-9.65, 9.65]) {
-      decal(p, [timber, stone, timber, stone, timber, stone][v.id], x, 0, 3.24, 19.68);
+      decal(p, v.id % 2 ? flagstones() : deck2(), x, 0, 3.24, 19.68);
       for (let j of [-1, 1]) box(p, gold, x + j * 1.56, 0.022, 0, 0.066, 0.038, 19.6);
     }
     for (let z of [-0.75, 9.75, -9.77]) box(p, v.ink, 0, 0.02, z, 16, 0.017, 0.116);
@@ -11947,7 +12096,7 @@
   }
   function grounds2(parent) {
     const root = group(parent);
-    box(root, 8177754, 0, -0.648, 210, 760, 0.4, 700);
+    box(root, lawn(8177754), 0, -0.648, 210, 760, 0.4, 700);
     box(root, 15785134, 0, -0.228, 16, 80, 0.36, 50);
     for (let i = -40; i <= 40; i++) {
       for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
@@ -11986,6 +12135,63 @@
       }
     highStreet(root);
     return bake(root, true);
+  }
+
+  // src/art/sky.js
+  var dome;
+  var clouds;
+  var deep = new T.Color();
+  var night = new T.Color(660784);
+  function setupSky() {
+    dome = new T.Mesh(
+      new T.SphereGeometry(860, 24, 12),
+      new T.ShaderMaterial({
+        uniforms: { top: { value: new T.Color() }, low: { value: new T.Color() } },
+        vertexShader: `varying float h;
+        void main() { h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `uniform vec3 top; uniform vec3 low; varying float h;
+        void main() { gl_FragColor = vec4(mix(low, top, smoothstep(0.0, 0.5, h)), 1.0);
+        #include <colorspace_fragment>
+        }`,
+        side: T.BackSide,
+        depthWrite: false,
+        fog: false
+      })
+    );
+    dome.renderOrder = -10;
+    dome.frustumCulled = false;
+    scene.add(dome);
+    clouds = group(scene);
+    const p = group(clouds);
+    for (let i = 0; i < 16; i++) {
+      const a = i / 16 * Math.PI * 2 + Math.sin(i * 3.1) * 0.2, d = 230 + i % 4 * 45, x = Math.cos(a) * d, z = Math.sin(a) * d, y = 70 + i % 5 * 12, s = 9 + i % 3 * 4;
+      for (let k = 0; k < 5; k++)
+        gem(
+          p,
+          16777215,
+          x + (k - 2) * s * 0.8 + Math.sin(k * 7 + i) * 2,
+          y + (k === 2 ? s * 0.35 : 0) + Math.cos(k * 5) * 2,
+          z + Math.sin(k * 3 + i) * s * 0.4,
+          s * (k === 2 ? 1.15 : 0.8),
+          s * 0.55,
+          s * 0.75
+        );
+    }
+    bake(p);
+    p.traverse((o) => o.isMesh && (o.castShadow = o.receiveShadow = false));
+  }
+  function drawSky(time) {
+    if (!dome) return;
+    const bg = scene.background, u = dome.material.uniforms;
+    u.low.value.copy(bg);
+    deep.copy(bg).multiplyScalar(0.55);
+    deep.b = Math.min(1, deep.b * 1.35);
+    u.top.value.copy(deep).lerp(night, Math.max(0, 0.35 - bg.b) * 1.5);
+    dome.position.copy(camera.position);
+    clouds.visible = interfaceState.mode === "walk";
+    if (!clouds.visible) return;
+    clouds.position.set(camera.position.x, 0, camera.position.z);
+    clouds.rotation.y = time * 4e-3;
   }
 
   // src/art/nightlife.js
@@ -12361,6 +12567,7 @@
   function setup3() {
     visuals.world = group(scene);
     visuals.estate = grounds2(visuals.world);
+    setupSky();
     setupBeach(visuals.world);
     setupTraffic();
     deliveryVan();
@@ -12437,6 +12644,7 @@
     scene.fog.near = street2 ? 130 : 700;
     scene.fog.far = street2 ? 420 : 900;
     scene.fog.color.copy(scene.background);
+    drawSky(runtime.time);
     for (const list of models2.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
     const c = ((_a = sim.shifts[0]) == null ? void 0 : _a.courier) ?? { phase: "away", x: 0 };
     visuals.rider.visible = c.phase !== "away";

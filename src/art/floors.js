@@ -1,4 +1,5 @@
-import { surface, geo, shape, box, gold, timber, stone } from './engine.js';
+import { surface, geo, shape, box, gold } from './engine.js';
+import { deck, flagstones } from './ground.js';
 import { plan } from '../content/layouts.js';
 export const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 export function decal(p, mat, x, z, w, d, h = 0.006) {
@@ -204,7 +205,7 @@ export function finishFloor(p, v, s) {
   decal(p, tiles, 0, -5.27, 16, 9.03);
   decal(p, floor(v, s), 0, 4.5, 16, 10.5);
   for (let x of [-9.65, 9.65]) {
-    decal(p, [timber, stone, timber, stone, timber, stone][v.id], x, 0, 3.24, 19.68);
+    decal(p, v.id % 2 ? flagstones() : deck(), x, 0, 3.24, 19.68);
     for (let j of [-1, 1]) box(p, gold, x + j * 1.56, 0.022, 0, 0.066, 0.038, 19.6);
   }
   for (let z of [-0.75, 9.75, -9.77]) box(p, v.ink, 0, 0.02, z, 16, 0.017, 0.116);

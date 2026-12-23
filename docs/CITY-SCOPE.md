@@ -105,6 +105,8 @@ In version 0.24 the full town drew about 1.2 million triangles in 390 draw calls
 
 **Engine.** Since version 0.26 the town in the game uses the new method. On a computer slowed six times, the full view of the town went from 11.5 to 33 frames per second, and from 1.2 million to about half a million triangles. The 40-block test city now has all twenty building types and runs at 33 to 59 frames per second on medium graphics. Its street view uses about 270 draw calls, which is still over the target of 200.
 
+**Look.** Version 0.27 gives roads, pavements, lawns and walkways real surface textures (asphalt grit, 60 cm paving slabs, mown grass, boards and stone flags), fuller trees, rounded shrubs on the road islands, a proper port warehouse, windows on the ends of shop rows, and a sky gradient with clouds at street level. Speed is unchanged or better: 58, 45 and 39 frames per second on medium graphics in the test city.
+
 Stay with the present engine through stage 1. It is tiny to download and already runs offline on small phones. The 40-block test then decides:
 
 - It passes: continue with the present engine to City 1.0.

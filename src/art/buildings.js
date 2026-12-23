@@ -503,6 +503,12 @@ export function drawKind(p, name, level = 0) {
   } else {
     fronts[base](p, w, d, n, trim);
     if (base !== 'hall') rear(p, w, d, n, trim);
+    // The end of a row shows windows at street level as well.
+    for (const s of [-1, 1])
+      for (const t of [-0.22, 0.18]) {
+        box(p, white, (s * w) / 2, 2.1, t * d, 0.12, 1.8, 1.6);
+        box(p, pane, s * (w / 2 + 0.03), 2.1, t * d, 0.1, 1.45, 1.25);
+      }
   }
   // Tall and terraced buildings step back near the top.
   const upper = floors - 1,
@@ -552,15 +558,32 @@ export function realTree(p, x, z, n = 0, size = 1) {
   if (!crown) {
     crown = new T.IcosahedronGeometry(1, 1);
     crown.setIndex(Array.from({ length: crown.attributes.position.count }, (_, i) => i));
-    trunk = new T.CylinderGeometry(0.6, 1, 1, 6);
+    trunk = new T.CylinderGeometry(0.55, 1, 1, 7);
   }
   const k = Math.abs(Math.round(n)),
     g = group(p, x, 0, z),
-    h = (3.4 + (k % 4) * 0.35) * size,
-    r = (1.95 + (k % 3) * 0.2) * size,
-    c = greens[k % 4];
+    h = (3.2 + (k % 4) * 0.35) * size,
+    r = (1.8 + (k % 3) * 0.2) * size,
+    c = greens[k % 4],
+    light = new T.Color(c).lerp(new T.Color(0xd8f08a), 0.35).getHex();
   g.rotation.y = k;
-  shape(g, trunk, 0x7a4d2c, 0, h / 2, 0, 0.2 * size, h, 0.2 * size);
-  shape(g, crown, c, 0, h + r * 0.55, 0, r, r * 1.1, r);
-  shape(g, crown, 0x7cc653, r * 0.55, h + r * 0.1, r * 0.3, r * 0.62, r * 0.6, r * 0.62);
+  // A tapered trunk forks into two limbs under a crown of leafy clumps.
+  shape(g, trunk, 0x6e4a2e, 0, h * 0.42, 0, 0.17 * size, h * 0.84, 0.17 * size);
+  for (const s of [-1, 1])
+    shape(
+      g,
+      trunk,
+      0x6e4a2e,
+      s * 0.32 * size,
+      h * 0.9,
+      0,
+      0.09 * size,
+      h * 0.45,
+      0.09 * size,
+    ).rotation.z = -s * 0.5;
+  shape(g, crown, c, 0, h + r * 0.45, 0, r, r * 0.95, r);
+  shape(g, crown, c, r * 0.62, h + r * 0.1, -r * 0.2, r * 0.68, r * 0.6, r * 0.68);
+  shape(g, crown, c, -r * 0.55, h + r * 0.2, r * 0.3, r * 0.66, r * 0.62, r * 0.66);
+  shape(g, crown, light, r * 0.1, h + r * 1.0, r * 0.25, r * 0.6, r * 0.5, r * 0.6);
+  shape(g, crown, light, -r * 0.3, h + r * 0.55, -r * 0.55, r * 0.5, r * 0.45, r * 0.5);
 }

@@ -1,6 +1,7 @@
 import { T, bake, box, bulb, cyl, group, material, oval, shadow, sign, steel, wood } from './engine.js';
 import { white, navy, mint, sun, red, stall } from './urban.js';
 import { building, gem } from './buildings.js';
+import { asphalt, lawn, pavingOf } from './ground.js';
 import { person, stature } from './people.js';
 import {
   blockSize,
@@ -17,10 +18,13 @@ import {
 } from '../content/town.js';
 import { roofTables } from '../sim/stroll.js';
 
-const road = 0x394559,
+const road = asphalt(0x4a5668),
   grass = 0x8bdc4f,
   kerb = 0xf3ead6,
-  paving = 0xdcd9cf;
+  paving = pavingOf(0xe2dfd6);
+// Lawns and squares take a laid texture in their own colour.
+const groundOf = (c) =>
+  c.isMaterial ? c : (c >> 8) % 256 > ((c >> 16) % 256) + 30 ? lawn(c) : pavingOf(c);
 // A flat slab with any outline. The merged models need numbered corners.
 function slab(p, c, points, y, h) {
   const s = new T.Shape(points.map(([x, z]) => new T.Vector2(x, -z))),
@@ -119,22 +123,28 @@ export function streets(p) {
       t = (z0 + z1) / 2;
     if (l < 4) return;
     box(p, kerb, u, -0.02, t, flat ? l : 1.7, 0.18, flat ? 1.7 : l);
-    box(p, grass, u, 0.04, t, flat ? l - 0.4 : 1.3, 0.1, flat ? 1.3 : l - 0.4);
+    box(p, lawn(grass), u, 0.04, t, flat ? l - 0.4 : 1.3, 0.1, flat ? 1.3 : l - 0.4);
     const n = Math.max(1, Math.round(l / 7));
     for (let i = 0; i < n; i++) {
       const k = ((i + 0.5) / n - 0.5) * (l - 2);
       palm(p, u + (flat ? k : 0), t + (flat ? 0 : k), i);
-      for (const s of [-1.6, 1.6])
-        gem(
-          p,
-          [red, sun, 0xe36bd0][i % 3],
-          u + (flat ? k + s : 0),
-          0.2,
-          t + (flat ? 0 : k + s),
-          0.3,
-          0.24,
-          0.3,
-        );
+      // Clipped shrubs with flowers on top line the planted islands.
+      for (const s of [-1.8, 1.8]) {
+        const fx = u + (flat ? k + s : 0),
+          fz = t + (flat ? 0 : k + s);
+        oval(p, 0x3f9d4c, fx, 0.3, fz, flat ? 0.8 : 0.45, 0.36, flat ? 0.45 : 0.8);
+        for (let f = -1; f <= 1; f++)
+          oval(
+            p,
+            [red, sun, 0xe36bd0, 0xffffff][(i + f + 3) % 4],
+            fx + (flat ? f * 0.45 : (f % 2) * 0.18),
+            0.6,
+            fz + (flat ? (f % 2) * 0.18 : f * 0.45),
+            0.17,
+            0.1,
+            0.17,
+          );
+      }
     }
   };
   // Room kept free around a junction, so crossings stay clear.
@@ -193,7 +203,7 @@ export function pad(p, b, ground) {
   const made = [
     slab(p, kerb, outline(b), -0.09, 0.075),
     slab(p, paving, outline(b, 0.28), -0.09, 0.09),
-    slab(p, ground, outline(b, pavement), -0.06, 0.075),
+    slab(p, groundOf(ground), outline(b, pavement), -0.06, 0.075),
   ];
   const w = blockSize.w / 2 - 1.3,
     d = blockSize.d / 2 - 1.3;

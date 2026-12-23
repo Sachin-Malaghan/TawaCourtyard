@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.26
+# Tawa Courtyard · offline preview 0.27
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -132,6 +132,10 @@ Tap **Build** for the current café level. Every 18 orders earns a level. The th
 
 [Mobile seafront](Beach-mobile.png) · [Day](Beach-day.png) · [Night](Beach-night.png) · [Poolside garden](Poolside.png) · [Marigold at night](Marigold-night.png)
 
+## Look of the town
+
+Roads, pavements, lawns and café walkways have surface textures laid in real metres: asphalt grit, paving slabs, mown grass, wooden boards and stone flags. Trees have forked trunks and full crowns, road islands carry trimmed shrubs with flowers, and the sky fades to deeper blue overhead with clouds at street level. All of it is drawn by the game's own code.
+
 ## Venue designs
 
 | Restaurant | Seating and service | Specialty equipment |
@@ -152,6 +156,8 @@ Demand increases with the number of tables and company progress. Up to three gue
 CEO choices, city projects, inventory, voyages, cash, till, orders, skill, upgrades, worker counts and supplies persist locally. Construction deadlines, personal service counts, VIP progress, table positions, tutorial progress and partial payments are saved. Individual guests and active staff errands restart on reload. There are no earnings while away. Restaurants already open keep their equipment and team. Older openings in progress retain their original checklist and payments. To try the new start safely use **Pause → Master key · Tester controls → Start test mode → Start on vacant land**. The first launch after 0.7 consolidates old balances and recorded service counts at Tawa House. The game estimates earlier sales and converts equipment, hires and training to the new system. Each old grid fixture grants ₹100 per rank for refitting. The previous island and floor layouts are retired. Original save keys remain until the player erases progress.
 
 ## Testing and rebuilding
+
+The master key and tester controls exist only in the test version. `npm run build:store` makes the store version without them.
 
 **Pause → Master key · Tester controls → City speed test** shows a separate city of 40 blocks for about 35 seconds and then reports frames per second, draw calls and triangles for three views. It does not touch your progress.
 

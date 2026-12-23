@@ -1,3 +1,4 @@
+import { concrete } from './ground.js';
 import { bake, box, cyl, oval, group, steel, dark, sign, shadow } from './engine.js';
 import { person } from './people.js';
 const white = 0xfff9eb,
@@ -54,7 +55,7 @@ export function buildPort(world) {
   const root = group(world, -55, 0, -21),
     p = group(root);
   box(p, 0x6b7b88, 0, -0.04, 6, 31, 0.61, 17);
-  box(p, 0xa9b6b9, 0, 0.285, 6, 31, 0.07, 17);
+  box(p, concrete(0xb4bfc0), 0, 0.285, 6, 31, 0.07, 17);
   for (let i = -15; i <= 15; i++) {
     box(p, i % 2 ? dark : yellow, i, 0.36, -2.37, 0.99, 0.17, 0.3);
     if (i % 3 === 0) cyl(p, dark, i, 0.04, -2.62, 0.42, 0.28).rotation.x = Math.PI / 2;
@@ -92,17 +93,29 @@ export function buildPort(world) {
     cyl(p, steel, x, 2.84, 5, 0.12, 5);
   }
   cyl(p, steel, 10, 5.3, 5, 0.12, 4.2).rotation.z = Math.PI / 2;
-  box(p, ocean, -5, 2, 11, 16, 3.45, 5.3);
-  box(p, white, -5, 3.82, 11, 16.43, 0.27, 5.58);
+  // A warehouse with roller doors and a ribbed gable roof.
+  box(p, 0xe9e4d6, -5, 2, 11, 16, 3.45, 5.3);
+  box(p, 0x8b98a3, -5, 0.45, 11, 16.1, 0.9, 5.4);
   for (let j = -2; j <= 2; j++) {
     const x = j * 3 - 5;
-    box(p, steel, x, 4, 11, 2.67, 0.16, 3.82);
-    for (let n = -1; n <= 1; n++) box(p, 0x207cad, x, 4.11, 11 + n * 1.17, 2.48, 0.08, 1.07);
-    box(p, white, x, 1.66, 13.69, 2.56, 2.68, 0.11);
-    box(p, 0x4184b2, x, 1.6, 13.76, 2.27, 2.48, 0.12);
-    for (let y = 1; y < 2.68; y += 0.51) box(p, ocean, x, y, 13.84, 2.26, 0.055, 0.05);
+    box(p, 0x9aa7b0, x, 1.45, 13.68, 2.2, 2.5, 0.1);
+    for (let y = 0.35; y < 2.65; y += 0.25) box(p, 0x7c8a95, x, y, 13.74, 2.2, 0.05, 0.04);
+    box(p, j % 2 ? orange : yellow, x, 2.85, 13.72, 2.5, 0.22, 0.1);
   }
-  sign(p, 'WEST PORT', -5, 4.32, 13.93, 7, 1.25);
+  for (const side of [-1, 1]) {
+    const roof = box(p, 0x5b8fb0, -5, 4.3, 11 + side * 1.42, 16.8, 0.14, 3.2);
+    roof.rotation.x = side * 0.42;
+    for (let x = -8; x <= 8; x += 0.8) {
+      const rib = box(p, 0x4a7a99, -5 + x, 4.38, 11 + side * 1.42, 0.08, 0.06, 3.2);
+      rib.rotation.x = side * 0.42;
+    }
+    box(p, white, -5, 3.75, 11 + side * 2.72, 16.2, 0.2, 0.2);
+  }
+  box(p, white, -5, 4.95, 11, 16.9, 0.18, 0.3);
+  for (const x of [-10, -5, 0]) box(p, 0xd8f2fb, x, 4.55, 12.05, 1.6, 0.05, 1).rotation.x = 0.42;
+  // Bollards along the quay edge.
+  for (let i = -14; i <= 14; i += 3.5) cyl(p, dark, i, 0.55, -1.9, 0.16, 0.45);
+  sign(p, 'WEST PORT', -5, 3.35, 13.8, 6, 1.05);
   bake(p);
   const ship = freighter(root),
     lift = group(root);

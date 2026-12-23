@@ -34,6 +34,7 @@ import { runtime, visuals, interfaceState as ui } from '../core/session.js';
 import { building, grounds } from './estate.js';
 import { person, stature } from './people.js';
 import { flushFleet } from './vehicles.js';
+import { drawSky, setupSky } from './sky.js';
 import { quality, simple } from './quality.js';
 import { drawNightlife } from './nightlife.js';
 import { setupTraffic, traffic, deliveryVan } from './street.js';
@@ -392,6 +393,7 @@ function route(sim, pad) {
 export function setup() {
   visuals.world = group(scene);
   visuals.estate = grounds(visuals.world);
+  setupSky();
   setupBeach(visuals.world);
   setupTraffic();
   deliveryVan();
@@ -475,6 +477,7 @@ export function draw(sim, dt) {
   scene.fog.near = street ? 130 : 700;
   scene.fog.far = street ? 420 : 900;
   scene.fog.color.copy(scene.background);
+  drawSky(runtime.time);
   for (const list of models.values()) for (let j = list.n; j < list.length; j++) list[j].visible = false;
   const c = sim.shifts[0]?.courier ?? { phase: 'away', x: 0 };
   visuals.rider.visible = c.phase !== 'away';

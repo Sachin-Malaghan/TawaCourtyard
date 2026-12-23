@@ -126,23 +126,26 @@ export function shadow(p, x, z, a, b) {
   shape(p, (geo.p ??= new T.PlaneGeometry()), m, x, 0.018, z, a, b, 1).rotation.x = -Math.PI / 2;
 }
 
+// Planks with seams and fine grain, or speckled stone when planks is 0.
 export function grain(name, c1, c2, planks = 7) {
   return surface(name, 512, 512, (c, w, h) => {
     c.fillStyle = c1;
     c.fillRect(0, 0, w, h);
-    for (let i = 0; i < 15000; i++) {
-      c.globalAlpha = Math.random() * 0.23;
-      c.fillStyle = Math.random() < 0.5 ? c2 : '#fffadf';
-      c.fillRect(
-        Math.random() * w,
-        Math.random() * h,
-        Math.random() * (planks ? 100 : 4),
-        1 + Math.random() * 2,
-      );
+    const s = planks ? h / planks : 0;
+    for (let i = 0; i < (planks ? 2600 : 9000); i++) {
+      c.globalAlpha = 0.08 + Math.random() * 0.14;
+      c.fillStyle = Math.random() < 0.55 ? c2 : '#fffadf';
+      if (planks) c.fillRect(Math.random() * w, Math.random() * h, 30 + Math.random() * 160, 1);
+      else
+        c.fillRect(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 1 + Math.random() * 2);
     }
-    c.globalAlpha = 0.65;
+    c.globalAlpha = 0.6;
     c.fillStyle = c2;
-    for (let i = 0; i < planks; i++) c.fillRect(0, (i * 512) / planks, 512, 3);
+    for (let i = 0; i < planks; i++) {
+      c.fillRect(0, i * s, w, 2);
+      c.fillRect(((i * 197) % w) + 20, i * s, 2, s);
+    }
+    c.globalAlpha = 1;
   });
 }
 
