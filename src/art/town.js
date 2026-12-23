@@ -3,6 +3,7 @@ import { white, navy, mint, sun, red, stall } from './urban.js';
 import { building, gem } from './buildings.js';
 import { asphalt, lawn, pavingOf } from './ground.js';
 import { fair } from './marina.js';
+import { gatherLights, streetLight } from './glow.js';
 import { person, stature } from './people.js';
 import {
   blockSize,
@@ -70,6 +71,7 @@ function lamp(p, x, z, dx = 0, dz = 0) {
     0.12 + Math.abs(dz) * 1.3,
   );
   box(p, bulb, x + dx * 1.2, 5.26, z + dz * 1.2, 0.5, 0.1, 0.5);
+  streetLight(p, x + dx * 1.2, 5.15, z + dz * 1.2);
 }
 function bench(p, x, z, turn = 0) {
   const g = group(p, x, 0, z);
@@ -214,17 +216,18 @@ export function pad(p, b, ground) {
       const x = b.x + (i - 2.5) * 10,
         z = b.z + s * d;
       if (!clear(x, z)) continue;
-      if (i % 3 === 1) lamp(p, x, z, 0, s);
+      if (i % 2 === 1) lamp(p, x, z, 0, s);
       else streetTree(p, x, z, i + b.x + s);
     }
     for (let i = 0; i < 5; i++) {
       const x = b.x + s * w,
         z = b.z + (i - 2) * 10;
       if (!clear(x, z)) continue;
-      if (i % 3 === 1) lamp(p, x, z, s, 0);
+      if (i % 2 === 1) lamp(p, x, z, s, 0);
       else streetTree(p, x, z, i + b.z + s);
     }
   }
+  gatherLights(p);
   return () => made.forEach((g) => g.dispose());
 }
 // Homes, shops and towers are placed from the same list the walls use.
@@ -676,6 +679,7 @@ export function fountain(g, state) {
     const a = (i * Math.PI) / 2 + 0.2;
     lamp(g, Math.cos(a) * 10.6, Math.sin(a) * 10.6);
   }
+  gatherLights(g);
 }
 // Drops fall from basin to basin in one draw call.
 export function water(parent) {

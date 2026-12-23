@@ -1,4 +1,5 @@
 import { marina } from './marina.js';
+import { nightfall } from './glow.js';
 import {
   T,
   scene,
@@ -374,6 +375,7 @@ export function drawBeach(sim, dt) {
   uniforms.clock.value = t;
   for (const lamp of lights) lamp.visible = visuals.lit;
   uniforms.night.value = k;
+  nightfall(k);
   const blend = (color, day, night) => color.setHex(day).lerp(tint.setHex(night), k);
   // Bright, even daylight with soft shadows; moonlight at night.
   sky.intensity = 2.05 - 1.14 * k;

@@ -1,4 +1,5 @@
 import { pool } from './pool.js';
+import { headlights } from './glow.js';
 import { T, bake, box, bulb, cyl, group, oval, shadow, shape, steel } from './engine.js';
 
 // Horizontal sections follow the curves of the bonnet, glass and roof.
@@ -388,6 +389,8 @@ export function model(index) {
     0.12,
     wide * 1.7,
   );
+  // Headlight beams show only at night; scooters and rickshaws light less road.
+  for (const p of [near, far]) headlights(p, half, half > 1.5 ? wide : wide * 0.6);
   bake(near);
   bake(far);
   const made = { ...form, name, near, far };

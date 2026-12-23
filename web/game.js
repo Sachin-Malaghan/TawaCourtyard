@@ -1187,6 +1187,165 @@
     return track([points2[0], ...curved, points2.at(-1)], false);
   }
 
+  // src/art/glow.js
+  var windows = [];
+  var lit = [];
+  var fall;
+  function texture() {
+    if (fall) return fall;
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const ctx3 = c.getContext("2d"), g2 = ctx3.createRadialGradient(32, 32, 0, 32, 32, 32);
+    g2.addColorStop(0, "#fff1c8");
+    g2.addColorStop(0.3, "#ffc76a99");
+    g2.addColorStop(1, "#ff9a2000");
+    ctx3.fillStyle = g2;
+    ctx3.fillRect(0, 0, 64, 64);
+    fall = new T.CanvasTexture(c);
+    fall.colorSpace = T.SRGBColorSpace;
+    return fall;
+  }
+  var glowing = (opacity) => {
+    const m = new T.MeshBasicMaterial({
+      map: texture(),
+      transparent: true,
+      opacity: 0,
+      blending: T.AdditiveBlending,
+      depthWrite: false,
+      side: T.DoubleSide,
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      vertexColors: true
+    });
+    m.userData.full = opacity;
+    m.visible = false;
+    lit.push(m);
+    return m;
+  };
+  var lamps;
+  function streetLight(p, x, y, z, reach3 = 10) {
+    (p.userData.lamps ??= []).push([x, y, z, reach3]);
+  }
+  function gatherLights(p) {
+    const list = p.userData.lamps;
+    if (!(list == null ? void 0 : list.length)) return;
+    delete p.userData.lamps;
+    lamps ??= glowing(1);
+    const position = [], uv = [], color = [], index = [];
+    const quad = (corners, shade2) => {
+      const at = position.length / 3;
+      for (const [i, c] of corners.entries()) {
+        position.push(...c);
+        uv.push(i % 2, i >> 1);
+        color.push(shade2, shade2, shade2);
+      }
+      index.push(at, at + 2, at + 1, at + 1, at + 2, at + 3);
+    };
+    for (const [x, y, z, r] of list) {
+      const a = r / 2, h = 1.5;
+      quad(
+        [
+          [x - a, 0.05, z - a],
+          [x + a, 0.05, z - a],
+          [x - a, 0.05, z + a],
+          [x + a, 0.05, z + a]
+        ],
+        0.8
+      );
+      quad(
+        [
+          [x - h, y + h, z],
+          [x + h, y + h, z],
+          [x - h, y - h, z],
+          [x + h, y - h, z]
+        ],
+        1
+      );
+      quad(
+        [
+          [x, y + h, z - h],
+          [x, y + h, z + h],
+          [x, y - h, z - h],
+          [x, y - h, z + h]
+        ],
+        1
+      );
+    }
+    const g2 = new T.BufferGeometry();
+    g2.setAttribute("position", new T.Float32BufferAttribute(position, 3));
+    g2.setAttribute("uv", new T.Float32BufferAttribute(uv, 2));
+    g2.setAttribute("color", new T.Float32BufferAttribute(color, 3));
+    g2.setIndex(index);
+    g2.setAttribute(
+      "normal",
+      new T.Float32BufferAttribute(
+        position.map((_, i) => Number(i % 3 === 1)),
+        3
+      )
+    );
+    g2.computeBoundingSphere();
+    p.add(new T.Mesh(g2, lamps));
+  }
+  function headlights(p, front, wide) {
+    lamps ??= glowing(1);
+    const g2 = new T.BufferGeometry(), a = front + 7.5;
+    g2.setAttribute(
+      "position",
+      new T.Float32BufferAttribute(
+        [front, 0.06, -wide * 0.8, front, 0.06, wide * 0.8, a, 0.06, -wide * 2, a, 0.06, wide * 2],
+        3
+      )
+    );
+    g2.setAttribute("uv", new T.Float32BufferAttribute([0.3, 0.5, 0.7, 0.5, 0, 1, 1, 1], 2));
+    g2.setAttribute("color", new T.Float32BufferAttribute(Array(12).fill(0.6), 3));
+    g2.setAttribute("normal", new T.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
+    g2.setIndex([0, 2, 1, 1, 2, 3]);
+    p.add(new T.Mesh(g2, lamps));
+  }
+  function nightWindows(m, cells2) {
+    if (m.emissiveMap) return m;
+    const c = document.createElement("canvas");
+    c.width = c.height = 512;
+    const ctx3 = c.getContext("2d");
+    ctx3.fillStyle = "#000";
+    ctx3.fillRect(0, 0, 512, 512);
+    cells2(ctx3, 64);
+    const map = new T.CanvasTexture(c);
+    map.colorSpace = T.SRGBColorSpace;
+    map.wrapS = map.wrapT = T.RepeatWrapping;
+    map.repeat.set(0.5, 0.5);
+    m.emissiveMap = map;
+    m.emissive = new T.Color(16777215);
+    m.emissiveIntensity = 0;
+    m.needsUpdate = true;
+    windows.push(m);
+    return m;
+  }
+  function roomLight(i, j, share2 = 0.5) {
+    let h = i * 374761393 + j * 668265263 | 0;
+    h = Math.imul(h ^ h >>> 13, 1274126177);
+    const n = ((h ^ h >>> 16) >>> 0) / 4294967296;
+    if (n > share2) return null;
+    const t = n / share2;
+    return t < 0.12 ? "#b9cdf0" : t < 0.45 ? "#ffd890" : t < 0.8 ? "#f5b866" : "#e89a52";
+  }
+  function lightCopy(m) {
+    const c = m.clone();
+    if (windows.includes(m)) windows.push(c);
+    if (lit.includes(m)) lit.push(c);
+    return c;
+  }
+  function nightfall(k) {
+    for (const m of windows) m.emissiveIntensity = (m.userData.glow ?? 1) * k;
+    for (const m of lit) {
+      m.visible = k > 0.02;
+      m.opacity = m.userData.full * k;
+    }
+    const shop = material(6066088);
+    shop.emissive ??= new T.Color();
+    shop.emissive.setHex(16758880).multiplyScalar(0.75 * k);
+  }
+
   // src/art/buildings.js
   var white = 16777215;
   var navy = 2112338;
@@ -1207,6 +1366,29 @@
   ];
   var trims = [14240570, 3108804, 2068351, 14716972, 8081360];
   var bay = 3.2;
+  var panes = {
+    home: [28, 26, 72, 70],
+    glass: [3, 12, 122, 112],
+    brick: [30, 26, 66, 70],
+    band: [0, 28, 128, 68],
+    arch: [34, 22, 60, 84]
+  };
+  function lights(m, name) {
+    const [a, b, w, h] = panes[name], glass3 = name === "glass";
+    m.userData.glow = glass3 ? 0.75 : 1.1;
+    return nightWindows(m, (c, s) => {
+      const k = s / 128;
+      for (let i = 0; i < 8; i++)
+        for (let j = 0; j < 8; j++) {
+          const lamp3 = roomLight(i + (glass3 ? 0 : 3 * j), j, glass3 ? 0.42 : 0.55);
+          if (!lamp3) continue;
+          c.fillStyle = glass3 ? "#f2e4c4" : lamp3;
+          if (glass3) c.globalAlpha = 0.55 + 0.45 * ((i + j) % 3 === 0);
+          c.fillRect((i * 128 + a) * k, (j * 128 + b) * k, w * k, h * k);
+          c.globalAlpha = 1;
+        }
+    });
+  }
   function skinOf(glass3) {
     const m = surface(glass3 ? "glass-wall" : "home-wall", 512, 512, (c, w) => {
       const s = w / 4;
@@ -1255,6 +1437,7 @@
       m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
       m.vertexColors = true;
       m.roughness = glass3 ? 0.45 : 0.85;
+      lights(m, glass3 ? "glass" : "home");
     }
     return m;
   }
@@ -1320,6 +1503,7 @@
       m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
       m.vertexColors = true;
       m.roughness = 0.85;
+      lights(m, name);
     }
     return m;
   }
@@ -1749,7 +1933,7 @@
   var full = new T.Matrix4();
   var clones = /* @__PURE__ */ new Map();
   function shared(m, cache2) {
-    if (!cache2.has(m)) cache2.set(m, m.clone());
+    if (!cache2.has(m)) cache2.set(m, lightCopy(m));
     return cache2.get(m);
   }
   function pool(world, root, max, { shadows = false, tinted = false, cache: cache2 = clones } = {}) {
@@ -2152,6 +2336,7 @@
       0.12,
       wide * 1.7
     );
+    for (const p of [near3, far]) headlights(p, half4, half4 > 1.5 ? wide : wide * 0.6);
     bake(near3);
     bake(far);
     const made2 = { ...form, name, near: near3, far };
@@ -9329,6 +9514,7 @@
       0.12 + Math.abs(dz) * 1.3
     );
     box(p, bulb, x + dx * 1.2, 5.26, z + dz * 1.2, 0.5, 0.1, 0.5);
+    streetLight(p, x + dx * 1.2, 5.15, z + dz * 1.2);
   }
   function bench(p, x, z, turn = 0) {
     const g2 = group(p, x, 0, z);
@@ -9454,16 +9640,17 @@
       for (let i = 0; i < 6; i++) {
         const x = b.x + (i - 2.5) * 10, z = b.z + s * d;
         if (!clear(x, z)) continue;
-        if (i % 3 === 1) lamp(p, x, z, 0, s);
+        if (i % 2 === 1) lamp(p, x, z, 0, s);
         else streetTree(p, x, z, i + b.x + s);
       }
       for (let i = 0; i < 5; i++) {
         const x = b.x + s * w, z = b.z + (i - 2) * 10;
         if (!clear(x, z)) continue;
-        if (i % 3 === 1) lamp(p, x, z, s, 0);
+        if (i % 2 === 1) lamp(p, x, z, s, 0);
         else streetTree(p, x, z, i + b.z + s);
       }
     }
+    gatherLights(p);
     return () => made2.forEach((g2) => g2.dispose());
   }
   function buildings(g2, key2) {
@@ -9484,7 +9671,7 @@
     }
     cyl(g2, sun2, 0.2, 0.84, 0.1, 0.07, 0.12);
   }
-  function lights(p, x0, y0, z0, x1, z1, n = 12) {
+  function lights2(p, x0, y0, z0, x1, z1, n = 12) {
     for (let i = 0; i <= n; i++) {
       const k = i / n;
       gem(p, bulb, x0 + (x1 - x0) * k, y0 - Math.sin(k * Math.PI) * 0.7, z0 + (z1 - z0) * k, 0.1, 0.12);
@@ -9501,8 +9688,8 @@
       box(p, 10149104, x + s * w / 2, y + 0.55, z, 0.06, 0.9, d);
       box(p, white3, x + s * w / 2, y + 1.04, z, 0.14, 0.09, d);
       for (const t of [-1, 1]) cyl(p, navy2, x + s * w / 2, y + 2.4, z + t * d / 2, 0.09, 4.8);
-      lights(p, x - w / 2, y + 4.7, z + s * d / 2, x + w / 2, z + s * d / 2, 18);
-      lights(p, x + s * w / 2, y + 4.7, z - d / 2, x - s * w / 2, z + d / 2, 18);
+      lights2(p, x - w / 2, y + 4.7, z + s * d / 2, x + w / 2, z + s * d / 2, 18);
+      lights2(p, x + s * w / 2, y + 4.7, z - d / 2, x - s * w / 2, z + d / 2, 18);
       for (let i = -1; i <= 1; i++) {
         box(p, white3, x + i * 5.4 + s, y + 0.3, z + d / 2 - 0.7, 1.7, 0.6, 0.6);
         oval(p, 3516500, x + i * 5.4 + s, y + 0.75, z + d / 2 - 0.7, 0.85, 0.35, 0.34);
@@ -9723,8 +9910,8 @@
       grounds.trucks.tables.forEach(([x, z], i) => table(g2, x, 0, z, colors2[i % 4], i));
       for (const z of [-2, 5.6, 12.6, 19.6]) {
         for (const x of [-22, 0, 22]) cyl(g2, navy2, x, 2.4, z, 0.08, 4.8);
-        lights(g2, -22, 4.8, z, 0, z, 20);
-        lights(g2, 0, 4.8, z, 22, z, 20);
+        lights2(g2, -22, 4.8, z, 0, z, 20);
+        lights2(g2, 0, 4.8, z, 22, z, 20);
       }
       garden(g2, [
         [24.6, 22],
@@ -9891,6 +10078,7 @@
       const a = i * Math.PI / 2 + 0.2;
       lamp(g2, Math.cos(a) * 10.6, Math.sin(a) * 10.6);
     }
+    gatherLights(g2);
   }
   function water(parent) {
     const n = 96, m = new T.InstancedMesh(
@@ -10721,7 +10909,7 @@
   var walkers2 = [];
   var people2 = [];
   var lots2 = {};
-  var lights2 = [];
+  var lights3 = [];
   var sky2;
   var warm;
   var halo;
@@ -10746,7 +10934,7 @@
     o.position.set(x, y, z + 0.12);
     o.scale.setScalar(size2);
     p.add(o);
-    lights2.push(o);
+    lights3.push(o);
   }
   function lamp2(p, x, y, z) {
     cyl(p, wood, x, y * 0.5, z, 0.065, y);
@@ -10868,7 +11056,7 @@
       lamp2(p, x - 2.5, 2.1, -13);
       for (let a of [-1, 1]) {
         const pane2 = box(p.parent, bulb, x + a * 1.68, 1.56, -13.656, 1.364, 1.25, 0.024);
-        lights2.push(pane2);
+        lights3.push(pane2);
         glow(p.parent, x + a * 1.68, 1.56, -13.62, 3.7);
       }
     }
@@ -11021,8 +11209,9 @@
     const k = dusk * dusk * (3 - 2 * dusk);
     visuals.lit = k > 0.4;
     uniforms.clock.value = t;
-    for (const lamp3 of lights2) lamp3.visible = visuals.lit;
+    for (const lamp3 of lights3) lamp3.visible = visuals.lit;
     uniforms.night.value = k;
+    nightfall(k);
     const blend = (color, day, night2) => color.setHex(day).lerp(tint2.setHex(night2), k);
     sky2.intensity = 2.05 - 1.14 * k;
     blend(sky2.color, 16775930, 8559321);
@@ -11879,11 +12068,11 @@
   var wash = new T.MeshBasicMaterial({ ...glow2, opacity: 0.39 });
   var haze = new T.SpriteMaterial({ ...glow2, opacity: 0.54 });
   function fittings(p, v, s) {
-    const lamps = [];
-    if (!s.kitchen) return lamps;
+    const lamps2 = [];
+    if (!s.kitchen) return lamps2;
     const premium = s.style >= 3;
     function lamp3(x, y, z) {
-      lamps.push([x, y, z]);
+      lamps2.push([x, y, z]);
       cyl(p, gold, x, y - 0.31, z, 0.226, 0.09);
       cyl(p, cream, x, y, z, 0.19, 0.57, 1.2);
       cyl(p, gold, x, y + 0.31, z, 0.27, 0.086, 0.73);
@@ -11919,22 +12108,22 @@
           }
         }
       }
-    return lamps;
+    return lamps2;
   }
-  function lightShop(p, lamps) {
-    const lights3 = group(p);
+  function lightShop(p, lamps2) {
+    const lights4 = group(p);
     function pool3(x, z, w, d) {
-      const m = add(lights3, new T.Mesh(geo.p, wash), x, 0.068, z);
+      const m = add(lights4, new T.Mesh(geo.p, wash), x, 0.068, z);
       m.rotation.x = -Math.PI / 2;
       m.scale.set(w, d, 1);
     }
-    for (let [x, y, z] of lamps) {
-      cyl(lights3, bulb, x, y, z, 0.201, 0.54, 1.18);
-      add(lights3, new T.Sprite(haze), x, y, z).scale.setScalar(2.8);
+    for (let [x, y, z] of lamps2) {
+      cyl(lights4, bulb, x, y, z, 0.201, 0.54, 1.18);
+      add(lights4, new T.Sprite(haze), x, y, z).scale.setScalar(2.8);
       pool3(x * 0.87, z * 0.84, 7.2, 7.5);
     }
-    if (lamps.length > 3) for (let x of [-4.4, 4.4]) pool3(x, 3.4, 12, 14);
-    return lights3;
+    if (lamps2.length > 3) for (let x of [-4.4, 4.4]) pool3(x, 3.4, 12, 14);
+    return lights4;
   }
 
   // src/art/dining.js
@@ -12305,9 +12494,9 @@
     if (hasLead(p, s))
       sign(part, hasHR(p, s) ? "HR  /  OFFICE" : "OFFICE", -7.924, 2.06, -8.01, 2.16, 0.5);
     if (dispatchOpen(p, s)) sign(part, "DELIVERY", 8, 2.05, -7.3, 2.13, 0.491);
-    const lamps = fittings(part, v, s);
+    const lamps2 = fittings(part, v, s);
     bake(part, true);
-    part.lights = lightShop(part, lamps);
+    part.lights = lightShop(part, lamps2);
     return part;
   }
   function grounds2(parent) {
@@ -12464,7 +12653,7 @@
   var models2 = /* @__PURE__ */ new Map();
   var plots2 = [];
   var icons = [];
-  var panes = [];
+  var panes2 = [];
   var frustum2 = new T.Frustum();
   var check = new T.Sphere(new T.Vector3(), 2.3);
   var matrix = new T.Matrix4();
@@ -12827,11 +13016,11 @@
         hasHR(p, s),
         level2(p) >= 9
       ].join("|") : "closed" + (p.shops.length === v.id && !plotInProgress(p));
-      if (stamp !== panes[v.id] && (!plots2[v.id] || rested > 0.12 && nearby(v))) {
+      if (stamp !== panes2[v.id] && (!plots2[v.id] || rested > 0.12 && nearby(v))) {
         if (plots2[v.id]) rested = 0;
         if (plots2[v.id]) dispose(plots2[v.id]);
         plots2[v.id] = building2(visuals.world, p, v);
-        panes[v.id] = stamp;
+        panes2[v.id] = stamp;
       }
       showFar(plots2[v.id], high2);
       if (plots2[v.id].lights) plots2[v.id].lights.visible = !!visuals.lit;

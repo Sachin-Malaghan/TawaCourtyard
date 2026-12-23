@@ -1,4 +1,5 @@
 import { T } from './engine.js';
+import { lightCopy } from './glow.js';
 
 // Many copies of one baked model, drawn with one call for each material.
 const white = new T.Color(0xffffff),
@@ -6,7 +7,7 @@ const white = new T.Color(0xffffff),
   full = new T.Matrix4();
 const clones = new Map();
 function shared(m, cache) {
-  if (!cache.has(m)) cache.set(m, m.clone());
+  if (!cache.has(m)) cache.set(m, lightCopy(m));
   return cache.get(m);
 }
 // "tinted" colours every part. Otherwise only textured walls take the colour.

@@ -1,6 +1,7 @@
 import { T, box, cyl, group, shadow, shape, steel, surface, wood } from './engine.js';
 import { heightOf, shopFloor } from '../content/town.js';
 import { kinds } from '../content/buildings.js';
+import { nightWindows, roomLight } from './glow.js';
 
 // The building kit. Every size is in real metres: a floor is 3.2 m, a shop
 // floor 4.3 m and a door 2.1 m. Windows are painted on a repeating picture that
@@ -16,6 +17,32 @@ export const walls = [
 ];
 const trims = [0xd94b3a, 0x2f6fc4, 0x1f8f7f, 0xe0902c, 0x7b4fd0];
 const bay = 3.2;
+// Where each wall picture has its window in a 128-pixel cell: x, y, w, h.
+const panes = {
+  home: [28, 26, 72, 70],
+  glass: [3, 12, 122, 112],
+  brick: [30, 26, 66, 70],
+  band: [0, 28, 128, 68],
+  arch: [34, 22, 60, 84],
+};
+function lights(m, name) {
+  const [a, b, w, h] = panes[name],
+    glass = name === 'glass';
+  m.userData.glow = glass ? 0.75 : 1.1;
+  return nightWindows(m, (c, s) => {
+    const k = s / 128;
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 8; j++) {
+        // Offices light whole floors more often than homes light rooms.
+        const lamp = roomLight(i + (glass ? 0 : 3 * j), j, glass ? 0.42 : 0.55);
+        if (!lamp) continue;
+        c.fillStyle = glass ? '#f2e4c4' : lamp;
+        if (glass) c.globalAlpha = 0.55 + 0.45 * ((i + j) % 3 === 0);
+        c.fillRect((i * 128 + a) * k, (j * 128 + b) * k, w * k, h * k);
+        c.globalAlpha = 1;
+      }
+  });
+}
 // One picture holds four bays by four floors.
 function skinOf(glass) {
   const m = surface(glass ? 'glass-wall' : 'home-wall', 512, 512, (c, w) => {
@@ -69,6 +96,7 @@ function skinOf(glass) {
     m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
     m.vertexColors = true;
     m.roughness = glass ? 0.45 : 0.85;
+    lights(m, glass ? 'glass' : 'home');
   }
   return m;
 }
@@ -135,6 +163,7 @@ function wallOf(name) {
     m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
     m.vertexColors = true;
     m.roughness = 0.85;
+    lights(m, name);
   }
   return m;
 }

@@ -75,7 +75,7 @@ People never block the player and the player never blocks people. `owner` in [sh
 
 ## Day and night
 
-[clock.js](../src/core/clock.js) holds the lengths, the crowd increase and `skyTick`. `night` and `skyTime` live in the save, and only play time counts. `demandFactor` shortens the gap between guests at night. [Beach rendering](../src/art/shore.js) fades the light, and [nightlife.js](../src/art/nightlife.js) adds people outdoors. Run [day and night tests](../tests/day-night.cjs) after changing any of these numbers, because a faster queue can jam the aisles.
+[clock.js](../src/core/clock.js) holds the lengths, the crowd increase and `skyTick`. `night` and `skyTime` live in the save, and only play time counts. `demandFactor` shortens the gap between guests at night. [Beach rendering](../src/art/shore.js) fades the light and calls `nightfall` in [glow.js](../src/art/glow.js). That module lights the city: each wall texture gets an emissive picture of lit windows (eight bays by eight floors, so it repeats less than the wall), and each street lamp gets a halo and a ground pool, gathered into one mesh per block by `gatherLights`. Every vehicle model carries a headlight beam on the same material. They are shared materials that stay hidden by day, so daytime draw calls are unchanged. Pooled models copy their materials with `lightCopy`, which keeps the copies on the switch. [nightlife.js](../src/art/nightlife.js) adds people outdoors. Run [day and night tests](../tests/day-night.cjs) after changing any of these numbers, because a faster queue can jam the aisles.
 
 ## Ingredient stock
 
