@@ -1,3 +1,4 @@
+import { marina } from './marina.js';
 import {
   T,
   scene,
@@ -297,6 +298,7 @@ function scenery(p) {
   lifeRing(p, 38.9, 0.55, -12.2, 0.2);
 }
 export function setupBeach(world) {
+  marina(world);
   const p = group(world);
   box(p, 0xffe3ab, 0, -0.293, -15.4, 164, 0.42, 13.4);
   for (let j = 0; j < 230; j++)
@@ -373,10 +375,12 @@ export function drawBeach(sim, dt) {
   for (const lamp of lights) lamp.visible = visuals.lit;
   uniforms.night.value = k;
   const blend = (color, day, night) => color.setHex(day).lerp(tint.setHex(night), k);
-  sky.intensity = 1.78 - 0.87 * k;
+  // Bright, even daylight with soft shadows; moonlight at night.
+  sky.intensity = 2.05 - 1.14 * k;
   blend(sky.color, 0xfffafa, 0x829ad9);
-  sun.intensity = 2.06 - 0.97 * k;
-  blend(sun.color, 0xfff0d2, 0x90bfff);
+  blend(sky.groundColor, 0x9fb3cc, 0x89a1bf);
+  sun.intensity = 1.85 - 0.76 * k;
+  blend(sun.color, 0xfff6e8, 0x90bfff);
   blend(scene.background, 0x74d3f5, 0x15284b);
   warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
   warm.intensity = 22 * k;

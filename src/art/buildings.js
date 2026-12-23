@@ -32,9 +32,22 @@ function skinOf(glass) {
         sky.addColorStop(1, n % 2 ? '#24485f' : '#2f5c77');
         c.fillStyle = sky;
         if (glass) {
-          c.fillRect(x + 3, y + 14, s - 6, s - 18);
-          c.fillStyle = '#ffffff55';
-          c.fillRect(x + s / 2 - 1, y + 14, 3, s - 18);
+          // Bright blue curtain wall with a sky reflection across it.
+          const blue = c.createLinearGradient(x, y, x + s * 0.6, y + s);
+          blue.addColorStop(0, n % 3 ? '#8fcaf0' : '#a9dbf7');
+          blue.addColorStop(0.55, '#4f9ad0');
+          blue.addColorStop(1, n % 2 ? '#2f6fa6' : '#3a7db4');
+          c.fillStyle = blue;
+          c.fillRect(x + 3, y + 12, s - 6, s - 16);
+          c.fillStyle = '#ffffff40';
+          c.beginPath();
+          c.moveTo(x + 3, y + s * 0.55);
+          c.lineTo(x + s * 0.45, y + 12);
+          c.lineTo(x + s * 0.62, y + 12);
+          c.lineTo(x + 3, y + s * 0.8);
+          c.fill();
+          c.fillStyle = '#ffffffaa';
+          c.fillRect(x + s / 2 - 1, y + 12, 3, s - 16);
           continue;
         }
         c.fillRect(x + 28, y + 26, s - 56, s - 58);
@@ -224,7 +237,7 @@ export const tones = {
   arch: [0xf6e3c0, 0xffd0a6, 0xf9c3cf, 0xc9dcf4, 0xd8eccb, 0xffe29a],
   brick: [0xd9785a, 0xc4634a, 0xe0a06f, 0xb5735c, 0xe9c39a],
   band: [0xf4f1ea, 0xcfe0ea, 0xf3d9b8, 0xd5e6d2, 0xe6d4e4],
-  glass: [0x9fd4f2, 0x9ae0d8, 0xb7c4f2, 0xffc98f, 0xb9e3b0],
+  glass: [0xa6d8f5, 0xb2dcff, 0xbcc8f5, 0x98cdf0, 0xc8e2f5],
 };
 // Unit shapes with few faces. Merged models need numbered corners.
 const units = {};

@@ -63,7 +63,7 @@ function drawBlock(p, b, key, state) {
   const g = group(town, b.x, 0, b.z),
     flat = group(g, -b.x, 0, -b.z),
     open = state === 'open';
-  const free = pad(flat, b, open ? (ground[key] ?? 0xe4ddcb) : 0x8bdc4f);
+  const free = pad(flat, b, open ? (ground[key] ?? 0xebebe6) : 0x8bdc4f);
   if (open) (landmarks[key] || draw[key])(g);
   else if (state === 'works') works(g);
   else

@@ -61,7 +61,7 @@
   scene.fog = new T.Fog(7656437, 700, 900);
   camera.position.set(0, 28, 20);
   camera.lookAt(0, 0, 0);
-  var sun = new T.DirectionalLight(16773330, 2.06);
+  var sun = new T.DirectionalLight(16774888, 1.85);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   sun.castShadow = true;
@@ -72,7 +72,7 @@
   sun.shadow.bias = -4e-4;
   sun.position.set(-10, 26, 13);
   scene.add(sun.target);
-  scene.add(sun, new T.HemisphereLight(16775930, 9019839, 1.78));
+  scene.add(sun, new T.HemisphereLight(16775930, 10466252, 2.05));
   var bulb = new T.MeshBasicMaterial({ color: 16769171 });
   var mats = {};
   var geo = { p: new T.PlaneGeometry() };
@@ -890,7 +890,9 @@
       solids: [
         [11, -7, 9],
         [-12, -5, 1.6],
-        [-13, 17, 3.4, 2.6]
+        [-13, 17, 3.4, 2.6],
+        [-17, -21, 5],
+        [2, -22, 3.6]
       ]
     },
     rooftop: {
@@ -1205,8 +1207,8 @@
   ];
   var trims = [14240570, 3108804, 2068351, 14716972, 8081360];
   var bay = 3.2;
-  function skinOf(glass2) {
-    const m = surface(glass2 ? "glass-wall" : "home-wall", 512, 512, (c, w) => {
+  function skinOf(glass3) {
+    const m = surface(glass3 ? "glass-wall" : "home-wall", 512, 512, (c, w) => {
       const s = w / 4;
       c.fillStyle = "#ffffff";
       c.fillRect(0, 0, w, w);
@@ -1217,10 +1219,22 @@
           sky3.addColorStop(0, n % 3 ? "#4d86a8" : "#7fb4cc");
           sky3.addColorStop(1, n % 2 ? "#24485f" : "#2f5c77");
           c.fillStyle = sky3;
-          if (glass2) {
-            c.fillRect(x + 3, y + 14, s - 6, s - 18);
-            c.fillStyle = "#ffffff55";
-            c.fillRect(x + s / 2 - 1, y + 14, 3, s - 18);
+          if (glass3) {
+            const blue2 = c.createLinearGradient(x, y, x + s * 0.6, y + s);
+            blue2.addColorStop(0, n % 3 ? "#8fcaf0" : "#a9dbf7");
+            blue2.addColorStop(0.55, "#4f9ad0");
+            blue2.addColorStop(1, n % 2 ? "#2f6fa6" : "#3a7db4");
+            c.fillStyle = blue2;
+            c.fillRect(x + 3, y + 12, s - 6, s - 16);
+            c.fillStyle = "#ffffff40";
+            c.beginPath();
+            c.moveTo(x + 3, y + s * 0.55);
+            c.lineTo(x + s * 0.45, y + 12);
+            c.lineTo(x + s * 0.62, y + 12);
+            c.lineTo(x + 3, y + s * 0.8);
+            c.fill();
+            c.fillStyle = "#ffffffaa";
+            c.fillRect(x + s / 2 - 1, y + 12, 3, s - 16);
             continue;
           }
           c.fillRect(x + 28, y + 26, s - 56, s - 58);
@@ -1240,7 +1254,7 @@
     if (!m.vertexColors) {
       m.map.wrapS = m.map.wrapT = T.RepeatWrapping;
       m.vertexColors = true;
-      m.roughness = glass2 ? 0.45 : 0.85;
+      m.roughness = glass3 ? 0.45 : 0.85;
     }
     return m;
   }
@@ -1309,14 +1323,14 @@
     }
     return m;
   }
-  function skin(p, c, glass2, x, y, z, w, h, d, floors) {
+  function skin(p, c, glass3, x, y, z, w, h, d, floors) {
     const g2 = new T.BoxGeometry(w, h, d), uv = g2.attributes.uv;
     for (let i = 0; i < 24; i++) {
       const face2 = i >> 2;
       if (face2 === 2 || face2 === 3) uv.setXY(i, 4e-3, 0.012);
       else uv.setXY(i, uv.getX(i) * Math.round((face2 < 2 ? d : w) / bay) / 4, uv.getY(i) * floors / 4);
     }
-    const m = shape(p, g2, typeof glass2 === "string" ? wallOf(glass2) : skinOf(glass2), x, y, z, 1, 1, 1);
+    const m = shape(p, g2, typeof glass3 === "string" ? wallOf(glass3) : skinOf(glass3), x, y, z, 1, 1, 1);
     m.userData.tint = new T.Color(c);
   }
   function shops(p, x, z, w, d, n, trim2) {
@@ -1346,10 +1360,10 @@
     if (n % 3 === 0)
       for (const s of [-1, 1]) box(p, leaf, x + s * w * 0.32, h + 0.8, z + d * 0.33, 3, 0.8, 1.2);
   }
-  function building(p, [x, z, w, d, floors, colour = 0, glass2 = 0], { n = 0, level: level4 = 0, open } = {}) {
+  function building(p, [x, z, w, d, floors, colour = 0, glass3 = 0], { n = 0, level: level4 = 0, open } = {}) {
     const c = walls[colour % walls.length], h = heightOf(floors), trim2 = trims[(n + colour) % trims.length];
     if (level4 === 2) {
-      skin(p, c, glass2, x, h / 2, z, w, h, d, floors);
+      skin(p, c, glass3, x, h / 2, z, w, h, d, floors);
       box(p, white, x, h + 0.2, z, w + 0.5, 0.6, d + 0.5);
       return;
     }
@@ -1357,14 +1371,14 @@
       box(p, navy, x, shopFloor / 2, z, w - 0.1, shopFloor, d - 0.1);
       box(p, pane, x, 1.65, z, w - 1.4, 2.3, d + 0.1);
       box(p, trim2, x, 3.65, z, w - 0.4, 0.8, d + 0.2);
-      skin(p, c, glass2, x, (h + shopFloor) / 2, z, w, h - shopFloor, d, floors - 1);
+      skin(p, c, glass3, x, (h + shopFloor) / 2, z, w, h - shopFloor, d, floors - 1);
       return rooftop(p, x, z, w, d, h, n);
     }
     shadow(p, x + 1, z + 0.6, w * 1.4, d * 1.45);
     box(p, navy, x, shopFloor / 2, z, w - 0.1, shopFloor, d - 0.1);
     shops(p, x, z, w, d, n, trim2);
     const upper = floors - 1, rise = h - shopFloor;
-    if (glass2 && upper > 6) {
+    if (glass3 && upper > 6) {
       const set = Math.round(upper * 0.28), part = rise * (upper - set) / upper;
       skin(p, c, 1, x, shopFloor + part / 2, z, w, part, d, upper - set);
       box(p, white, x, shopFloor + part + 0.15, z, w + 0.4, 0.4, d + 0.4);
@@ -1372,9 +1386,9 @@
       d *= 0.8;
       skin(p, c, 1, x, h - (rise - part) / 2, z, w, rise - part, d, set);
       cyl(p, steel, x, h + 4, z, 0.12, 8);
-    } else skin(p, c, glass2, x, shopFloor + rise / 2, z, w, rise, d, upper);
+    } else skin(p, c, glass3, x, shopFloor + rise / 2, z, w, rise, d, upper);
     box(p, white, x, shopFloor + 0.05, z, w + 0.3, 0.3, d + 0.3);
-    if (!glass2 && floors > 3)
+    if (!glass3 && floors > 3)
       for (const s of [-1, 1])
         for (let f = 1; f < floors; f++)
           for (const u of f % 2 ? [-0.31, 0.31] : [0]) {
@@ -1390,7 +1404,7 @@
     arch: [16180160, 16765094, 16368591, 13229300, 14216395, 16769690],
     brick: [14252122, 12870474, 14721135, 11891548, 15319962],
     band: [16052714, 13623530, 15980984, 14018258, 15127780],
-    glass: [10474738, 10150104, 12043506, 16763279, 12182448]
+    glass: [10934517, 11721983, 12372213, 10014192, 13165301]
   };
   var units = {};
   function unit(name, make) {
@@ -8968,9 +8982,9 @@
   function highStreet(root) {
     const p = group(root, 0, 0, 32.3);
     p.rotation.y = Math.PI;
-    const road4 = asphalt(4871784), mid = 32.3 - highRoad.z, long2 = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
+    const road4 = asphalt(7568262), mid = 32.3 - highRoad.z, long2 = highRoad.reach * 2, z = mid + highRoad.half, far = mid - highRoad.half;
     box(p, road4, 0, -0.21, mid, long2, 0.13, highRoad.half * 2);
-    box(p, pavingOf(13883599), 0, -0.133, z + 1.35, long2, 0.22, 2.7);
+    box(p, pavingOf(15264486), 0, -0.133, z + 1.35, long2, 0.22, 2.7);
     for (let j = -124; j <= 124; j++) {
       box(p, j % 2 ? 15905342 : 2569280, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
       if (Math.abs(j) < 48) box(p, 10334121, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);
@@ -9144,11 +9158,136 @@
     };
   }
 
+  // src/art/marina.js
+  var deck3 = 11565647;
+  var white5 = 16514038;
+  var navy3 = 2046550;
+  var glass2 = 4090502;
+  var sail;
+  function yacht(p, x, z, n, turn) {
+    const g2 = group(p, x, 0.15, z);
+    g2.rotation.y = turn;
+    const long2 = n % 3 ? 7 : 9;
+    box(g2, white5, 0, 0.45, 0, long2 * 0.72, 0.9, 2.3);
+    shape(g2, sail ??= bow(), white5, long2 * 0.36, 0.45, 0, long2 * 0.28, 0.9, 1.15);
+    box(g2, navy3, -0.1, 0.06, 0, long2 * 0.98, 0.14, 2.34);
+    box(g2, 14272420, -long2 * 0.06, 0.92, 0, long2 * 0.6, 0.05, 2);
+    if (n % 2) {
+      box(g2, white5, -long2 * 0.08, 1.35, 0, long2 * 0.38, 0.8, 1.7);
+      box(g2, glass2, -long2 * 0.04, 1.4, 0, long2 * 0.39, 0.3, 1.72);
+      box(g2, white5, -long2 * 0.12, 1.85, 0, long2 * 0.22, 0.2, 1.5);
+    } else {
+      cyl(g2, steel, long2 * 0.05, 4.4, 0, 0.07, 7.6);
+      box(g2, steel, -long2 * 0.12, 1.65, 0, long2 * 0.36, 0.08, 0.08);
+      box(g2, n % 4 ? navy3 : 2915724, -long2 * 0.12, 1.8, 0, long2 * 0.34, 0.22, 0.24);
+      box(g2, glass2, -long2 * 0.18, 1.08, 0, long2 * 0.22, 0.25, 1.3);
+    }
+  }
+  function bow() {
+    const g2 = new T.BufferGeometry();
+    const v = [-0.5, -0.5, -1, -0.5, -0.5, 1, 0.5, -0.5, 0, -0.5, 0.5, -1, -0.5, 0.5, 1, 0.5, 0.5, 0];
+    g2.setAttribute("position", new T.Float32BufferAttribute(v, 3));
+    g2.setAttribute("uv", new T.Float32BufferAttribute(new Float32Array(12), 2));
+    g2.setIndex([0, 2, 1, 3, 4, 5, 0, 1, 4, 0, 4, 3, 1, 2, 5, 1, 5, 4, 2, 0, 3, 2, 3, 5]);
+    g2.computeVertexNormals();
+    return g2.toNonIndexed().setIndex([...Array(24).keys()]);
+  }
+  function marina(world) {
+    const p = group(world, 72, 0, -21);
+    box(p, deck3, 0, 0.32, -13, 3.2, 0.2, 26);
+    for (let z = -1; z > -26; z -= 3)
+      for (const s of [-1, 1]) cyl(p, 6112818, s * 1.5, -0.4, z, 0.12, 1.6);
+    for (let z = -4; z > -26; z -= 7) {
+      cyl(p, navy3, 1.45, 1.9, z, 0.06, 3.2);
+      box(p, 16770976, 1.45, 3.5, z, 0.22, 0.22, 0.22);
+    }
+    let n = 0;
+    for (let k = 0; k < 4; k++) {
+      const z = -6 - k * 5.5;
+      for (const s of [-1, 1]) {
+        box(p, deck3, s * 7.6, 0.3, z, 12, 0.16, 1.1);
+        for (let x = 3; x <= 13; x += 3.3) cyl(p, 6112818, s * x, -0.4, z, 0.1, 1.5);
+        yacht(p, s * 8, z + 2.6, n++, s < 0 ? Math.PI : 0);
+        if (k < 3) yacht(p, s * 8.6, z - 2.7, n++, s < 0 ? Math.PI : 0);
+      }
+    }
+    for (let i = 0; i < 26; i++) {
+      const a = -0.2 + i / 25 * 1.9, x = 22 * Math.cos(a) - 6, z = -30 + 10 * Math.sin(a);
+      oval(p, i % 3 ? 10131343 : 8354933, x, 0.3, z, 1.4, 0.9 + i % 2 * 0.3, 1.2);
+    }
+    box(p, white5, -5.5, 1.5, -1.5, 5, 3, 3.6);
+    box(p, 3108804, -5.5, 3.15, -1.5, 5.4, 0.3, 4);
+    box(p, glass2, -5.5, 1.6, 0.32, 3.8, 1.3, 0.05);
+    cyl(p, steel, -8.5, 3, -1.5, 0.06, 6);
+    box(p, 14240570, -8.1, 5.6, -1.5, 0.7, 0.45, 0.03);
+    bake(p);
+    return p;
+  }
+  function fair(g2) {
+    const w = group(g2, -17, 0, -21);
+    w.rotation.y = 0.5;
+    const r = 9, hub = r + 1.4;
+    for (const s of [-1, 1]) {
+      shape(w, new T.TorusGeometry(r, 0.12, 6, 40), 15790836, 0, hub, s * 0.7, 1, 1, 1);
+      for (let i = 0; i < 16; i++) {
+        const a = i / 16 * Math.PI * 2;
+        box(
+          w,
+          14212578,
+          Math.cos(a) * r / 2,
+          hub + Math.sin(a) * r / 2,
+          s * 0.7,
+          r,
+          0.06,
+          0.06
+        ).rotation.z = a;
+      }
+      for (const t of [-1, 1]) {
+        const leg = box(w, 3108804, t * 2.4, hub / 2, s * 1.4, 0.3, hub + 0.6, 0.3);
+        leg.rotation.z = -t * 0.27;
+        leg.rotation.x = s * 0.08;
+      }
+    }
+    cyl(w, steel, 0, hub, 0, 0.35, 2.2).rotation.x = Math.PI / 2;
+    const colours = [15289916, 16761405, 3126694, 4882390, 15760309, 9425231];
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, x = Math.cos(a) * r, y = hub + Math.sin(a) * r - 0.75;
+      box(w, colours[i % 6], x, y, 0, 1.1, 0.9, 1.2);
+      box(w, white5, x, y + 0.55, 0, 1.25, 0.12, 1.35);
+    }
+    box(w, 15130575, 0, 0.1, 0, 9, 0.2, 4.4);
+    const c = group(g2, 2, 0, -22);
+    cyl(c, 15130575, 0, 0.15, 0, 3.4, 0.3);
+    cyl(c, 16044907, 0, 0.42, 0, 3.1, 0.24);
+    cyl(c, 14240570, 0, 1.9, 0, 0.35, 3.2);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, x = Math.cos(a) * 2.4, z = Math.sin(a) * 2.4;
+      cyl(c, 14201948, x, 1.9, z, 0.04, 3);
+      if (i % 2) box(c, i % 4 === 1 ? white5 : 9067068, x, 1.3, z, 0.25, 0.5, 0.8).rotation.y = -a;
+    }
+    cyl(c, 14240570, 0, 3.9, 0, 3.6, 1.2, 0.08);
+    cyl(c, white5, 0, 3.32, 0, 3.62, 0.18);
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2;
+      box(
+        c,
+        i % 2 ? white5 : 16761405,
+        Math.cos(a) * 3.55,
+        3.05,
+        Math.sin(a) * 3.55,
+        0.6,
+        0.4,
+        0.08
+      ).rotation.y = Math.PI / 2 - a;
+    }
+    cyl(c, 16761405, 0, 4.7, 0, 0.3, 0.6);
+  }
+
   // src/art/town.js
-  var road2 = asphalt(4871784);
+  var road2 = asphalt(7568262);
   var grass = 9165903;
   var kerb = 15985366;
-  var paving = pavingOf(14868438);
+  var paving = pavingOf(15790316);
   var groundOf = (c) => c.isMaterial ? c : (c >> 8) % 256 > (c >> 16) % 256 + 30 ? lawn(c) : pavingOf(c);
   function slab(p, c, points2, y, h) {
     const s = new T.Shape(points2.map(([x, z]) => new T.Vector2(x, -z))), g2 = new T.ExtrudeGeometry(s, { depth: h, bevelEnabled: false }), n = g2.attributes.position.count;
@@ -9389,8 +9528,8 @@
     homes: grass,
     park: grass,
     maidan: 10149468,
-    corner: 15849902,
-    trucks: 15323044
+    corner: 15525594,
+    trucks: 14868180
   };
   var draw = {
     office(g2) {
@@ -9467,6 +9606,7 @@
       grounds.corner.tables.forEach(([u, t], i) => table(g2, u, 0, t, i % 2 ? sun2 : red, i));
     },
     park(g2) {
+      fair(g2);
       for (const s of [-1, 1]) box(g2, 15784360, 0, 0.03, 4, 58, 0.03, 2.6).rotation.y = s * 0.62;
       cyl(g2, 14273970, 11, 0.09, -7, 9, 0.18);
       cyl(g2, 3129314, 11, 0.16, -7, 8.4, 0.1);
@@ -9804,7 +9944,7 @@
   function drawBlock(p, b, key2, state) {
     var _a, _b, _c;
     const g2 = group(town, b.x, 0, b.z), flat = group(g2, -b.x, 0, -b.z), open = state === "open";
-    const free = pad2(flat, b, open ? ground[key2] ?? 14998987 : 9165903);
+    const free = pad2(flat, b, open ? ground[key2] ?? 15461350 : 9165903);
     if (open) (landmarks[key2] || draw[key2])(g2);
     else if (state === "works") works2(g2);
     else
@@ -10660,11 +10800,11 @@
     }
     people2.push({ g: g2, x, z, mode: mode2, id });
   }
-  var deck3 = boards2;
+  var deck4 = boards2;
   function terrace(parent) {
     const p = group(parent);
     for (const x of [-9, -3, 3, 9]) {
-      deck3(p, x, -14.42, 4.1, 3.1);
+      deck4(p, x, -14.42, 4.1, 3.1);
       cyl(p, wood, x, 0.54, -14.55, 0.135, 0.94);
       cyl(p, cream, x, 1, -14.55, 0.86, 0.14);
       cyl(p, wood, x, 1.53, -15.18, 0.073, 3.03);
@@ -10701,7 +10841,7 @@
   }
   function hotel(p) {
     for (let x = 16; x <= 30; x += 7) {
-      deck3(p, x, -15.76, 6, 6);
+      deck4(p, x, -15.76, 6, 6);
       box(p, 16773334, x, 1.47, -16.2, 5.32, 2.86, 4.7);
       for (let n = -3; n <= 3; n++) box(p, wood, x + n * 0.84, 1.51, -13.83, 0.096, 2.91, 0.14);
       for (const a of [-1, 1]) {
@@ -10735,7 +10875,7 @@
   }
   function pool2(parent) {
     const p = group(parent);
-    deck3(p, -24.7, -15.42, 13, 8);
+    deck4(p, -24.7, -15.42, 13, 8);
     const water2 = new T.Mesh(
       new T.PlaneGeometry(9, 5.78),
       new T.ShaderMaterial({
@@ -10810,6 +10950,7 @@
     lifeRing(p, 38.9, 0.55, -12.2, 0.2);
   }
   function setupBeach(world) {
+    marina(world);
     const p = group(world);
     box(p, 16769963, 0, -0.293, -15.4, 164, 0.42, 13.4);
     for (let j = 0; j < 230; j++)
@@ -10857,7 +10998,7 @@
     bake(p);
     for (const key2 of ["beach", "poolPlot", "terrace", "pool", "lodge"]) lots2[key2] = group(world);
     const entry = group(lots2.beach);
-    deck3(entry, 0, -10.76, 4, 3.42);
+    deck4(entry, 0, -10.76, 4, 3.42);
     for (let a of [-1, 1]) lamp2(entry, a * 2, 2.17, -11);
     bake(entry);
     for (let a of [-1, 1])
@@ -10883,10 +11024,11 @@
     for (const lamp3 of lights2) lamp3.visible = visuals.lit;
     uniforms.night.value = k;
     const blend = (color, day, night2) => color.setHex(day).lerp(tint2.setHex(night2), k);
-    sky2.intensity = 1.78 - 0.87 * k;
+    sky2.intensity = 2.05 - 1.14 * k;
     blend(sky2.color, 16775930, 8559321);
-    sun.intensity = 2.06 - 0.97 * k;
-    blend(sun.color, 16773330, 9486335);
+    blend(sky2.groundColor, 10466252, 9019839);
+    sun.intensity = 1.85 - 0.76 * k;
+    blend(sun.color, 16774888, 9486335);
     blend(scene.background, 7656437, 1386571);
     warm.position.set(visuals.cameraTarget.x, 5, visuals.cameraTarget.y);
     warm.intensity = 22 * k;
@@ -12170,7 +12312,7 @@
   }
   function grounds2(parent) {
     const root = group(parent);
-    box(root, lawn(8177754), 0, -0.648, 210, 760, 0.4, 700);
+    box(root, lawn(8835171), 0, -0.648, 210, 760, 0.4, 700);
     box(root, 15785134, 0, -0.228, 16, 80, 0.36, 50);
     for (let i = -40; i <= 40; i++) {
       for (let z of [13.98, 18.02]) box(root, 11969928, i * 2, -0.039, z, 0.017, 0.016, 2.01);
@@ -13440,6 +13582,11 @@
   }
   function cameraStep(sim, dt) {
     var _a;
+    const lens = interfaceState.mode === "city" ? 32 : 45;
+    if (camera.fov !== lens) {
+      camera.fov = lens;
+      camera.updateProjectionMatrix();
+    }
     if (interfaceState.mode === "walk") return streetCamera(sim, dt);
     if (visuals.street) {
       visuals.street = false;
@@ -13499,7 +13646,7 @@
     }[interfaceState.mode];
     const span = (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) * (wide ? interfaceState.wideZoom : interfaceState.zoom);
     const angle = yaw + (turned2 ? Math.PI / 2 : wide ? 0 : interfaceState.mode === "city" ? -0.39 : interfaceState.mode === "kitchen" ? -0.077 : -0.142);
-    const pitch2 = survey || dining ? 1.01 : wide ? 1.055 : interfaceState.mode === "kitchen" ? 0.436 : interfaceState.mode === "restaurant" ? 1.01 : interfaceState.mode === "shore" ? 0.6 : 0.758;
+    const pitch2 = survey || dining ? 1.01 : wide ? 1.055 : interfaceState.mode === "kitchen" ? 0.436 : interfaceState.mode === "restaurant" ? 1.01 : interfaceState.mode === "shore" ? 0.6 : interfaceState.mode === "city" ? 0.86 : 0.758;
     const k = visuals.radius ? 1 - Math.exp(-dt * 6.7) : 1;
     const r = span / (2 * Math.tan(camera.fov * Math.PI / 360));
     const ct = visuals.cameraTarget;

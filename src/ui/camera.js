@@ -92,6 +92,13 @@ function streetCamera(sim, dt) {
   camera.updateMatrixWorld();
 }
 export function cameraStep(sim, dt) {
+  // The city is seen through a longer lens from higher up, so blocks keep their
+  // shape across the screen. Every other view keeps the normal lens.
+  const lens = ui.mode === 'city' ? 32 : 45;
+  if (camera.fov !== lens) {
+    camera.fov = lens;
+    camera.updateProjectionMatrix();
+  }
   if (ui.mode === 'walk') return streetCamera(sim, dt);
   if (view.street) {
     view.street = false;
@@ -194,7 +201,9 @@ export function cameraStep(sim, dt) {
             ? 1.01
             : ui.mode === 'shore'
               ? 0.6
-              : 0.758;
+              : ui.mode === 'city'
+                ? 0.86
+                : 0.758;
   const k = view.radius ? 1 - Math.exp(-dt * 6.7) : 1;
   const r = span / (2 * Math.tan((camera.fov * Math.PI) / 360));
 

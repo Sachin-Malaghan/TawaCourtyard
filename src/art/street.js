@@ -22,14 +22,14 @@ import { yieldTraffic } from '../sim/stroll.js';
 export function highStreet(root) {
   const p = group(root, 0, 0, 32.3);
   p.rotation.y = Math.PI;
-  const road = asphalt(0x4a5668),
+  const road = asphalt(0x737b86),
     mid = 32.3 - highRoad.z,
     long = highRoad.reach * 2,
     z = mid + highRoad.half,
     far = mid - highRoad.half;
   box(p, road, 0, -0.21, mid, long, 0.13, highRoad.half * 2);
   // The café side has its own pavement. The first town blocks bring the other.
-  box(p, pavingOf(0xd3d8cf), 0, -0.133, z + 1.35, long, 0.22, 2.7);
+  box(p, pavingOf(0xe8eae6), 0, -0.133, z + 1.35, long, 0.22, 2.7);
   for (let j = -124; j <= 124; j++) {
     box(p, j % 2 ? 0xf2b23e : 0x273440, j * 1.25, -0.084, z, 1.24, 0.164, 0.228);
     if (Math.abs(j) < 48) box(p, 0x9dafa9, j * 1.2, -0.017, z + 1.4, 0.02, 0.013, 2.4);

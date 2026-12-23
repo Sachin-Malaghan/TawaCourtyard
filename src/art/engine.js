@@ -28,7 +28,7 @@ camera.position.set(0, 28, 20);
 
 camera.lookAt(0, 0, 0);
 
-export const sun = new T.DirectionalLight(0xfff0d2, 2.06);
+export const sun = new T.DirectionalLight(0xfff6e8, 1.85);
 
 renderer.shadowMap.enabled = true;
 
@@ -49,7 +49,7 @@ sun.shadow.bias = -0.0004;
 sun.position.set(-10, 26, 13);
 
 scene.add(sun.target);
-scene.add(sun, new T.HemisphereLight(0xfffafa, 0x89a1bf, 1.78));
+scene.add(sun, new T.HemisphereLight(0xfffafa, 0x9fb3cc, 2.05));
 
 export const bulb = new T.MeshBasicMaterial({ color: 0xffe093 });
 

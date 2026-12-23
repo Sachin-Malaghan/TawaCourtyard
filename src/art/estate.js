@@ -69,7 +69,7 @@ export function building(parent, p, v) {
 }
 export function grounds(parent) {
   const root = group(parent);
-  box(root, lawn(0x7cc85a), 0, -0.648, 210, 760, 0.4, 700);
+  box(root, lawn(0x86d063), 0, -0.648, 210, 760, 0.4, 700);
   box(root, 0xf0dcae, 0, -0.228, 16, 80, 0.36, 50);
 
   for (let i = -40; i <= 40; i++) {

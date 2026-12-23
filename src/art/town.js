@@ -2,6 +2,7 @@ import { T, bake, box, bulb, cyl, group, material, oval, shadow, sign, steel, wo
 import { white, navy, mint, sun, red, stall } from './urban.js';
 import { building, gem } from './buildings.js';
 import { asphalt, lawn, pavingOf } from './ground.js';
+import { fair } from './marina.js';
 import { person, stature } from './people.js';
 import {
   blockSize,
@@ -18,10 +19,10 @@ import {
 } from '../content/town.js';
 import { roofTables } from '../sim/stroll.js';
 
-const road = asphalt(0x4a5668),
+const road = asphalt(0x737b86),
   grass = 0x8bdc4f,
   kerb = 0xf3ead6,
-  paving = pavingOf(0xe2dfd6);
+  paving = pavingOf(0xf0f0ec);
 // Lawns and squares take a laid texture in their own colour.
 const groundOf = (c) =>
   c.isMaterial ? c : (c >> 8) % 256 > ((c >> 16) % 256) + 30 ? lawn(c) : pavingOf(c);
@@ -291,8 +292,8 @@ export const ground = {
   homes: grass,
   park: grass,
   maidan: 0x9ade5c,
-  corner: 0xf1d9ae,
-  trucks: 0xe9cfa4,
+  corner: 0xece6da,
+  trucks: 0xe2ded4,
 };
 // Every finished place, drawn around the middle of its block.
 export const draw = {
@@ -374,6 +375,7 @@ export const draw = {
     grounds.corner.tables.forEach(([u, t], i) => table(g, u, 0, t, i % 2 ? sun : red, i));
   },
   park(g) {
+    fair(g);
     for (const s of [-1, 1]) box(g, 0xf0d9a8, 0, 0.03, 4, 58, 0.03, 2.6).rotation.y = s * 0.62;
     cyl(g, 0xd9cdb2, 11, 0.09, -7, 9, 0.18);
     cyl(g, 0x2fbfe2, 11, 0.16, -7, 8.4, 0.1);
