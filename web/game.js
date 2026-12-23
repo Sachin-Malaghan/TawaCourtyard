@@ -1188,7 +1188,9 @@
   // src/art/buildings.js
   var white = 16777215;
   var navy = 2112338;
-  var pane = 7983080;
+  var pane = 6066088;
+  var frame = 2831936;
+  var sill = 15262420;
   var leaf = 5221966;
   var walls = [
     16752511,
@@ -1550,6 +1552,15 @@
     }
   };
   var plaster = 15129800;
+  function glaze(p, x, y, z, w, h, turn = 0) {
+    const g2 = group(p, x, y, z);
+    g2.rotation.y = turn;
+    box(g2, frame, 0, 0, 0, w + 0.12, h + 0.12, 0.1);
+    box(g2, pane, 0, 0, 0.02, w, h, 0.08);
+    if (w > 0.8) box(g2, frame, 0, 0, 0.07, 0.05, h, 0.03);
+    if (h > 1.7) box(g2, frame, 0, h * 0.25, 0.07, w, 0.05, 0.03);
+    box(g2, sill, 0, -h / 2 - 0.09, 0.08, w + 0.25, 0.07, 0.2);
+  }
   function rear(p, w, d, n, trim2) {
     const count = Math.round(w / 3);
     for (let i = 0; i < count; i++) {
@@ -1559,8 +1570,7 @@
         box(p, white, u, 2.5, z - 0.4, 1.7, 0.12, 0.9);
         continue;
       }
-      box(p, white, u, 1.9, z, 1.5, 1.6, 0.12);
-      box(p, pane, u, 1.9, z - 0.04, 1.2, 1.3, 0.1);
+      glaze(p, u, 1.9, z - 0.02, 1.2, 1.3, Math.PI);
       if (i % 2) gem(p, leaf, u, 1.1, z - 0.2, 0.6, 0.28, 0.25);
     }
     box(p, 13616302, 0, 0.25, 0, w - 0.02, 0.5, d + 0.02);
@@ -1574,11 +1584,12 @@
         const u = (i + 0.5) * step - w / 2;
         if (i === n % count) {
           box(p, wood, u, 1.12, face2, 1.4, 2.24, 0.16);
-          box(p, pane, u, 1.12, face2 + 0.07, 0.95, 1.9, 0.08);
+          box(p, pane, u, 1.25, face2 + 0.07, 0.95, 1.5, 0.08);
+          box(p, 14267484, u + 0.38, 1.05, face2 + 0.13, 0.04, 0.3, 0.04);
           continue;
         }
-        box(p, pane, u, 1.7, face2, step - 0.6, 2.4, 0.12);
-        box(p, 16773321, u, 0.7, face2 + 0.02, step - 0.9, 0.4, 0.12);
+        glaze(p, u, 1.75, face2, step - 0.6, 2.3);
+        box(p, 9077106, u, 0.3, face2 + 0.02, step - 0.4, 0.6, 0.14);
       }
       box(p, trim2, 0, 3.72, face2 + 0.05, w - 0.3, 0.85, 0.24);
       for (let i = 0; i < Math.round(w / 1.5); i++) {
@@ -1590,19 +1601,17 @@
       const count = Math.round(w / 3);
       box(p, plaster, 0, shopFloor / 2, -1.2, w - 0.06, shopFloor, d - 2.5);
       box(p, navy, 0, shopFloor / 2, d / 2 - 2.5, w - 0.08, shopFloor, 0.4);
-      for (let i = 0; i < count; i++)
-        box(
-          p,
-          i === n % count ? wood : pane,
-          (i - (count - 1) / 2) * (w / count),
-          1.5,
-          d / 2 - 2.2,
-          1.9,
-          2.7,
-          0.14
-        );
-      for (let i = 0; i <= count; i++)
-        box(p, 16774108, (i / count - 0.5) * (w - 0.6), shopFloor / 2, d / 2 - 0.3, 0.55, shopFloor, 0.55);
+      for (let i = 0; i < count; i++) {
+        const u = (i - (count - 1) / 2) * (w / count);
+        if (i === n % count) box(p, wood, u, 1.2, d / 2 - 2.2, 1.3, 2.4, 0.14);
+        else glaze(p, u, 1.6, d / 2 - 2.2, 1.9, 2.5);
+      }
+      for (let i = 0; i <= count; i++) {
+        const x = (i / count - 0.5) * (w - 0.6);
+        box(p, 16774108, x, shopFloor / 2, d / 2 - 0.3, 0.45, shopFloor, 0.45);
+        box(p, 14208440, x, 0.25, d / 2 - 0.3, 0.62, 0.5, 0.62);
+        box(p, 16775402, x, shopFloor - 0.88, d / 2 - 0.3, 0.6, 0.16, 0.6);
+      }
       box(p, 16774108, 0, shopFloor - 0.4, d / 2 - 0.3, w, 0.8, 0.6);
       box(p, trim2, 0, shopFloor - 0.4, d / 2 + 0.03, w * 0.6, 0.55, 0.1);
     },
@@ -1616,9 +1625,9 @@
           box(p, 12169892, u, 0.32, d / 2 + 0.5, 1.8, 0.64, 1.1);
           box(p, white, u, 3.05, d / 2 + 0.4, 2, 0.14, 1);
         } else {
-          box(p, white, u, 2.1, d / 2, 1.7, 1.9, 0.12);
-          box(p, pane, u, 2.1, d / 2 + 0.05, 1.35, 1.55, 0.1);
-          box(p, leaf, u, 1.08, d / 2 + 0.22, 1.6, 0.32, 0.36);
+          glaze(p, u, 2.1, d / 2, 1.35, 1.55);
+          box(p, 9067068, u, 1.12, d / 2 + 0.22, 1.5, 0.22, 0.3);
+          box(p, leaf, u, 1.28, d / 2 + 0.22, 1.4, 0.16, 0.26);
         }
       }
     },
@@ -1627,7 +1636,7 @@
       box(p, 15985368, 0, shopFloor / 2, 0, w, shopFloor, d);
       for (const s of [-1, 1])
         for (let i = 0; i < count; i++)
-          box(p, pane, (i - (count - 1) / 2) * (w / count), 1.9, s * d / 2, 2.4, 3.2, 0.14);
+          glaze(p, (i - (count - 1) / 2) * (w / count), 1.9, s * d / 2, 2.2, 3, s < 0 ? Math.PI : 0);
       box(p, trim2, 0, 3.95, d / 2 + 0.9, w * 0.5, 0.3, 2);
       for (const s of [-1, 1]) post(p, 16774108, s * w * 0.22, 1.9, d / 2 + 1.6, 0.2, 3.8);
     }
@@ -1650,9 +1659,10 @@
       if (base2 !== "hall") rear(p, w, d, n, trim2);
       for (const s of [-1, 1])
         for (const t of [-0.22, 0.18]) {
-          box(p, white, s * w / 2, 2.1, t * d, 0.12, 1.8, 1.6);
-          box(p, pane, s * (w / 2 + 0.03), 2.1, t * d, 0.1, 1.45, 1.25);
+          glaze(p, s * w / 2, 2.1, t * d, 1.25, 1.45, s * Math.PI / 2);
         }
+      box(p, 16051420, 0, shopFloor + 0.02, 0, w + 0.24, 0.2, d + 0.24);
+      box(p, 14208440, 0, shopFloor - 0.12, 0, w + 0.12, 0.1, d + 0.12);
     }
     const upper = floors - 1, set = wall === "glass" ? Math.round(upper * 0.3) : roof2 === "steps" ? 2 : 0, low3 = rise * (upper - set) / upper, k = wall === "glass" ? 0.8 : 1, back = roof2 === "steps" ? 3.4 : 0;
     skin(p, 16777215, wall, 0, shopFloor + low3 / 2, 0, w, low3, d, upper - set);
@@ -1809,6 +1819,14 @@
     g2.computeVertexNormals();
     shape(parent, g2, paint3, 0, 0, 0, 1, 1, 1);
   }
+  function limb(p, c, a, b, r) {
+    const d = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    const m = cyl(p, c, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2, r, d.length());
+    m.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), d.normalize());
+    return m;
+  }
+  var plate = 16052710;
+  var chrome = 13226966;
   var rubber = 1120547;
   var trim = 1651520;
   var glass = 3231845;
@@ -1910,17 +1928,28 @@
         );
         pillar.rotation.set(-side * 0.292, 0, angle);
       }
-      oval(body2, paint3, 0.762, 0.995, side * 0.914, 0.119, 0.074, 0.158);
+      box(body2, paint3, 0.74, 1.02, side * 0.97, 0.1, 0.1, 0.16);
+      box(body2, glass, 0.69, 1.02, side * 0.97, 0.01, 0.08, 0.13);
+      for (const x of [-0.235, 0.72]) box(body2, rubber, x, 0.62, side * 0.9, 0.012, 0.52, 0.012);
       for (const x of [-0.94, 0.042]) oval(body2, trim, x, 0.807, side * 0.886, 0.105, 0.025, 0.018);
-      oval(body2, bulb, 1.996, 0.693, side * 0.585, 0.085, 0.074, 0.211).rotation.y = -side * 0.34;
-      oval(body2, 15218471, -2.025, 0.747, side * 0.588, 0.072, 0.078, 0.242).rotation.y = side * 0.37;
+      const head = box(body2, chrome, 1.99, 0.7, side * 0.6, 0.04, 0.11, 0.34);
+      head.rotation.y = -side * 0.34;
+      box(body2, bulb, 2, 0.7, side * 0.62, 0.035, 0.08, 0.18).rotation.y = -side * 0.34;
+      const tail = box(body2, 12854298, -2.04, 0.75, side * 0.6, 0.04, 0.11, 0.32);
+      tail.rotation.y = side * 0.37;
+      box(body2, 16734780, -2.05, 0.77, side * 0.62, 0.03, 0.05, 0.2).rotation.y = side * 0.37;
       oval(body2, trim, 0, 0.341, side * 0.866, 0.94, 0.058, 0.031);
     }
-    oval(body2, trim, 2.054, 0.555, 0, 0.061, 0.115, 0.421);
-    for (const y of [0.526, 0.581]) box(body2, steel, 2.116, y, 0, 0.012, 0.018, 0.645);
+    box(body2, rubber, 2.05, 0.64, 0, 0.05, 0.13, 0.72);
+    for (const y of [0.6, 0.64, 0.68]) box(body2, chrome, 2.07, y, 0, 0.012, 0.012, 0.7);
+    box(body2, rubber, 2.03, 0.38, 0, 0.08, 0.1, 1.3);
+    box(body2, rubber, -2.03, 0.4, 0, 0.08, 0.1, 1.3);
+    box(body2, plate, 2.08, 0.48, 0, 0.02, 0.11, 0.46);
+    box(body2, plate, -2.09, 0.55, 0, 0.02, 0.11, 0.46);
     if (taxi) {
-      oval(body2, trim, -0.18, 1.524, 0, 0.196, 0.048, 0.356);
-      oval(body2, bulb, -0.18, 1.607, 0, 0.138, 0.124, 0.317);
+      box(body2, trim, -0.18, 1.54, 0, 0.3, 0.04, 0.5);
+      box(body2, 16774084, -0.18, 1.64, 0, 0.22, 0.16, 0.46);
+      for (const s of [-1, 1]) box(body2, 2236962, -0.18 + s * 0.112, 1.64, 0, 5e-3, 0.06, 0.3);
     }
   }
   function bus(body2, paint3) {
@@ -1959,15 +1988,19 @@
       }
       box(body2, trim, 0, 1.957, side * 1.067, 6.214, 0.045, 0.033);
       box(body2, 16758320, 0, 0.918, side * 1.092, 6.216, 0.068, 0.026);
-      oval(body2, trim, 3.02, 1.89, side * 1.158, 0.117, 0.178, 0.118);
-      oval(body2, bulb, 3.466, 0.72, side * 0.787, 0.069, 0.088, 0.204).rotation.y = -side * 0.39;
-      oval(body2, 16663087, -3.437, 0.744, side * 0.829, 0.087, 0.18, 0.116);
+      limb(body2, rubber, [3.2, 2.1, side * 1], [3.35, 1.95, side * 1.22], 0.018);
+      box(body2, rubber, 3.32, 1.75, side * 1.22, 0.06, 0.32, 0.14);
+      box(body2, chrome, 3.48, 0.72, side * 0.78, 0.04, 0.12, 0.26);
+      box(body2, bulb, 3.49, 0.72, side * 0.78, 0.035, 0.08, 0.18);
+      box(body2, 12854298, -3.47, 0.76, side * 0.86, 0.04, 0.3, 0.12);
     }
     for (const x of [-0.661, 2.72]) {
       box(body2, trim, x, 1.24, 1.099, 0.736, 1.794, 0.036);
       for (const dx of [-0.164, 0.164]) box(body2, glass, x + dx, 1.39, 1.124, 0.284, 1.36, 0.019);
     }
-    oval(body2, trim, 3.488, 0.617, 0, 0.052, 0.153, 0.516);
+    box(body2, rubber, 3.49, 0.5, 0, 0.1, 0.16, 2);
+    box(body2, rubber, -3.47, 0.5, 0, 0.1, 0.16, 2);
+    box(body2, plate, 3.55, 0.62, 0, 0.02, 0.12, 0.5);
     oval(body2, trim, 3.283, 2.125, 0, 0.077, 0.12, 0.679).rotation.z = 0.32;
     box(body2, 16760149, 3.358, 2.128, 0, 0.025, 0.067, 0.665).rotation.z = 0.32;
   }
@@ -1993,6 +2026,8 @@
       box(body2, 15218471, -1.35, 0.7, s * 0.5, 0.05, 0.14, 0.14);
     }
     box(body2, 5975837, -0.75, 0.98, 0, 0.6, 0.16, 1.04);
+    box(body2, 5975837, -1.05, 1.22, 0, 0.1, 0.42, 1.04);
+    box(body2, plate, -1.37, 0.52, 0, 0.02, 0.12, 0.4);
     cyl(body2, 10127960, 0.28, 1.12, 0, 0.15, 0.42, 1.2).scale.z = 0.12;
     cyl(body2, 9128496, 0.3, 1.38, 0, 0.045, 0.1);
     oval(body2, 9128496, 0.31, 1.48, 0, 0.09, 0.11, 0.085);
@@ -2000,22 +2035,46 @@
     for (const s of [-1, 1]) cyl(body2, 10127960, 0.48, 1.13, s * 0.17, 0.045, 0.34).rotation.z = -1.1;
   }
   function scooter(body2, paint3, n) {
-    box(body2, paint3, -0.32, 0.56, 0, 0.86, 0.34, 0.32);
-    box(body2, trim, -0.3, 0.77, 0, 0.8, 0.1, 0.3);
-    box(body2, paint3, 0.2, 0.32, 0, 0.5, 0.08, 0.34);
-    box(body2, paint3, 0.5, 0.68, 0, 0.1, 0.76, 0.36).rotation.z = 0.24;
-    box(body2, trim, 0.44, 1.06, 0, 0.06, 0.06, 0.62);
-    box(body2, bulb, 0.56, 0.92, 0, 0.08, 0.12, 0.16);
-    const shirt = [3108804, 14240570, 2068351][n % 3];
-    cyl(body2, shirt, -0.2, 1.12, 0, 0.15, 0.48, 1.25).rotation.z = -0.12;
-    cyl(body2, 9128496, -0.15, 1.42, 0, 0.05, 0.12);
-    oval(body2, 9128496, -0.13, 1.53, 0, 0.09, 0.11, 0.085);
-    oval(body2, 16053492, -0.15, 1.58, 0, 0.125, 0.115, 0.12);
-    box(body2, 1910576, -0.05, 1.55, 0, 0.05, 0.07, 0.17);
+    shell(body2, paint3, [
+      [0.32, -0.78, -0.08, 0.15, 0.13],
+      [0.5, -0.88, -0.02, 0.2, 0.17],
+      [0.68, -0.86, -0.06, 0.19, 0.17],
+      [0.76, -0.8, -0.14, 0.16, 0.14]
+    ]);
+    shell(body2, 1909544, [
+      [0.75, -0.82, -0.04, 0.15, 0.13],
+      [0.84, -0.78, -0.1, 0.13, 0.12],
+      [0.87, -0.7, -0.18, 0.1, 0.09]
+    ]);
+    box(body2, paint3, 0.17, 0.3, 0, 0.5, 0.07, 0.32);
+    box(body2, 2501939, 0.17, 0.34, 0, 0.46, 0.012, 0.28);
+    shell(body2, paint3, [
+      [0.3, 0.38, 0.56, 0.17, 0.08],
+      [0.7, 0.46, 0.6, 0.19, 0.07],
+      [1, 0.52, 0.62, 0.14, 0.06]
+    ]);
+    shell(body2, paint3, [
+      [0.36, 0.5, 0.92, 0.07, 0.06],
+      [0.5, 0.56, 0.86, 0.08, 0.07]
+    ]);
+    limb(body2, steel, [0.56, 0.5, 0], [0.46, 1.06, 0], 0.025);
+    limb(body2, rubber, [0.46, 1.06, -0.32], [0.46, 1.06, 0.32], 0.016);
+    box(body2, paint3, 0.47, 1.06, 0, 0.12, 0.09, 0.2);
+    cyl(body2, bulb, 0.54, 1.06, 0, 0.05, 0.03).rotation.z = Math.PI / 2;
+    box(body2, 12854298, -0.89, 0.62, 0, 0.03, 0.05, 0.14);
+    box(body2, plate, -0.88, 0.48, 0, 0.02, 0.09, 0.22);
+    const shirt = [3108804, 14240570, 2068351][n % 3], skin2 = 9128496, pants = 2503228;
+    limb(body2, shirt, [-0.32, 0.9, 0], [-0.2, 1.36, 0], 0.15);
+    cyl(body2, skin2, -0.17, 1.43, 0, 0.05, 0.1);
+    oval(body2, skin2, -0.15, 1.52, 0, 0.09, 0.11, 0.085);
+    oval(body2, 16053492, -0.16, 1.57, 0, 0.125, 0.115, 0.12);
+    box(body2, 1910576, -0.06, 1.54, 0, 0.05, 0.07, 0.17);
     for (const s of [-1, 1]) {
-      oval(body2, 2503228, 0.02, 0.8, s * 0.16, 0.28, 0.1, 0.09);
-      oval(body2, 2503228, 0.24, 0.56, s * 0.16, 0.09, 0.26, 0.08);
-      oval(body2, shirt, 0.12, 1.16, s * 0.24, 0.26, 0.07, 0.07).rotation.z = -0.24;
+      limb(body2, pants, [-0.3, 0.92, s * 0.1], [0.06, 0.94, s * 0.13], 0.075);
+      limb(body2, pants, [0.06, 0.94, s * 0.13], [0.14, 0.4, s * 0.14], 0.058);
+      box(body2, 2365973, 0.19, 0.39, s * 0.14, 0.24, 0.08, 0.1);
+      limb(body2, shirt, [-0.19, 1.3, s * 0.19], [0.1, 1.13, s * 0.24], 0.05);
+      limb(body2, skin2, [0.1, 1.13, s * 0.24], [0.43, 1.07, s * 0.28], 0.04);
     }
   }
   var kinds2 = [
@@ -2057,16 +2116,16 @@
       for (const x of base2)
         for (const side of [-1, 1]) shape(near3, arch, rubber, x, radius, side * width, 1, 1, 1);
     }
-    const big = name === "bus", sill = big ? tall * 0.42 : tall * 0.6;
-    box(far, color, 0, sill / 2 + 0.16, 0, half4 * 2, sill, wide * 2);
+    const big = name === "bus", sill2 = big ? tall * 0.42 : tall * 0.6;
+    box(far, color, 0, sill2 / 2 + 0.16, 0, half4 * 2, sill2, wide * 2);
     box(
       far,
       glass,
       big ? 0 : -half4 * 0.12,
-      sill + (tall - sill) / 2,
+      sill2 + (tall - sill2) / 2,
       0,
       half4 * (big ? 1.96 : 1.15),
-      tall - sill,
+      tall - sill2,
       wide * 1.8
     );
     box(
@@ -6510,7 +6569,7 @@
   var size;
   var dial;
   var hex = (n) => "#" + n.toString(16).padStart(6, "0");
-  function frame(p) {
+  function frame2(p) {
     const grown = cafeCount(p) > 0 || p.city.built > 0;
     if (interfaceState.mode === "walk") return { x: interfaceState.walker.x, z: interfaceState.walker.z, span: 84, turn: visuals.angle || 0 };
     if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: 0, z: 133, span: 356, turn: 0 };
@@ -6665,7 +6724,7 @@
     corner ??= sheet($("#mapView"), small);
     ctx = corner;
     size = small;
-    cam = frame(p);
+    cam = frame2(p);
     paint(sim, false);
     if (cycling(p)) skyDial(p);
     if (interfaceState.mode === "walk") compass(p);
@@ -6738,7 +6797,7 @@
       if (interfaceState.mode === "walk") return menu("map");
       const p = runtime.sim.p, b = $("#mapView").getBoundingClientRect();
       if (!e.clientX && !e.clientY) return overview();
-      cam = frame(p);
+      cam = frame2(p);
       const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
       if (z > 52 || x < -40 && z < -8) {
         if (!cafeCount(p) && !p.city.built) return overview();
@@ -8126,7 +8185,7 @@
   // src/ui/markers.js
   var pins = /* @__PURE__ */ new Map();
   var vec = new T.Vector3();
-  var frame2 = 0;
+  var frame3 = 0;
   function pin(id, css, point, height, label, action2, aria = label) {
     vec.set(point.x, height, point.z).project(camera);
     if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
@@ -8141,20 +8200,20 @@
     if (el.className !== css) el.className = css;
     if (el.textContent !== label) el.textContent = label;
     if (el.getAttribute("aria-label") !== aria) el.setAttribute("aria-label", aria);
-    el.frame = frame2;
+    el.frame = frame3;
     if (action2) el.onclick = action2;
     el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
   }
   var locks = /* @__PURE__ */ new Map();
   function locked(p, s, key2, index) {
     const id = s.id + key2 + index;
-    if (frame2 % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key2, index).lock);
+    if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key2, index).lock);
     return isOpen(s) && locks.get(id);
   }
   function saleSigns(sim) {
     var _a, _b, _c;
     const p = sim.p, left = (id, needs) => {
-      if (frame2 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
+      if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
       return locks.get(id);
     };
     const sign2 = (id, name, needs, point, before, open) => {
@@ -8218,7 +8277,7 @@
   }
   function drawMarkers(sim) {
     var _a;
-    frame2++;
+    frame3++;
     if (["land", "city", "shore"].includes(interfaceState.mode) && !sim.highlight) saleSigns(sim);
     if (interfaceState.mode === "city" && sim.p.city.voyage) {
       const trip = sim.p.city.voyage;
@@ -8346,7 +8405,7 @@
       }
     }
     for (const [id, el] of pins)
-      if (el.frame !== frame2) {
+      if (el.frame !== frame3) {
         el.remove();
         pins.delete(id);
       }
@@ -10336,8 +10395,8 @@
         cyl(p, x < 0 ? coral : 16762173, x, 3.05, -27, 1.6, 0.6, 0.08);
         for (const a of [-1, 1]) {
           box(p, plank, x + a * 1.15, 0.36, -27, 0.64, 0.62, 0.74);
-          const plate = dish(p, a > 0 ? 1 : 0);
-          plate.position.set(x + a * 0.42, 1.13, -27);
+          const plate2 = dish(p, a > 0 ? 1 : 0);
+          plate2.position.set(x + a * 0.42, 1.13, -27);
           guest3(root, (x > 0 ? 3 : 0) + a + 4, x + a * 1.13, -27, "eat", -a * Math.PI / 2);
         }
       }
@@ -10615,8 +10674,8 @@
       for (const side of [-1, 1]) {
         box(p, wood, x + side * 1.1, 0.35, -14.51, 0.62, 0.59, 0.77);
         box(p, 14851660, x + side * 1.1, 0.61, -14.51, 0.7, 0.139, 0.79);
-        const plate = meal(p, side === 1 ? 1 : 0, 0);
-        plate.position.set(x + side * 0.44, 1.08, -14.52);
+        const plate2 = meal(p, side === 1 ? 1 : 0, 0);
+        plate2.position.set(x + side * 0.44, 1.08, -14.52);
         guest2(parent, (x + 10 + side) % 12, x + side * 1.09, -14.5, "eat");
         people2.at(-1).g.rotation.y = -side * Math.PI / 2;
       }
@@ -10937,20 +10996,20 @@
   var rubber2 = 2307386;
   function sweeper(root) {
     const vehicle2 = group(root);
-    const frame4 = group(vehicle2);
-    box(frame4, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
-    box(frame4, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
-    box(frame4, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
-    box(frame4, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
-    box(frame4, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
+    const frame5 = group(vehicle2);
+    box(frame5, rubber2, 0, 0.31, 0, 1.28, 0.31, 1.64);
+    box(frame5, yellow2, 0, 0.62, -0.1, 1.32, 0.54, 1.53);
+    box(frame5, 2642255, 0, 0.99, -0.33, 1.16, 0.52, 0.82);
+    box(frame5, cream, 0, 1.28, -0.33, 1.3, 0.11, 1);
+    box(frame5, 5739412, 0, 1, 0.1, 1, 0.37, 0.042);
     for (let side of [-1, 1]) {
       for (let z of [-0.5, 0.46]) {
-        cyl(frame4, rubber2, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
-        cyl(frame4, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
+        cyl(frame5, rubber2, side * 0.66, 0.294, z, 0.287, 0.18).rotation.z = 1.571;
+        cyl(frame5, steel, side * 0.761, 0.294, z, 0.136, 0.04).rotation.z = 1.571;
       }
-      box(frame4, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
+      box(frame5, cream, side * 0.42, 0.63, 0.695, 0.31, 0.15, 0.06);
     }
-    bake(frame4);
+    bake(frame5);
     const brushes = [-1, 1].map((sign2) => {
       const brush = group(vehicle2, 0.506 * sign2, 0, 0.94);
       cyl(brush, 1660753, 0, 0.163, 0, 0.514, 0.185, 0.75);
@@ -13853,14 +13912,14 @@
   var last2 = 0;
   var hudAt = 0;
   var saveAt = 0;
-  function frame3(now) {
+  function frame4(now) {
     const elapsed = last2 ? Math.max(0, (now - last2) / 1e3) : 0;
     const dt = Math.min(0.15, elapsed);
     last2 = now;
-    if (suspended || document.hidden) return requestAnimationFrame(frame3);
+    if (suspended || document.hidden) return requestAnimationFrame(frame4);
     if (testing()) {
       drawTest(elapsed);
-      return requestAnimationFrame(frame3);
+      return requestAnimationFrame(frame4);
     }
     if (runtime.paused && canvasState.stale) {
       canvasState.stale = false;
@@ -13907,7 +13966,7 @@
         saveAt = now + 5e3;
       }
     }
-    requestAnimationFrame(frame3);
+    requestAnimationFrame(frame4);
   }
   function persist() {
     interfaceState.keys = {};
@@ -13935,5 +13994,5 @@
   window.onfocus = resume;
   document.onvisibilitychange = () => document.hidden ? suspend() : resume();
   hud(runtime.sim);
-  requestAnimationFrame(frame3);
+  requestAnimationFrame(frame4);
 })();

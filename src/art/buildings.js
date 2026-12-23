@@ -7,7 +7,9 @@ import { kinds } from '../content/buildings.js';
 // takes the colour of the wall, so a tower costs little more than a house.
 const white = 0xffffff,
   navy = 0x203b52,
-  pane = 0x79cfe8,
+  pane = 0x5c8fa8,
+  frame = 0x2b3640,
+  sill = 0xe8e2d4,
   leaf = 0x4fae4e;
 export const walls = [
   0xff9f7f, 0x9fd4f2, 0xffd487, 0xb7a6f2, 0x8fdcc3, 0xf7a8bd, 0xf7ead2, 0x9ae0e0, 0xffa765,
@@ -392,6 +394,17 @@ const roofs = {
   },
 };
 const plaster = 0xe6dcc8;
+// A real window: dark frame, recessed glass, a centre mullion, a transom on
+// tall panes and a stone sill. It faces +z, turned by "turn".
+function glaze(p, x, y, z, w, h, turn = 0) {
+  const g = group(p, x, y, z);
+  g.rotation.y = turn;
+  box(g, frame, 0, 0, 0, w + 0.12, h + 0.12, 0.1);
+  box(g, pane, 0, 0, 0.02, w, h, 0.08);
+  if (w > 0.8) box(g, frame, 0, 0, 0.07, 0.05, h, 0.03);
+  if (h > 1.7) box(g, frame, 0, h * 0.25, 0.07, w, 0.05, 0.03);
+  box(g, sill, 0, -h / 2 - 0.09, 0.08, w + 0.25, 0.07, 0.2);
+}
 // The courtyard side has a back door, windows and pots on the sills.
 function rear(p, w, d, n, trim) {
   const count = Math.round(w / 3);
@@ -403,8 +416,7 @@ function rear(p, w, d, n, trim) {
       box(p, white, u, 2.5, z - 0.4, 1.7, 0.12, 0.9);
       continue;
     }
-    box(p, white, u, 1.9, z, 1.5, 1.6, 0.12);
-    box(p, pane, u, 1.9, z - 0.04, 1.2, 1.3, 0.1);
+    glaze(p, u, 1.9, z - 0.02, 1.2, 1.3, Math.PI);
     if (i % 2) gem(p, leaf, u, 1.1, z - 0.2, 0.6, 0.28, 0.25);
   }
   box(p, 0xcfc4ae, 0, 0.25, 0, w - 0.02, 0.5, d + 0.02);
@@ -420,11 +432,12 @@ const fronts = {
       const u = (i + 0.5) * step - w / 2;
       if (i === n % count) {
         box(p, wood, u, 1.12, face, 1.4, 2.24, 0.16);
-        box(p, pane, u, 1.12, face + 0.07, 0.95, 1.9, 0.08);
+        box(p, pane, u, 1.25, face + 0.07, 0.95, 1.5, 0.08);
+        box(p, 0xd9b45c, u + 0.38, 1.05, face + 0.13, 0.04, 0.3, 0.04);
         continue;
       }
-      box(p, pane, u, 1.7, face, step - 0.6, 2.4, 0.12);
-      box(p, 0xfff0c9, u, 0.7, face + 0.02, step - 0.9, 0.4, 0.12);
+      glaze(p, u, 1.75, face, step - 0.6, 2.3);
+      box(p, 0x8a8172, u, 0.3, face + 0.02, step - 0.4, 0.6, 0.14);
     }
     box(p, trim, 0, 3.72, face + 0.05, w - 0.3, 0.85, 0.24);
     for (let i = 0; i < Math.round(w / 1.5); i++) {
@@ -438,20 +451,19 @@ const fronts = {
     const count = Math.round(w / 3);
     box(p, plaster, 0, shopFloor / 2, -1.2, w - 0.06, shopFloor, d - 2.5);
     box(p, navy, 0, shopFloor / 2, d / 2 - 2.5, w - 0.08, shopFloor, 0.4);
-    for (let i = 0; i < count; i++)
-      box(
-        p,
-        i === n % count ? wood : pane,
-        (i - (count - 1) / 2) * (w / count),
-        1.5,
-        d / 2 - 2.2,
-        1.9,
-        2.7,
-        0.14,
-      );
+    for (let i = 0; i < count; i++) {
+      const u = (i - (count - 1) / 2) * (w / count);
+      if (i === n % count) box(p, wood, u, 1.2, d / 2 - 2.2, 1.3, 2.4, 0.14);
+      else glaze(p, u, 1.6, d / 2 - 2.2, 1.9, 2.5);
+    }
     // People walk through behind the columns.
-    for (let i = 0; i <= count; i++)
-      box(p, 0xfff3dc, (i / count - 0.5) * (w - 0.6), shopFloor / 2, d / 2 - 0.3, 0.55, shopFloor, 0.55);
+    for (let i = 0; i <= count; i++) {
+      const x = (i / count - 0.5) * (w - 0.6);
+      box(p, 0xfff3dc, x, shopFloor / 2, d / 2 - 0.3, 0.45, shopFloor, 0.45);
+      // Each column stands on a plinth and carries a capital.
+      box(p, 0xd8cdb8, x, 0.25, d / 2 - 0.3, 0.62, 0.5, 0.62);
+      box(p, 0xfff8ea, x, shopFloor - 0.88, d / 2 - 0.3, 0.6, 0.16, 0.6);
+    }
     box(p, 0xfff3dc, 0, shopFloor - 0.4, d / 2 - 0.3, w, 0.8, 0.6);
     box(p, trim, 0, shopFloor - 0.4, d / 2 + 0.03, w * 0.6, 0.55, 0.1);
   },
@@ -465,9 +477,9 @@ const fronts = {
         box(p, 0xb9b2a4, u, 0.32, d / 2 + 0.5, 1.8, 0.64, 1.1);
         box(p, white, u, 3.05, d / 2 + 0.4, 2, 0.14, 1);
       } else {
-        box(p, white, u, 2.1, d / 2, 1.7, 1.9, 0.12);
-        box(p, pane, u, 2.1, d / 2 + 0.05, 1.35, 1.55, 0.1);
-        box(p, leaf, u, 1.08, d / 2 + 0.22, 1.6, 0.32, 0.36);
+        glaze(p, u, 2.1, d / 2, 1.35, 1.55);
+        box(p, 0x8a5a3c, u, 1.12, d / 2 + 0.22, 1.5, 0.22, 0.3);
+        box(p, leaf, u, 1.28, d / 2 + 0.22, 1.4, 0.16, 0.26);
       }
     }
   },
@@ -476,7 +488,7 @@ const fronts = {
     box(p, 0xf3ead8, 0, shopFloor / 2, 0, w, shopFloor, d);
     for (const s of [-1, 1])
       for (let i = 0; i < count; i++)
-        box(p, pane, (i - (count - 1) / 2) * (w / count), 1.9, (s * d) / 2, 2.4, 3.2, 0.14);
+        glaze(p, (i - (count - 1) / 2) * (w / count), 1.9, (s * d) / 2, 2.2, 3.0, s < 0 ? Math.PI : 0);
     box(p, trim, 0, 3.95, d / 2 + 0.9, w * 0.5, 0.3, 2);
     for (const s of [-1, 1]) post(p, 0xfff3dc, s * w * 0.22, 1.9, d / 2 + 1.6, 0.2, 3.8);
   },
@@ -506,9 +518,11 @@ export function drawKind(p, name, level = 0) {
     // The end of a row shows windows at street level as well.
     for (const s of [-1, 1])
       for (const t of [-0.22, 0.18]) {
-        box(p, white, (s * w) / 2, 2.1, t * d, 0.12, 1.8, 1.6);
-        box(p, pane, s * (w / 2 + 0.03), 2.1, t * d, 0.1, 1.45, 1.25);
+        glaze(p, (s * w) / 2, 2.1, t * d, 1.25, 1.45, (s * Math.PI) / 2);
       }
+    // A moulded cornice marks the top of the shop floor.
+    box(p, 0xf4ecdc, 0, shopFloor + 0.02, 0, w + 0.24, 0.2, d + 0.24);
+    box(p, 0xd8cdb8, 0, shopFloor - 0.12, 0, w + 0.12, 0.1, d + 0.12);
   }
   // Tall and terraced buildings step back near the top.
   const upper = floors - 1,
