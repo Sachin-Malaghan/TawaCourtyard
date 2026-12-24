@@ -5,9 +5,11 @@ import { runtime, visuals } from '../core/session.js';
 // level and steps down when frames stay slow. It never steps back up by
 // itself, because switching to and fro would look worse than either level.
 export const levels = [
-  { name: 'Low', ratio: 0.85, shadows: false, near: 24 },
-  { name: 'Medium', ratio: 1.36, shadows: true, near: 52 },
-  { name: 'High', ratio: 2, shadows: true, near: 52 },
+  // Ratio is drawn pixels per screen point. Phones have 2.6 to 3.5; below
+  // about 2 the picture is stretched and looks soft at every zoom.
+  { name: 'Low', ratio: 1.25, shadows: false, near: 24 },
+  { name: 'Medium', ratio: 2, shadows: true, near: 52 },
+  { name: 'High', ratio: 3, shadows: true, near: 52 },
 ];
 export const modes = ['Automatic', 'Low', 'Medium', 'High'];
 const slow = 1 / 26,

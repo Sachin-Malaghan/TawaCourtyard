@@ -93,7 +93,7 @@ A café keeps its first job in `work` and further jobs in `more`, so older saves
 
 ## Small and slow phones
 
-[quality.js](../src/art/quality.js) picks the graphics level. Automatic starts at Medium and steps down to Low when frames stay slow, then remembers that in `slow` for the next launch. Upgrades rebuild a café model, so `draw` rebuilds one café at a time and only near the view, and `bake` must stay free of copies. Keep the near plane tied to the camera distance, or floors flicker on phones. Do not blur the live canvas with `backdrop-filter`. Old system web views lack newer drawing calls, so test for them before use. Run [slow phone tests](../tests/slow-phone.cjs).
+[quality.js](../src/art/quality.js) picks the graphics level. Automatic starts at Medium and steps down to Low when frames stay slow, then remembers that in `slow` for the next launch. Each level draws a set number of pixels per screen point: Low 1.25, Medium 2, High 3, never more than the screen has. Phones have 2.6 to 3.5, and below about 2 the picture is stretched and looks soft at every zoom, so keep Medium at 2 or above. Upgrades rebuild a café model, so `draw` rebuilds one café at a time and only near the view, and `bake` must stay free of copies. Keep the near plane tied to the camera distance, or floors flicker on phones. Do not blur the live canvas with `backdrop-filter`. Old system web views lack newer drawing calls, so test for them before use. Run [slow phone tests](../tests/slow-phone.cjs).
 
 ## Harbour, full-size city and one owner
 
