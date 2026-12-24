@@ -1,4 +1,4 @@
-# Rights and privacy review · test build 0.27
+# Rights and privacy review · test build 0.28
 
 ## Asset record
 
@@ -23,6 +23,10 @@ The game stores plot ownership, partial grid payments, construction deadlines, c
 No account, analytics, crash reporting, ads, payment SDK or remote save is included. The APK declares no permissions and disables Android app backup. Its WebView maps a reserved HTTPS origin to bundled files and blocks network loading. The local browser test requested only bundled files. Android network behavior has not been instrumented on a device. Browser, OS, distribution service or future web hosting data practices are outside this code review.
 
 Before publication, supply publisher and privacy contact details, check actual data flows including any future SDKs, and complete a public privacy policy and accurate disclosures under [Google Play's User Data policy](https://support.google.com/googleplay/android-developer/answer/10144311). These notes describe the test version only.
+
+## Shared pictures
+
+**Share picture** runs only when the player taps it. The picture holds the 3D view, city rank and counts of cafés, districts and meals. It has no balance, date, name or device detail. On Android the game writes one JPEG to its private cache, replaces it each time and lends it, read only, to the app the player picks in the system share menu. This needs no permission and the game opens no connection. In a browser the picture goes to the browser's share menu or is saved as a file.
 
 ## Food presentation references
 

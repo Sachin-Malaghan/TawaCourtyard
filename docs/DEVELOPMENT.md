@@ -1,6 +1,6 @@
 # Development handoff
 
-Tawa Courtyard 0.27 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
+Tawa Courtyard 0.28 runs the same offline JavaScript game in a local browser and in an Android WebView. Start with [Play](../README.md#play) for the current game, the [expansion requirements](../README.md#open-sites) for economy changes and [Testing and rebuilding](../README.md#testing-and-rebuilding) for commands.
 
 ## A new player's first visit
 
@@ -61,7 +61,9 @@ Run [city tests](../tests/city.cjs) for zero-time motion, gifts, capacity and re
 
 ## Goals, city ranks and the street view
 
-[Engagement content](../src/content/engagement.js) holds ranks, medal tiers and the unlock number `streetRank`. [Engagement rules](../src/core/engagement.js) keep state in `progress.club`. Goals compare a saved starting count with counters that already exist, so older saves need no migration. The calendar date only picks the next set. It must never pay for closed time, remove a stamp or deal twice when the clock moves back.
+[Engagement content](../src/content/engagement.js) holds ranks, medal tiers and the unlock number `streetRank`. [Engagement rules](../src/core/engagement.js) keep state in `progress.club`. Goals compare a saved starting count with counters that already exist, so older saves need no migration. The calendar date only picks the next set. It must never pay for closed time, remove a stamp or deal twice when the clock moves back. Goals open at `goalsFrom` (3 orders), so a new player reaches a first claim early. Players below level 4 get a short first set, and VIP goals wait for `vipFrom`, the level at which VIP guests start to arrive. Never deal a goal the player cannot finish yet.
+
+[share.js](../src/ui/share.js) redraws the current view, copies it to a 1080 × 1350 postcard in the same call (the WebGL buffer is cleared after each frame) and passes it to `window.TawaShare` on Android, `navigator.share` in browsers that have it, or a download. [Game.java](../android/Game.java) serves the single cached JPEG through a private provider with a read grant. Keep it player-initiated, with no balance or personal detail in the picture. Run [share tests](../tests/share-view.cjs).
 
 The street view is the first step toward the planned third-person game. [stroll.js](../src/sim/stroll.js) owns a separate walker, building footprints, doorsteps and traffic that yields. The simulation player stays at the cafés, so staff routes never depend on this mode. Footprints and models both read [the town plan](../src/content/town.js), so a building and its walls move together. [street.js](../src/ui/street.js) handles the two-thumb controls. [minimap.js](../src/ui/minimap.js) draws the corner map, the turning street map, the compass and the full plan. To open the third-person game earlier or later, change `streetRank`. To make it the main mode, call `stroll` from the rank-up event in main.js.
 

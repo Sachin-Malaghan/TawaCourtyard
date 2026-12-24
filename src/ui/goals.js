@@ -1,4 +1,4 @@
-import { ranks, medals, stampCard, streetRank } from '../content/engagement.js';
+import { ranks, medals, stampCard, streetRank, goalsFrom } from '../content/engagement.js';
 import {
   club,
   cityRank,
@@ -22,7 +22,7 @@ const names = {
   orders: (n) => 'Serve ' + n + ' meals',
   sales: (n) => 'Earn ' + money(n) + ' in sales',
   vip: (n) => 'Serve ' + n + ' VIP guests',
-  build: (n) => 'Complete ' + n + ' improvements',
+  build: (n) => 'Complete ' + n + ' improvement' + (n > 1 ? 's' : ''),
   parcels: (n) => 'Send ' + n + ' courier parcel' + (n > 1 ? 's' : ''),
   cargo: (n) => 'Complete ' + n + ' voyages',
   rounds: (n) => 'Visit ' + n + ' district' + (n > 1 ? 's' : '') + ' on foot',
@@ -44,6 +44,7 @@ export function goalsPanel(m) {
   if (streetOpen(p))
     button(host, icon('walk') + 'Walk the city streets', m.stroll, 'wide hot').id = 'openWalk';
   else copy(host, 'Street view unlocks at ' + ranks[streetRank - 1][0] + ' · rank ' + streetRank + '.');
+  button(host, 'Share a picture', () => m.go('share')).id = 'openShare';
   const done = () => {
     store(runtime);
     m.go('goals');
@@ -90,7 +91,7 @@ export function goalsPanel(m) {
         money(cardReward(p)) +
         '. Stamps never expire, so take days off whenever you like. New goals arrive each calendar day.',
     );
-  } else copy(host, 'Daily goals open after 9 orders.');
+  } else copy(host, 'Daily goals open after ' + goalsFrom + ' orders.');
   element(host, 'small', '', 'Medals');
   // Claimable medals come first, then the ones still in progress.
   const rows = medals.map((row) => [row, medalState(p, row)]);

@@ -1,5 +1,13 @@
 import { runtime } from './session.js';
-import { ranks, streetRank, goalsFrom, stampCard, stats, medals } from '../content/engagement.js';
+import {
+  ranks,
+  streetRank,
+  goalsFrom,
+  vipFrom,
+  stampCard,
+  stats,
+  medals,
+} from '../content/engagement.js';
 import { level, orderValue } from './revenue.js';
 import { portOpen, districts } from '../content/districts.js';
 import { places, placeKeys, placeBuilt } from '../content/town.js';
@@ -27,10 +35,8 @@ const tidy = (n) => (n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 50) * 50);
 function choices(p) {
   const lv = level(p),
     open = p.shops.filter((s) => s.server !== false && s.cooks);
-  const list = [
-    ['sales', tidy(unit(p) * (8 + lv * 0.8))],
-    ['vip', 2 + Math.floor(lv / 8)],
-  ];
+  const list = [['sales', tidy(unit(p) * (8 + lv * 0.8))]];
+  if (lv >= vipFrom) list.push(['vip', 2 + Math.floor(lv / 8)]);
   if (open.some((s) => s.tables.some((r) => r < 4))) list.push(['build', 2]);
   if (lv >= 10) list.push(['parcels', 1]);
   if (portOpen(p.city)) list.push(['cargo', 2]);
@@ -43,11 +49,18 @@ export function refreshGoals(p, day = today()) {
   const c = club(p);
   // Moving the device clock backwards must not deal another set.
   if (day <= c.day) return false;
+  const first = !c.day && level(p) < vipFrom;
   c.day = day;
   c.seen = [];
   const list = choices(p),
     start = [...day].reduce((n, ch) => n * 7 + ch.charCodeAt(0), 0) % list.length;
-  const picks = [['orders', 8 + 2 * level(p)], list[start], list[(start + 1) % list.length]];
+  const picks = first
+    ? [
+        ['orders', 5],
+        ['sales', tidy(unit(p) * 4)],
+        ['build', 1],
+      ]
+    : [['orders', 8 + 2 * level(p)], list[start], list[(start + 1) % list.length]];
   c.tasks = picks.map(([key, need]) => ({ key, need, from: stats[key](p), reward: tidy(unit(p) * 3) }));
   return true;
 }

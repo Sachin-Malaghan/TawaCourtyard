@@ -13,7 +13,10 @@ export const ranks = [
 // The street-level third-person view opens at this rank. Change the number to
 // move the point where the game switches from tycoon to exploration.
 export const streetRank = 2;
-export const goalsFrom = 9;
+// Goals open early, with a short first set, so a new player soon claims something.
+export const goalsFrom = 3;
+// VIP guests start to arrive at this level. No goal may ask for them before.
+export const vipFrom = 4;
 export const stampCard = 7;
 
 const sum = (list, fn) => list.reduce((n, x) => n + fn(x), 0);

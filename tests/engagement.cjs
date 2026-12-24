@@ -32,7 +32,34 @@ for (let i = 1; i < 7; i++) {
 assert.equal(q.club.stamps, 0);
 assert.equal(q.club.cards, 1);
 
-// New players see no goals until the opening lessons are over.
+// The first set is short, comes after three orders and can be finished at once.
+{
+  const n = g.sample(2);
+  n.orders = g.goalsFrom - 1;
+  assert.ok(!g.refreshGoals(n, '2026-12-21'));
+  n.orders = g.goalsFrom;
+  assert.ok(g.refreshGoals(n, '2026-12-21'));
+  assert.deepEqual(
+    n.club.tasks.map((t) => t.key),
+    ['orders', 'sales', 'build'],
+  );
+  assert.equal(n.club.tasks[0].need, 5);
+  // Coming back later at a low level never asks for guests who cannot arrive.
+  for (let day = 10; day < 28; day++) {
+    assert.ok(g.refreshGoals(n, '2027-01-' + day));
+    assert.equal(new Set(n.club.tasks.map((t) => t.key)).size, 3);
+    assert.ok(!n.club.tasks.some((t) => t.key === 'vip'));
+  }
+  n.orders = g.levelOrders[g.vipFrom - 1];
+  const keys = [];
+  for (let day = 1; day < 28; day++) {
+    g.refreshGoals(n, '2027-02-' + String(day).padStart(2, '0'));
+    keys.push(...n.club.tasks.map((t) => t.key));
+  }
+  assert.ok(keys.includes('vip'));
+}
+
+// New players see no goals before their first plot and orders.
 const early = g.fresh();
 assert.ok(!g.refreshGoals(early, '2026-12-21'));
 assert.equal(g.waiting(early), 0);

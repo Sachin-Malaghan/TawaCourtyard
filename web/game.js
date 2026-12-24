@@ -1984,11 +1984,11 @@
   function shell(parent, paint3, rings2) {
     const positions = [], indices = [];
     const arcs = 4, count = 4 * (arcs + 1);
-    for (const [y, rear2, front, width, r] of rings2) {
+    for (const [y, rear2, front, width2, r] of rings2) {
       const start = positions.length / 3;
       for (let q = 0; q < 4; q++) {
         const x = q === 0 || q === 3 ? front - r : rear2 + r;
-        const z = q < 2 ? width - r : r - width;
+        const z = q < 2 ? width2 - r : r - width2;
         for (let j = 0; j <= arcs; j++) {
           const a = (q + j / arcs) * Math.PI / 2;
           positions.push(x + r * Math.cos(a), y, z + r * Math.sin(a));
@@ -2030,8 +2030,8 @@
   var glass = 3231845;
   var paints = [16231465, 12141105, 2390390, 3697814, 15592931, 2639705, 10042933, 3766715];
   var wheels = /* @__PURE__ */ new Map();
-  function axle(radius, width) {
-    const key2 = radius + ":" + width;
+  function axle(radius, width2) {
+    const key2 = radius + ":" + width2;
     if (wheels.has(key2)) return wheels.get(key2);
     const unit3 = new T.Group();
     const tire = new T.LatheGeometry(
@@ -2049,7 +2049,7 @@
     );
     const disc = new T.CylinderGeometry(1, 1, 1, 20);
     for (const side of [-1, 1]) {
-      const at = width - radius * 0.11;
+      const at = width2 - radius * 0.11;
       shape(unit3, tire, rubber, 0, 0, side * at, radius, radius, radius).rotation.x = Math.PI / 2;
       for (const [r, z, c] of [
         [0.64, 0.304, steel],
@@ -2300,7 +2300,7 @@
   function model(index) {
     const style = index % kinds2.length, { name, paint: paint3 } = kinds2[style], form = shapes[name];
     if (models.has(style)) return models.get(style);
-    const { radius, width, base: base2, half: half4, wide, tall } = form, color = paints[paint3] ?? paint3, near3 = new T.Group(), far = new T.Group();
+    const { radius, width: width2, base: base2, half: half4, wide, tall } = form, color = paints[paint3] ?? paint3, near3 = new T.Group(), far = new T.Group();
     shadow(near3, 0, 0, half4 * 2.7, wide * 2.9);
     if (name === "bus") {
       const long2 = group(near3);
@@ -2312,7 +2312,7 @@
     if (half4 > 2) {
       const arch = new T.TorusGeometry(radius * 1.06, radius * 0.096, 6, 16, Math.PI);
       for (const x of base2)
-        for (const side of [-1, 1]) shape(near3, arch, rubber, x, radius, side * width, 1, 1, 1);
+        for (const side of [-1, 1]) shape(near3, arch, rubber, x, radius, side * width2, 1, 1, 1);
     }
     const big = name === "bus", sill2 = big ? tall * 0.42 : tall * 0.6;
     box(far, color, 0, sill2 / 2 + 0.16, 0, half4 * 2, sill2, wide * 2);
@@ -2343,7 +2343,7 @@
     models.set(style, made2);
     return made2;
   }
-  var wheelsOf = ({ radius, width }) => axle(radius, width);
+  var wheelsOf = ({ radius, width: width2 }) => axle(radius, width2);
   var fleet = /* @__PURE__ */ new Map();
   function distantOf(parent, index) {
     const style = index % kinds2.length;
@@ -4495,7 +4495,8 @@
     ["Metropolis", 24]
   ];
   var streetRank = 2;
-  var goalsFrom = 9;
+  var goalsFrom = 3;
+  var vipFrom = 4;
   var stampCard = 7;
   var sum = (list, fn) => list.reduce((n, x) => n + fn(x), 0);
   var upgrades = (s) => sum(s.tables, (n) => n) + s.kitchen + s.cooks + s.counter + s.wash + s.style + s.training + s.hires + s.delivery + (s.refits || 0);
@@ -4545,10 +4546,8 @@
   var tidy = (n) => n < 100 ? Math.round(n / 5) * 5 : Math.round(n / 50) * 50;
   function choices(p) {
     const lv = level2(p), open = p.shops.filter((s) => s.server !== false && s.cooks);
-    const list = [
-      ["sales", tidy(unit2(p) * (8 + lv * 0.8))],
-      ["vip", 2 + Math.floor(lv / 8)]
-    ];
+    const list = [["sales", tidy(unit2(p) * (8 + lv * 0.8))]];
+    if (lv >= vipFrom) list.push(["vip", 2 + Math.floor(lv / 8)]);
     if (open.some((s) => s.tables.some((r) => r < 4))) list.push(["build", 2]);
     if (lv >= 10) list.push(["parcels", 1]);
     if (portOpen(p.city)) list.push(["cargo", 2]);
@@ -4560,10 +4559,15 @@
     if (!goalsOpen(p)) return false;
     const c = club(p);
     if (day <= c.day) return false;
+    const first = !c.day && level2(p) < vipFrom;
     c.day = day;
     c.seen = [];
     const list = choices(p), start = [...day].reduce((n, ch) => n * 7 + ch.charCodeAt(0), 0) % list.length;
-    const picks = [["orders", 8 + 2 * level2(p)], list[start], list[(start + 1) % list.length]];
+    const picks = first ? [
+      ["orders", 5],
+      ["sales", tidy(unit2(p) * 4)],
+      ["build", 1]
+    ] : [["orders", 8 + 2 * level2(p)], list[start], list[(start + 1) % list.length]];
     c.tasks = picks.map(([key2, need]) => ({ key: key2, need, from: stats[key2](p), reward: tidy(unit2(p) * 3) }));
     return true;
   }
@@ -5415,7 +5419,7 @@
     return {
       line: Math.min(p.night ? 4 : 3, 1 + Math.floor(count / 3) + Number(lv >= 4) + Number(!!p.night)),
       interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv) * demandFactor(p, s),
-      vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
+      vipEvery: lv < vipFrom ? 0 : Math.max(5, 10 - Math.floor(lv / 5))
     };
   }
   function arrivals(sim, sh, people3, dt) {
@@ -6366,8 +6370,8 @@
       return s / 4294967296;
     };
   }
-  function resonator(freq, width) {
-    const r = Math.exp(-Math.PI * width / rate2), a = 2 * r * Math.cos(tau * freq / rate2), b = -r * r, g2 = (1 - r * r) * Math.sin(tau * freq / rate2);
+  function resonator(freq, width2) {
+    const r = Math.exp(-Math.PI * width2 / rate2), a = 2 * r * Math.cos(tau * freq / rate2), b = -r * r, g2 = (1 - r * r) * Math.sin(tau * freq / rate2);
     let y1 = 0, y2 = 0;
     return (x) => {
       const y = g2 * x + a * y1 + b * y2;
@@ -6551,9 +6555,9 @@
   };
   var beds = { chatter: "people", waves: "sea", traffic: "traffic", crickets: "nature" };
   var near = (d, reach3) => Math.max(0, 1 - Math.max(0, d) / reach3) ** 2;
-  function hear(p, shifts, x, z, height) {
+  function hear(p, shifts, x, z, height2) {
     var _a, _b;
-    const lift2 = 1 / (1 + Math.max(0, height - 18) / 45);
+    const lift2 = 1 / (1 + Math.max(0, height2 - 18) / 45);
     let people3 = ((_a = p.city) == null ? void 0 : _a.built) && z > 53 ? 0.05 : 0;
     for (const sh of shifts || [])
       people3 = Math.max(
@@ -6681,7 +6685,7 @@
     orders: (n) => "Serve " + n + " meals",
     sales: (n) => "Earn " + money(n) + " in sales",
     vip: (n) => "Serve " + n + " VIP guests",
-    build: (n) => "Complete " + n + " improvements",
+    build: (n) => "Complete " + n + " improvement" + (n > 1 ? "s" : ""),
     parcels: (n) => "Send " + n + " courier parcel" + (n > 1 ? "s" : ""),
     cargo: (n) => "Complete " + n + " voyages",
     rounds: (n) => "Visit " + n + " district" + (n > 1 ? "s" : "") + " on foot"
@@ -6698,6 +6702,7 @@
     if (streetOpen(p))
       button(host, icon("walk") + "Walk the city streets", m.stroll, "wide hot").id = "openWalk";
     else copy(host, "Street view unlocks at " + ranks[streetRank - 1][0] + " \xB7 rank " + streetRank + ".");
+    button(host, "Share a picture", () => m.go("share")).id = "openShare";
     const done2 = () => {
       store(runtime);
       m.go("goals");
@@ -6735,7 +6740,7 @@
         host,
         "Finish all three goals for a stamp. " + stampCard + " stamps pay " + money(cardReward(p)) + ". Stamps never expire, so take days off whenever you like. New goals arrive each calendar day."
       );
-    } else copy(host, "Daily goals open after 9 orders.");
+    } else copy(host, "Daily goals open after " + goalsFrom + " orders.");
     element(host, "small", "", "Medals");
     const rows3 = medals.map((row3) => [row3, medalState(p, row3)]);
     rows3.sort((a, b) => Number(b[1].ready) - Number(a[1].ready));
@@ -6761,1960 +6766,6 @@
     }
   }
 
-  // src/ui/minimap.js
-  var small = 132;
-  var ctx;
-  var cam;
-  var size;
-  var dial;
-  var hex = (n) => "#" + n.toString(16).padStart(6, "0");
-  function frame2(p) {
-    const grown = cafeCount(p) > 0 || p.city.built > 0;
-    if (interfaceState.mode === "walk") return { x: interfaceState.walker.x, z: interfaceState.walker.z, span: 84, turn: visuals.angle || 0 };
-    if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: 0, z: 133, span: 356, turn: 0 };
-    if (["shore", "resort"].includes(interfaceState.mode)) return { x: 0, z: 0, span: 92, turn: 0 };
-    return { x: 0, z: 17, span: 84, turn: 0 };
-  }
-  var px = (x) => ((x - cam.x) / cam.span + 0.5) * size;
-  var pz = (z) => ((z - cam.z) / cam.span + 0.5) * size;
-  var len = (n) => n / cam.span * size;
-  function rect(color, x, z, w, d, r = 2) {
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx[ctx.roundRect ? "roundRect" : "rect"](px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
-    ctx.fill();
-  }
-  function dot(color, x, z, r, ring2 = "#fff8df") {
-    ctx.beginPath();
-    ctx.arc(px(x), pz(z), r, 0, 7);
-    ctx.fillStyle = color;
-    ctx.fill();
-    ctx.lineWidth = 1.6;
-    ctx.strokeStyle = ring2;
-    ctx.stroke();
-  }
-  var tints = {
-    office: "#0f8f83",
-    homes: "#ff8a5c",
-    market: "#ffb92e",
-    bank: "#3f6fe0",
-    rail: "#16b8a6",
-    corner: "#ff5d73",
-    rooftop: "#ff9a3c",
-    trucks: "#d95fc4",
-    hotel: "#c98a3a",
-    cinema: "#8a4ff0",
-    park: "#2fa552",
-    maidan: "#6cc23c"
-  };
-  var isBuilt = (p, key2) => {
-    if (key2 === "office") return cafeCount(p) > 0;
-    const i = districts.findIndex((d) => d.ground === key2);
-    return i >= 0 ? p.city.built > i : placeBuilt(p.city, key2);
-  };
-  function paint(sim, labels) {
-    var _a;
-    const p = sim.p, c = p.city;
-    ctx.save();
-    ctx.clearRect(0, 0, size, size);
-    ctx.translate(size / 2, size / 2);
-    ctx.rotate(cam.turn);
-    ctx.translate(-size / 2, -size / 2);
-    rect("#8ed45a", cam.x, cam.z, cam.span * 1.6, cam.span * 1.6, 0);
-    rect("#2cc3e6", 0, -90, 800, 139, 0);
-    rect("#ffdc93", 0, -15, 164, 13, 0);
-    rect("#f3dfb4", 0, 16, 80, 50, 0);
-    rect("#4b5872", -52, 20, 7, 50, 0);
-    rect("#4b5872", 0, highRoad.z, highRoad.reach * 2, 10, 0);
-    rect("#4b5872", 0, (limits.top + limits.bottom) / 2, limits.x * 2, limits.bottom - limits.top, 0);
-    const bay2 = p.shops[0] || {};
-    if (bay2.pier) rect("#d9a066", 11.8, -26, 2.6, 15, 0);
-    if (bay2.boats) rect("#d9a066", -14.5, -23, 2.4, 8, 0);
-    if (bay2.floating) rect("#ffc53d", -1.4, -29, 12, 8, 2);
-    if (bay2.lighthouse) {
-      rect("#8ed45a", 24.4, -32.6, 12, 9, 6);
-      dot("#ff6f59", 24.4, -32.6, 3);
-    }
-    for (const v of venues) {
-      const s = p.shops[v.id];
-      rect(s ? hex(v.accent) : "#a8c493", v.x, v.z, 22, 19, 3);
-      if (s) rect(hex(v.ink), v.x, v.z - 6, 22, 7, 3);
-    }
-    rect(c.built > 2 ? "#1f9fe0" : "#bcd9a4", -55, -21, 28, 16, 3);
-    rect(c.built > 5 ? "#8f6bea" : "#a3d67c", airport.x, airport.z, 150, 40, 3);
-    for (const [key2, g2] of Object.entries(grounds))
-      rect(isBuilt(p, key2) ? tints[key2] : "#cfe8b4", g2.x, g2.z, blockSize.w, blockSize.d, 3);
-    const disc = (color, r) => {
-      ctx.beginPath();
-      ctx.arc(px(centre.x), pz(centre.z), len(r), 0, 7);
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
-    disc("#4b5872", circus.ring);
-    disc(placeBuilt(c, "fountain") ? "#f3dfb4" : "#cfe8b4", circus.island);
-    if (placeBuilt(c, "fountain")) disc("#22b9e8", 6.5);
-    for (const s of p.shops) {
-      const v = venues[s.id];
-      if (s.work) dot("#ff7a2f", v.x + 7, v.z + 5, 3.4);
-      if ((_a = sim.shifts[s.id]) == null ? void 0 : _a.guests.some((g2) => g2.vip && !["leave", "washroom"].includes(g2.stage)))
-        dot("#b43bd6", v.x - 7, v.z + 5, 3.4);
-    }
-    const walk = interfaceState.mode === "walk";
-    if (walk)
-      for (const id of toVisit(p)) {
-        const at = doorstep(id);
-        dot("#ffd23e", at.x, at.z, 4.6, "#7b3d00");
-      }
-    if (labels) {
-      ctx.font = "800 10px system-ui";
-      ctx.textAlign = "center";
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = "#073442";
-      ctx.fillStyle = "#fff6e1";
-      const named = [
-        // The cafés are too close together for a name each.
-        ["Your caf\xE9s", 0, 22],
-        ...districts.map((d) => [d.title, d.x, d.z + 1]),
-        ...placeKeys.map((key2) => [
-          places[key2].title,
-          (grounds[key2] || centre).x,
-          (grounds[key2] || centre).z + 1
-        ])
-      ];
-      for (const [name, x, z] of named) {
-        ctx.strokeText(name, px(x), pz(z));
-        ctx.fillText(name, px(x), pz(z));
-      }
-    }
-    if (interfaceState.mode !== "follow" && !walk) {
-      const r = len(Math.min(visuals.radius * 0.42, 60));
-      ctx.strokeStyle = "#ffffffd9";
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(px(visuals.cameraTarget.x) - r / 2, pz(visuals.cameraTarget.y) - r / 2, r, r);
-    }
-    const me = walk || interfaceState.away ? interfaceState.walker : sim.player;
-    ctx.translate(px(me.x), pz(me.z));
-    ctx.rotate(-me.angle);
-    ctx.beginPath();
-    ctx.moveTo(0, 8);
-    ctx.lineTo(5.6, -5);
-    ctx.lineTo(0, -2.2);
-    ctx.lineTo(-5.6, -5);
-    ctx.closePath();
-    ctx.fillStyle = "#ff3d55";
-    ctx.fill();
-    ctx.lineWidth = 1.7;
-    ctx.strokeStyle = "#fff";
-    ctx.stroke();
-    ctx.restore();
-  }
-  function sheet(c, n) {
-    c.width = c.height = n * 2;
-    const context = c.getContext("2d");
-    context.scale(2, 2);
-    return context;
-  }
-  var corner;
-  function drawMinimap(sim) {
-    const el = $("#minimap"), p = sim.p;
-    const show2 = !!p.shops.length && isOpen(p.shops[0]);
-    el.hidden = !show2;
-    if (!show2) return;
-    corner ??= sheet($("#mapView"), small);
-    ctx = corner;
-    size = small;
-    cam = frame2(p);
-    paint(sim, false);
-    if (cycling(p)) skyDial(p);
-    if (interfaceState.mode === "walk") compass(p);
-  }
-  function skyDial(p) {
-    const x = 19, y = size - 19, left = phaseLeft(p) / phaseLength(p);
-    const disc = (color, u, v, r) => {
-      ctx.beginPath();
-      ctx.arc(u, v, r, 0, 7);
-      ctx.fillStyle = color;
-      ctx.fill();
-    };
-    const sky3 = p.night ? "#152a52" : "#2a93cf";
-    disc(sky3, x, y, 14);
-    ctx.beginPath();
-    ctx.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI);
-    ctx.lineWidth = 3;
-    ctx.strokeStyle = p.night ? "#a9c4ff" : "#ffe777";
-    ctx.stroke();
-    disc(p.night ? "#fff6d6" : "#ffd23e", x, y, 6.5);
-    if (p.night) disc(sky3, x + 3.2, y - 2.2, 5.6);
-  }
-  function cityMap(canvas2) {
-    ctx = sheet(canvas2, 400);
-    size = 400;
-    cam = { x: 0, z: 133, span: 356, turn: 0 };
-    paint(runtime.sim, true);
-  }
-  var points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
-  var around = (a) => Math.atan2(Math.sin(a), Math.cos(a));
-  function compass(p) {
-    const c = $("#compass"), w = c.clientWidth, h = 34;
-    if (!w) return;
-    if (c.width !== w * 2) {
-      c.width = w * 2;
-      c.height = h * 2;
-    }
-    dial = c.getContext("2d");
-    dial.setTransform(2, 0, 0, 2, 0, 0);
-    dial.clearRect(0, 0, w, h);
-    const heading = -(visuals.angle || 0), scale2 = w / 2.5;
-    dial.textAlign = "center";
-    dial.fillStyle = "#fff6e1";
-    for (let i = 0; i < 24; i++) {
-      const x = w / 2 + around(i * Math.PI / 12 - heading) * scale2;
-      if (x < 6 || x > w - 6) continue;
-      if (i % 3 === 0) {
-        dial.font = (i % 6 ? "700 10px" : "900 14px") + " system-ui";
-        dial.fillText(points[i / 3], x, 15);
-      } else dial.fillRect(x - 0.75, 7, 1.5, 7);
-    }
-    for (const id of toVisit(p)) {
-      const d = doorstep(id), dx = d.x - interfaceState.walker.x, dz = d.z - interfaceState.walker.z;
-      const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale2;
-      if (x < 8 || x > w - 8) continue;
-      dial.fillStyle = "#ffd23e";
-      dial.font = "900 12px system-ui";
-      dial.fillText("\u25C6", x, 29);
-    }
-    dial.fillStyle = "#ff5a6d";
-    dial.beginPath();
-    dial.moveTo(w / 2 - 5, 0);
-    dial.lineTo(w / 2 + 5, 0);
-    dial.lineTo(w / 2, 6);
-    dial.fill();
-  }
-  function wireMinimap() {
-    $("#minimap").onclick = (e) => {
-      if (!cam) return;
-      if (interfaceState.mode === "walk") return menu("map");
-      const p = runtime.sim.p, b = $("#mapView").getBoundingClientRect();
-      if (!e.clientX && !e.clientY) return overview();
-      cam = frame2(p);
-      const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
-      if (z > 52 || x < -40 && z < -8) {
-        if (!cafeCount(p) && !p.city.built) return overview();
-        const site3 = z > 52 ? -1 : 2;
-        return target(site3 === 2 ? { x: -55, z: -21, site: site3 } : { x, z: Math.max(66, z), site: site3 }, "city");
-      }
-      if (z < -9) return menu("shore", 0);
-      const v = venues.reduce(
-        (a, o) => Math.hypot(o.x - x, o.z - z) < Math.hypot(a.x - x, a.z - z) ? o : a
-      );
-      if (p.shops[v.id]) visit(v.id);
-      else overview();
-    };
-  }
-
-  // src/ui/street.js
-  var reach2 = 52;
-  var fingers = /* @__PURE__ */ new Map();
-  var base = null;
-  function pad() {
-    const el = $("#pad");
-    el.style.left = base ? base.x + "px" : "";
-    el.style.top = base ? base.y + "px" : "";
-    el.style.bottom = base ? "auto" : "";
-    el.classList.toggle("held", !!base);
-    $("#padKnob").style.transform = "translate(" + interfaceState.stick[0] * reach2 + "px," + interfaceState.stick[1] * reach2 + "px)";
-  }
-  function streetRelease() {
-    fingers.clear();
-    base = null;
-    interfaceState.stick = [0, 0];
-    pad();
-  }
-  function streetDown(e) {
-    const at = { x: e.clientX, y: e.clientY };
-    const move2 = !base && at.x < innerWidth * 0.46 && at.y > innerHeight * 0.3;
-    if (move2) base = at;
-    fingers.set(e.pointerId, { ...at, move: move2 });
-    if (move2) pad();
-  }
-  function streetMove(e) {
-    const f = fingers.get(e.pointerId);
-    if (!f) return;
-    if (f.move) {
-      const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach2, Math.hypot(dx, dy));
-      interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
-      pad();
-    } else {
-      visuals.angle -= (e.clientX - f.x) * 62e-4;
-      visuals.tilt = Math.max(0.02, Math.min(0.95, (visuals.tilt ?? 0.3) + (e.clientY - f.y) * 42e-4));
-      visuals.lookedAt = runtime.sim.time;
-      f.x = e.clientX;
-      f.y = e.clientY;
-    }
-  }
-  function streetUp(e) {
-    const f = fingers.get(e.pointerId);
-    fingers.delete(e.pointerId);
-    if (!(f == null ? void 0 : f.move)) return;
-    base = null;
-    interfaceState.stick = [0, 0];
-    pad();
-  }
-  function wireStreet() {
-    html("run", icon("walk") + "Run");
-    html("leave", icon("close") + "Exit");
-    $("#run").onclick = () => {
-      interfaceState.walker.run = !interfaceState.walker.run;
-      drawStreet(runtime.sim);
-    };
-    $("#leave").onclick = () => {
-      const w = interfaceState.walker;
-      if (w.roof) rideLift(w);
-      w.ride = null;
-      if (w.z <= 40.3) return follow2();
-      target({ x: w.x, z: w.z, site: -1 }, "city");
-      interfaceState.zoom = 0.6;
-    };
-    $("#enter").onclick = () => {
-      const { nearby: i, place: place4, roof: roof2, ride: ride3 } = interfaceState.walker;
-      if (ride3) {
-        endRide(interfaceState.walker);
-        drawStreet(runtime.sim);
-      } else if (roof2 || place4 && roofOf(place4) && placeBuilt(runtime.sim.p.city, place4)) {
-        rideLift(interfaceState.walker);
-        visuals.angle = interfaceState.walker.angle + Math.PI;
-        visuals.reach = void 0;
-        drawStreet(runtime.sim);
-      } else if (place4) menu("city", void 0, void 0, "place-" + place4);
-      else if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
-    };
-  }
-  var curb = 39.3;
-  var told = -99;
-  function crossing(sim) {
-    const { player } = sim;
-    if (interfaceState.mode !== "follow" || sim.highlight || player.z < curb) {
-      if (interfaceState.mode !== "follow") sim.crossing = false;
-      return;
-    }
-    if (!(sim.stick[1] > 0.35) && !sim.crossing) return;
-    sim.crossing = false;
-    if (strollOpen(sim.p)) return stroll({ x: player.x, z: 40.8 });
-    if (sim.time - told < 8) return;
-    told = sim.time;
-    notify("Appoint your first caf\xE9 CEO to open the town");
-  }
-  function drawStreet(sim) {
-    crossing(sim);
-    const on = interfaceState.mode === "walk";
-    if ($("#street").hidden === on) {
-      $("#street").hidden = !on;
-      document.body.classList.toggle("street", on);
-      streetRelease();
-    }
-    if (!on) return;
-    const w = interfaceState.walker, left = toVisit(sim.p).length;
-    text("streetTask", left ? "Places to visit \xB7 " + left : "All places visited today");
-    $("#run").classList.toggle("hot", !!w.run);
-    $("#run").setAttribute("aria-pressed", !!w.run);
-    const { place: place4, nearby: near3 } = w, open = place4 && placeBuilt(sim.p.city, place4);
-    $("#enter").hidden = !w.ride && !place4 && near3 < 0;
-    $("#run").hidden = $("#pad").hidden = !!w.ride;
-    if (w.ride) html("enter", icon("next") + "Arrive now");
-    else if (w.roof) html("enter", icon("next") + "Lift down");
-    else if (open && roofOf(place4)) html("enter", icon("open") + "Lift up to " + places[place4].title);
-    else if (place4)
-      html("enter", icon(open ? "open" : "plot") + (open ? "" : "Plot \xB7 ") + places[place4].title);
-    else if (near3 >= 0) html("enter", icon("open") + "Enter " + sightName(near3));
-  }
-  function rideList(p) {
-    return [
-      ["home", "Tawa House"],
-      ...[...p.city.leads.keys()].map((i) => [i, sightName(i)]),
-      ...Object.keys(places).filter((k) => placeBuilt(p.city, k)).map((k) => [k, places[k].title])
-    ];
-  }
-  function ride(id) {
-    if (!beginRide(interfaceState.walker, id)) return notify("You are already there");
-    visuals.reach = void 0;
-    drawStreet(runtime.sim);
-  }
-
-  // src/ui/shore.js
-  function shorePanel(m) {
-    var _a, _b;
-    const { s, p, host } = m;
-    element(
-      host,
-      "small",
-      "",
-      readyCafes(p) + " caf\xE9s at level 3 with servers \xB7 Each one opens more of the beach"
-    );
-    if (s.beach) button(host, "Walk on the beach", m.beachWalk, "wide hot").id = "walkBeach";
-    button(host, "View the beach", () => m.watch("beach"), s.beach ? "" : "wide hot");
-    button(host, "View the lighthouse bay", () => m.watch({ x: 18, z: -28, view: "shore" }));
-    button(host, "View the pool deck", () => m.watch({ x: -25, z: -15, view: "resort" }));
-    copy(
-      host,
-      "Build on the sand, then out over the water. Ropes and buoys mark the free plots. Drag the beach view to look around. All sales go to Collect."
-    );
-    for (const key2 of coastKeys) {
-      const [title2, info, , x, z] = coast[key2], rate3 = resortRates[key2];
-      const earning = rate3 ? " \xB7 " + money(resortIncome(p, key2)) + " every " + rate3.time + "s" : "";
-      if (s[key2]) {
-        const visits2 = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
-        card(
-          host,
-          title2,
-          info + earning + (rate3 ? " \xB7 " + visits2 + " bookings" : ""),
-          "View",
-          () => m.watch({ x, z, view: "resort" }),
-          "plot",
-          true
-        );
-        continue;
-      }
-      const job = project(p, s, key2), q = quote(p, s, key2);
-      const price = job ? balanceDue(s, job) : q.cost;
-      const building3 = restoring(s, key2);
-      const label = building3 ? "Building" : q.lock ? "Locked \xB7 " + missing(upgradeNeeds(p, s, key2)) + " left" : m.free ? "Free" : money(price);
-      const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level2(p))) : "";
-      const b = card(
-        host,
-        title2,
-        info + earning + note,
-        label,
-        () => job ? m.pay(key2) : m.go("item", s.id, null, { key: key2 }),
-        job ? "build" : "lock",
-        !!job
-      );
-      b.disabled = building3;
-      if (!job) b.className += " locked";
-    }
-    if (p.till) button(host, "Collect " + money(p.till), m.collect);
-  }
-
-  // src/ui/training.js
-  function nextLesson(s) {
-    const job = openingStep(s);
-    const hire = recruiting(job.key);
-    const section = job.key === "table" ? "Dining" : job.key === "wash" ? "Interior" : "Kitchen";
-    return { job, section, tab: hire ? "hr" : "build", label: hire ? "HR & skills" : "Build" };
-  }
-  var instructions = [
-    "Your cook will prepare food here.",
-    "You carry cooked food here for the server.",
-    "This is where your first guest will sit.",
-    "A second table lets two guests eat at once.",
-    "Used plates come here after each meal.",
-    "A cook stays at the stove and prepares food automatically.",
-    "Your server brings food to guests and clears their tables."
-  ];
-  function lesson(m, id) {
-    const { s, host } = m;
-    if (s.work) return workList(m);
-    const { job, section, tab: tab2, label } = nextLesson(s);
-    const hire = tab2 === "hr", table3 = job.key === "table";
-    bar(host, "Opening", s.step, openingPlan(s).length);
-    if (tab2 !== id) {
-      copy(host, "Next, open " + label + " to " + job.title.toLowerCase() + ".");
-      button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
-      return;
-    }
-    element(host, "small", "", hire ? "Recruitment" : section);
-    element(host, "h2", "", job.title);
-    copy(host, s.soloOpening ? job.help : instructions[s.step]);
-    const cost = m.free ? "Free" : money(balanceDue(s, job)), seconds = m.free ? 0 : secondsFor(job, level2(m.p), s);
-    const choose = () => {
-      const walk = button(
-        host,
-        icon(hire ? "team" : "build") + (hire ? job.title : s.soloOpening ? "Build counter" : "Walk to grid") + " \xB7 " + cost,
-        () => m.walk(job),
-        "wide hot"
-      );
-      walk.id = "confirmJob";
-      copy(
-        host,
-        "Tap once. Your character walks over and pays automatically." + (seconds ? " Work takes " + seconds + " seconds." : "")
-      );
-    };
-    if (table3) {
-      copy(host, "Tap a dotted table spot to see the cost and build time.");
-      button(host, "Show table positions", m.showTables, "wide hot");
-    } else {
-      if (hire)
-        card(
-          host,
-          job.key === "cook" ? "Cook \xB7 Kitchen" : "Server \xB7 Dining",
-          job.key === "cook" ? "Cooking only" : "Set duties in Team after hiring",
-          cost,
-          null,
-          job.key === "cook" ? "kitchen" : "team",
-          true
-        );
-      choose();
-    }
-  }
-  function workList(m) {
-    const { p, host } = m;
-    for (const s of p.shops) {
-      const task = cleanupJob(s);
-      for (const w of works(s))
-        card(host, venues[s.id].name, workLabel(w), "View site", () => m.visit(s.id), "build", true);
-      if (task)
-        button(host, task.starter ? task.name : "Help clear \xB7 \u221225s", () => m.walk(task), "wide hot");
-    }
-    copy(
-      host,
-      "You can leave the site. Work continues on other plots while you play. Leaving the game pauses all timers."
-    );
-    if (p.shops.length > 1) button(host, "Visit first restaurant", () => m.visit(0));
-    button(host, "Back to game", m.close);
-  }
-  function roleLesson(m) {
-    const { s, host, sh } = m;
-    const worker = sh.workers[0];
-    const stock2 = s.lesson === "stock";
-    element(host, "small", "", stock2 ? "1 / 2   \xB7   Assign a duty" : "2 / 2   \xB7   Change a duty");
-    element(host, "h2", "", worker.name + " \xB7 Server");
-    copy(
-      host,
-      stock2 ? "Tap Stock. Your server will move food from the kitchen to the counter." : "Now tap Service. Your server will deliver food and clear tables. You will stock the counter."
-    );
-    const tabs = element(host, "div", "tabs", "");
-    for (const role of ["Service", "Stock", "Clean", "Break"]) {
-      const active = role === (stock2 ? "Stock" : "Service");
-      const el = button(
-        tabs,
-        role,
-        () => m.role(role),
-        active ? "hot" : s.role === role ? "selected" : ""
-      );
-      el.disabled = !active;
-    }
-    const status = copy(host, "");
-    m.live(() => {
-      status.textContent = "Current duty \xB7 " + s.role + "  /  " + worker.task;
-    });
-    button(host, "Skip lesson", m.skip);
-  }
-
-  // src/ui/guide.js
-  function checklist2(m, s) {
-    var _a;
-    const { host } = m, job = openingStep(s);
-    bar(host, venues[s.id].name + " \xB7 Opening", s.step, openingPlan(s).length);
-    const { label, tab: tab2 } = nextLesson(s);
-    if (((_a = s.work) == null ? void 0 : _a.job.key) === "land" && s.id === 0 && s.soloOpening) {
-      copy(
-        host,
-        "Your first cleanup is free. Tap Finish free on the plot or at the bottom. After that, build the counter."
-      );
-      button(host, "Back to the plot", m.close, "wide hot");
-    } else if (s.work) button(host, "View work in progress", () => m.go("works"), "wide hot");
-    else {
-      copy(
-        host,
-        job.key === "table" ? "Tap a dotted rectangle to choose a table spot." : "Open " + label + " and choose " + job.name.toLowerCase() + ". Your character walks over and pays automatically."
-      );
-      if (job.key === "table") button(host, "Show table positions", m.showTables, "wide hot");
-      else button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
-    }
-    for (let i = 0; i < openingPlan(s).length; i++) {
-      const item = openingStep(s, i), done2 = i < s.step, active = i === s.step;
-      const row3 = element(host, "div", "milestone" + (active ? " now" : ""), "");
-      element(row3, "b", "", done2 ? "\u2713" : i + 1);
-      element(row3, "span", "", item.title);
-      element(row3, "strong", "", done2 ? "Done" : active ? "Next" : "");
-    }
-    copy(
-      host,
-      job.help + (s.soloOpening ? " Guests arrive after you hire the cook." : " Guests arrive after you hire a server.")
-    );
-  }
-  function help(m) {
-    var _a;
-    const { host, sim, p } = m, site3 = plotInProgress(p);
-    if (sim.selected && sim.selected.step === void 0) {
-      const job = sim.selected;
-      card(host, job.title, job.help, "Walk", () => m.walk(job), "build", true);
-      button(host, "Pause this project", m.stop);
-      copy(host, "Select it again in Build or HR & skills to finish paying.");
-    }
-    if (site3) checklist2(m, site3);
-    if (learningService(m.s)) {
-      element(host, "small", "", "Your first three orders");
-      element(host, "h2", "", m.s.selfServed + " of 3 served");
-      copy(
-        host,
-        "Your guests will wait while you learn. Tap the gold action at the bottom to walk to each stop."
-      );
-      copy(
-        host,
-        "Stove \u2192 billing counter \u2192 guest \u2192 Collect \u2192 sink. After three meals, hire Mina in HR & skills."
-      );
-      button(host, "Return to my shift", m.close, "wide hot");
-    }
-    if (learningService(m.s) || (site3 == null ? void 0 : site3.soloOpening) && !site3.id) {
-      copy(
-        host,
-        "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
-      );
-      return;
-    }
-    if ((_a = m.s) == null ? void 0 : _a.lesson) button(host, "Practise assigning duties", () => m.go("team", m.s.id), "wide hot");
-    if (!p.shops.length) {
-      copy(
-        host,
-        "Buy land for \u20B9350. Spend \u20B955 on a counter with stove and sink, \u20B950 on a table and \u20B945 on a cook. Serve three guests to earn your first helper."
-      );
-      button(host, "View first plot", () => m.go("expand"), "wide hot");
-    }
-    element(host, "small", "", "What do I do next?");
-    copy(
-      host,
-      "Tap the bottom task to act on it. A gold outline marks the button to use. Tap Finish free to clear the first plot. Later plots have \u221225s cleanup tasks. The clock sits over the work."
-    );
-    copy(
-      host,
-      "Tap a dotted table spot for the table price and time. Tap a built table to inspect it or upgrade it. In Land view, tap your restaurant for its details."
-    );
-    element(host, "small", "", "Movement");
-    copy(
-      host,
-      "Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. From any other view, tap the gold Back to player button, or drag it to return and walk straight away. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner."
-    );
-    element(host, "small", "", "Your first shift");
-    copy(
-      host,
-      "Tap the arrows or the bottom task. Take food from the stove to the counter. When a guest sits down, pick up the plated order at the counter. Deliver it to the table, tap Collect, then return used plates to the sink."
-    );
-    copy(
-      host,
-      "Rupees \u20B9 here are game money. No real money is used. Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook."
-    );
-    element(host, "small", "", "Growing the team");
-    copy(
-      host,
-      "Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, open the free Manager gift and hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site."
-    );
-    copy(
-      host,
-      "Open Expand for your checklist. Meet the local goals and appoint a CEO to send new sales to your wallet. In City operations, build sites and choose district CEOs to earn shared income. After three caf\xE9 handoffs build West Port. Import spices, then export preserves from the market to unlock new projects."
-    );
-    element(host, "small", "", "Growing profits");
-    copy(
-      host,
-      "New restaurants earn less per dish. Serving orders builds reputation. Tap the multiplier over a VIP to serve them first. Tap again to restore the regular queue. Team also has this switch. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress."
-    );
-    element(host, "small", "", "Tables and facilities");
-    copy(
-      host,
-      "Tap a table to add a seat, up to four. Diners move out during work. Raise the caf\xE9 level for premium refits. Build \u2192 Interior adds walls, corner booths and a paid washroom. Walk to a spill to mop it."
-    );
-    copy(
-      host,
-      "Upgrade two tables and hire HR to recruit promoters. Start another 90-second flyer campaign from Team."
-    );
-    element(host, "small", "", "Beach & lodging");
-    copy(
-      host,
-      "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Day lasts four minutes and night two. Nights bring more guests. Pause lets you skip ahead. Each meal uses one portion of stock. Buy more in Build, under Stock, or let a manager reorder. Timers stop when you leave the game."
-    );
-    button(host, "Back to game", m.close);
-  }
-
-  // src/ui/gifts.js
-  function giftCards(m) {
-    const { p, s, host } = m;
-    element(host, "small", "", "Crew cards \xB7 free gifts");
-    for (const [key2, at, name, detail2] of rewards) {
-      const owned = ownsCard(p, key2), earned = p.orders >= at;
-      if (!owned && !earned) {
-        copy(host, name + " gift in " + (at - p.orders) + " orders");
-        break;
-      }
-      const card2 = element(host, "div", "crew-card " + key2, "");
-      element(
-        card2,
-        "b",
-        "",
-        owned ? key2 === "manager" ? venues[s.id].manager + " \xB7 Manager" : name : name + " gift"
-      );
-      copy(card2, detail2);
-      if (!owned) {
-        button(
-          card2,
-          "Open gift \xB7 " + name,
-          () => {
-            if (!openGift(p, key2)) return;
-            applaud();
-            m.go("hr", s.id);
-          },
-          "hot wide"
-        ).id = "gift-" + key2;
-      } else element(card2, "small", "", key2 === "manager" ? "Recruitment open" : "Active");
-    }
-  }
-
-  // src/ui/stock.js
-  function stockPanel(m) {
-    const { host, p, s, free } = m;
-    if (!stocking(p, s)) {
-      copy(host, "Your first ingredients are free. Stock purchases start after " + stockFrom + " orders.");
-      return;
-    }
-    const have = food(s), room = larder(s) - have;
-    bar(host, "Ingredients", have, larder(s));
-    copy(
-      host,
-      have ? "Every meal uses one portion. Nights sell more, so fill up before dark." : "The pantry is empty. Cooks are buying at the market and work at half speed."
-    );
-    const offer = (title2, detail2, n, id) => {
-      const price = packPrice(p, s, n), ready = n > 0 && (free || p.cash >= price);
-      const el = card(
-        host,
-        title2,
-        detail2,
-        n > 0 ? free ? "Free" : money(price) : "Full",
-        () => {
-          const got = buyStock(p, s, n, free);
-          if (!got) return notify(p.till ? "Collect the till first" : "Serve more guests first");
-          notify(got + " portions delivered");
-          m.go("build", s.id, "Stock");
-        },
-        "stock",
-        ready
-      );
-      el.id = id;
-      if (n < 1) el.disabled = true;
-    };
-    offer("Small order", packs[0] + " portions", Math.min(packs[0], room), "stockSmall");
-    if (room > packs[0])
-      offer(
-        room > packs[1] ? "Bulk order" : "Fill the pantry",
-        Math.min(packs[1], room) + " portions" + (room >= packs[1] ? " \xB7 10% cheaper" : ""),
-        Math.min(packs[1], room),
-        "stockBulk"
-      );
-    if (canReorder(s))
-      button(
-        host,
-        "Automatic reorder \xB7 " + (reorders(s) ? "On" : "Off"),
-        () => {
-          s.reorder = !reorders(s);
-          m.go("build", s.id, "Stock");
-        },
-        reorders(s) ? "wide hot" : "wide"
-      ).id = "reorder";
-    else copy(host, "Hire a manager to reorder ingredients automatically.");
-    const cost = topUpCost(p);
-    if (p.shops.filter((x) => stocking(p, x)).length > 1 && cost) {
-      const all = button(
-        host,
-        "Fill every caf\xE9 \xB7 " + (free ? "Free" : money(cost)),
-        () => {
-          const got = topUp(p, free);
-          if (got) notify(got + " portions delivered to your caf\xE9s");
-          m.go("build", s.id, "Stock");
-        },
-        "wide"
-      );
-      all.id = "stockAll";
-      all.disabled = !free && p.cash < cost;
-    }
-    if (s.stockSpend) element(host, "small", "", "Spent here so far \xB7 " + money(s.stockSpend));
-  }
-
-  // src/ui/business.js
-  function purchase(m, key2, index) {
-    const { p, s, host, free } = m, r = rank(s, key2, index);
-    const q = quote(p, s, key2, index);
-    const job = project(p, s, key2, index), due = job ? balanceDue(s, job) : q.cost;
-    const ready = !q.lock && (free || p.cash >= due);
-    const price = q.lock || (free ? "Free" : (job ? "Walk \xB7 " : "") + money(due));
-    const label = names(
-      key2,
-      r,
-      index,
-      (job == null ? void 0 : job.refit) || ["counter", "kitchen", "style", "wash", "delivery"].includes(key2) && r >= 3
-    ) || (["cook", "manager", "hr"].includes(key2) ? "Hire " + q.label.toLowerCase() : key2 === "skill" ? q.label : (key2 === "table" ? "Table " + (index + 1) : q.label) + " \xB7 " + (key2 === "hire" ? workerCount(p, s) + " on shift" : r ? "Rank " + r : "New"));
-    let detail2 = key2 === "skill" ? "Skill " + (p.skill + 1) + " improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
-    const model2 = materialName(venues[s.id], key2, Math.min(3, r + 1));
-    if (model2 && key2 !== "cook") detail2 = (r === 3 ? "Installed \xB7 " : "Next \xB7 ") + model2 + "<br>" + detail2;
-    if (job == null ? void 0 : job.refit)
-      detail2 = "Premium refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings. The footprint stays the same.";
-    if (key2 === "restroom") detail2 = "Guests pay " + money(fee(s)) + " at the exit washroom.";
-    if (job && !free && secondsFor(job, level2(p), s))
-      detail2 += " \xB7 " + durationText(secondsFor(job, level2(p), s));
-    const needs = q.lock ? upgradeNeeds(p, s, key2, index) : null, locked2 = !!needs && isOpen(s);
-    if (locked2) detail2 += '<br><strong class="needs-note">Needs \xB7 ' + q.lock + "</strong>";
-    const e = card(
-      host,
-      label,
-      detail2,
-      locked2 ? "Locked \xB7 " + missing(needs) + " left" : price,
-      locked2 ? () => m.go("item", s.id, null, { key: key2, index }) : () => m.pay(key2, index),
-      { kitchen: "kitchen", table: "table", training: "hr", hire: "team", skill: "hr", counter: "cash" }[key2] || "build",
-      ready
-    );
-    if (q.lock && !locked2) e.disabled = true;
-    if (locked2) e.className += " locked";
-  }
-  function venuesPicker(m) {
-    picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
-  }
-  function upgrades2(m) {
-    const { host, s, p, tab: tab2, seat: seat3 } = m;
-    venuesPicker(m);
-    element(host, "small", "", "Caf\xE9 level " + cafeLevel(s) + " \xB7 " + s.orders + " orders");
-    copy(
-      host,
-      "Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each."
-    );
-    const pages = element(host, "div", "tabs", "");
-    for (const name of ["Dining", "Kitchen", "Interior", "Stock"])
-      button(pages, name, () => m.page(name), name === tab2 ? "selected" : "");
-    if (tab2 === "Stock") stockPanel(m);
-    else if (tab2 === "Dining") {
-      const design = plan(venues[s.id]);
-      element(host, "small", "", design.name);
-      const grid = element(host, "div", "grid layout", "");
-      design.tables.forEach(([x, z], i) => {
-        const r = s.tables[i];
-        const el = button(
-          grid,
-          icon(r ? "table" : "plus") + (r ? "Table " + (i + 1) : "Add"),
-          () => m.choose(i),
-          r ? "built" : ""
-        );
-        el.setAttribute("aria-label", "Table " + (i + 1));
-        el.style.left = 50 + 5.83 * x + "%";
-        el.style.top = 16 + (z - 2.1) * 9.9 + "%";
-      });
-      button(host, "View tables on the floor", m.showTables, "wide hot");
-      copy(host, "These positions keep the dining aisles clear. Upgraded tables earn more per meal.");
-    } else if (tab2 === "Kitchen") {
-      const grid = element(host, "div", "grid layout", "");
-      for (const key2 of ["kitchen", "counter"])
-        plan(venues[s.id])[key2].forEach(([x, z], n) => {
-          const el = button(
-            grid,
-            icon(n < s[key2] ? key2 === "kitchen" ? "kitchen" : "cash" : "plus") + (key2 === "kitchen" ? "Stove " : "Bill ") + (n + 1),
-            () => m.pay(key2),
-            n < s[key2] ? "built" : n === s[key2] ? "selected" : ""
-          );
-          el.disabled = n !== s[key2];
-          el.style.left = 50 + 6.25 * x + "%";
-          el.style.top = 20 + (z + 6.95) * 12.3 + "%";
-        });
-      copy(
-        host,
-        "Kitchen level " + s.kitchen + " \xB7 " + s.cooks + " cooks \xB7 " + s.ready + " ready. " + (s.refill > 0 ? "Next batch in " + Math.ceil(s.refill) + "s" : servingsLeft(s) + " of " + batchSize(s) + " portions left in this batch.") + " Each staffed stove adds capacity. Every meal uses one portion from the Stock tab."
-      );
-      purchase(m, "kitchen");
-      if (s.kitchen > s.cooks) purchase(m, "cook");
-      purchase(m, "counter");
-      if (dispatchOpen(p, s)) purchase(m, "delivery");
-      button(host, "Watch the kitchen", () => m.watch("kitchen"));
-    } else {
-      purchase(m, "style");
-      purchase(m, "wash");
-      if (!s.restroom) purchase(m, "restroom");
-      else copy(host, "Washroom \xB7 " + (s.wcVisits || 0) + " visits \xB7 " + money(fee(s)) + " per visit");
-      if (s.spill)
-        button(
-          host,
-          "Walk over and mop",
-          () => m.route({ x: venues[s.id].x + s.spill.x, z: venues[s.id].z + s.spill.z })
-        );
-      card(
-        host,
-        "Guest spend",
-        venues[s.id].dish + " before table bonuses",
-        money(orderValue(p, s)),
-        null,
-        "cash"
-      );
-    }
-    const actions = element(host, "div", "row", "");
-    button(actions, "Inspect restaurant", () => m.watch("room"));
-    button(actions, "Walk here", () => m.visit(s.id));
-  }
-  function team(m) {
-    const { p, s, host, sh } = m;
-    venuesPicker(m);
-    if (level2(p) >= 4)
-      button(
-        host,
-        s.vipFirst ? "VIP priority \xB7 On" : "VIP priority \xB7 Off",
-        () => {
-          s.vipFirst = !s.vipFirst;
-          m.go("team", s.id);
-        },
-        s.vipFirst ? "wide hot" : "wide"
-      ).id = "vipPriority";
-    if (s.marketing) {
-      const campaign = button(
-        host,
-        "",
-        () => {
-          if (advertise(p, s, m.free)) m.close();
-        },
-        "wide hot"
-      );
-      campaign.id = "promote";
-      m.live(() => {
-        campaign.textContent = s.campaign > 0 ? "Flyers outside \xB7 " + durationText(s.campaign) : "Advertise for 90s \xB7 " + (m.free ? "Free" : money(campaignPrice(s)));
-        campaign.disabled = s.campaign > 0 || !m.free && p.cash < campaignPrice(s);
-      });
-      copy(host, "Promoters attract more guests. As your wallet grows, walk-in demand slows gradually.");
-    }
-    if (s.server === false) {
-      copy(
-        host,
-        "You are serving this shift. Stock the counter, bring meals to guests and return plates to the sink."
-      );
-      button(host, "Hire a server", () => m.go("hr"), "wide hot");
-    } else if (hasLead(p, s)) {
-      card(
-        host,
-        venues[s.id].manager + " \xB7 Manager",
-        "Assigns service, stocking, dish returns and delivery as demand changes.",
-        "Auto",
-        () => m.watch("office"),
-        "team"
-      );
-      const detail2 = element(host, "p", "", "");
-      m.live(() => detail2.textContent = "Latest assignment \xB7 " + sh.lastOrder);
-      if (keeps(s)) {
-        button(
-          host,
-          "Automatic upgrades \xB7 " + (upkeepOn(s) ? "On" : "Off"),
-          () => {
-            s.upkeep = !upkeepOn(s);
-            m.go("team", s.id);
-          },
-          upkeepOn(s) ? "wide hot" : "wide"
-        ).id = "upkeep";
-        copy(
-          host,
-          "Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your money. Interiors, refits and land stay your choice." + (s.keeperSpend ? " Spent so far \xB7 " + money(s.keeperSpend) + "." : "")
-        );
-      } else bar(host, "Automatic upgrades start at caf\xE9 level " + keeperLevel, cafeLevel(s), keeperLevel);
-    } else {
-      copy(
-        host,
-        "Choose a duty for your server. Service delivers meals and clears tables. Stock moves meals to the counter. Clean returns plates. Break pauses new tasks."
-      );
-      const tasks = element(host, "div", "tabs", "");
-      for (const role of ["Service", "Stock", "Clean", "Break"])
-        button(tasks, role, () => m.role(role), s.role === role ? "selected" : "");
-    }
-    card(
-      host,
-      "Kitchen",
-      s.cooks + " of " + s.kitchen + " stoves staffed",
-      "Watch",
-      () => m.watch("kitchen"),
-      "kitchen"
-    );
-    for (const w of sh.workers) {
-      const el = card(host, w.name, "", "Follow", () => m.watch(w), "team");
-      const label = el.querySelector("p");
-      m.live(() => {
-        label.textContent = w.task + " \xB7 " + w.completed + (w.completed === 1 ? " job" : " jobs");
-      });
-    }
-    button(host, icon("hr") + "Recruit & train", () => m.go("hr"));
-  }
-  function hr(m) {
-    const { p, s, host } = m;
-    venuesPicker(m);
-    copy(host, "Walk to the hiring grid and stand still to recruit one person at a time.");
-    if (s.server === false) {
-      const q = quote(p, s, "server"), job = project(p, s, "server");
-      const amount = job ? balanceDue(s, job) : q.cost;
-      const ready = job && (m.free || p.cash >= amount);
-      bar(host, "Orders you served here", Math.min(s.selfServed, helperOrders), helperOrders);
-      copy(
-        host,
-        "Hire " + crew[s.id * 5] + " to serve and clear tables. You will still stock the counter."
-      );
-      const hire = button(
-        host,
-        "Hire server \xB7 " + (m.free ? "Free" : money(amount)),
-        () => m.pay("server"),
-        "wide hot"
-      );
-      hire.id = "hireServer";
-      hire.disabled = !ready;
-      if (!ready) copy(host, q.lock || "Earn or collect " + money(amount - p.cash) + " more.");
-      if (p.till) button(host, "Collect " + money(p.till), m.collect);
-      button(host, "Return to service", m.close);
-      return;
-    }
-    if (s.cooks < s.kitchen) purchase(m, "cook");
-    giftCards(m);
-    if (!hasLead(p, s)) purchase(m, "manager");
-    if (!hasHR(p, s)) purchase(m, "hr");
-    else {
-      card(
-        host,
-        "HR office \xB7 " + venues[s.id].name,
-        "Hiring and training for " + venues[s.id].manager + "\u2019s team.",
-        workerCount(p, s) + " staff",
-        () => m.watch("office"),
-        "team"
-      );
-    }
-    element(host, "small", "", "Company skill " + p.skill + " of " + skillCourses.length);
-    if (p.skill < skillCourses.length) purchase(m, "skill");
-    else copy(host, "All courses completed");
-    purchase(m, "hire");
-    purchase(m, "training");
-    if (!s.marketing) purchase(m, "marketing");
-    else button(host, "Manage promoters", () => m.go("team", s.id));
-    if (hasHR(p, s))
-      copy(
-        host,
-        "HR places new hires with the local manager. A training rank adds walking speed. Ranks 2 and 4 also raise carrying capacity."
-      );
-  }
-  function expansion(m, index) {
-    const { p, host } = m;
-    const v = venues[index ?? p.shops.length];
-    const places2 = () => {
-      button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
-      if (p.shops.length) {
-        button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
-        button(host, "View city", () => m.watch({ ...office, site: -1, view: "city" })).id = "cityPreview";
-      }
-    };
-    if (!v) {
-      places2();
-      copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
-      button(host, "View property", m.land, "hot wide");
-      return;
-    }
-    const price = landPrice(p, v), lv = level2(p), lock = gate(p, v.id);
-    element(host, "small", "", "Plot 0" + (v.id + 1) + (lock ? " \xB7 Locked" : " \xB7 For sale"));
-    element(host, "h2", "", v.id ? "Discover a new restaurant" : "Your first plot");
-    if (v.id)
-      copy(
-        host,
-        lock ? "Complete this list to unlock the land." : "Everything is done. You can buy this land now."
-      );
-    const b = button(
-      host,
-      lock ? icon("lock") + "Land locked" : "Buy land \xB7 " + (m.free ? "Free" : money(price.land)),
-      () => m.pay("land", v.id),
-      "hot wide"
-    );
-    b.disabled = !!lock;
-    if (lock) b.className = "wide locked";
-    if (v.id) checklist(m, landNeeds(p, v.id), price.land);
-    if (lock && v.id === p.shops.length && !p.shops[v.id - 1].ceo)
-      button(
-        host,
-        "Review CEO handoff",
-        () => m.go("city", void 0, void 0, v.id - 1),
-        "wide hot"
-      ).id = "reviewCEO";
-    element(host, "small", "", "What it costs");
-    card(
-      host,
-      "Land purchase",
-      m.free ? "Clearing skipped" : "Clearing takes " + durationText(secondsFor({ key: "land", id: p.shops.length }, lv)),
-      money(price.land),
-      null,
-      "plot"
-    );
-    card(
-      host,
-      "Opening budget",
-      "One counter with stove and sink, one table and a cook. Serve three orders to unlock a server.",
-      money(price.open),
-      null,
-      "open"
-    );
-    button(host, "Show this plot", () => m.watch({ x: v.x, z: v.z, view: "restaurant" }));
-    element(host, "small", "", "Other places");
-    places2();
-  }
-  function report(m) {
-    const { p, host } = m, lv = level2(p);
-    element(host, "div", "line", "<span>Lifetime sales</span><b>" + money(p.sales) + "</b>");
-    copy(
-      host,
-      p.shops.filter(isOpen).length + " open \xB7 " + p.orders + " orders \xB7 Skill " + p.skill + " \xB7 " + p.shops.reduce((a, s) => a + workerCount(p, s), 0) + " floor staff"
-    );
-    if (p.orders >= 3) button(host, "City operations \xB7 CEOs & trade", () => m.go("city"));
-    if (lv < 30) bar(host, "Next milestone", p.orders, levelOrders[lv]);
-    for (const s of p.shops) {
-      const sh = m.sim.shifts[s.id];
-      card(
-        host,
-        venues[s.id].name,
-        "Reputation " + reputation(s) + "/5 \xB7 " + money(orderValue(p, s)) + " per meal \xB7 " + (s.vipOrders || 0) + " VIPs \xB7 " + sh.guests.filter((g2) => g2.stage === "queue").length + " in line \xB7 " + s.orders + " orders \xB7 " + sh.guests.filter((g2) => g2.stage === "wait").length + " waiting" + (dispatchOpen(p, s) ? " \xB7 " + s.deliveries + " deliveries" : ""),
-        money(s.sales),
-        () => m.visit(s.id),
-        "open"
-      );
-    }
-    button(host, "Next plot", () => m.go("expand"), "wide hot");
-  }
-
-  // src/ui/menus.js
-  var live = [];
-  var tab = "Dining";
-  var seat = 0;
-  var restore = null;
-  var titles = {
-    goals: "Goals",
-    map: "City map",
-    city: "City operations",
-    shore: "Beach & lodging",
-    item: "Site details",
-    works: "Work in progress",
-    help: "Player guide",
-    build: "Restaurant design",
-    team: "On shift",
-    hr: "People & skills",
-    expand: "Expand",
-    progress: "Business report",
-    pause: "Paused",
-    sound: "Sound levels",
-    dev: "Developer tests",
-    bench: "Speed test result",
-    erase: "Erase progress?"
-  };
-  var updatePanel = () => live.forEach((fn) => fn());
-  function close() {
-    live = [];
-    runtime.paused = false;
-    $("#veil").hidden = true;
-    interfaceState.keys = {};
-    interfaceState.stick = [0, 0];
-    $("#joystick").hidden = true;
-    store(runtime);
-  }
-  function follow2() {
-    const { player, grid } = runtime.sim, w = interfaceState.walker;
-    if (w && (interfaceState.mode === "walk" || interfaceState.away) && grid) {
-      const at = grid.closest({ x: Math.max(-37, Math.min(37, w.x)), z: Math.min(40, w.z) });
-      Object.assign(player, { x: at.x, z: at.z, angle: w.angle, path: null });
-    }
-    interfaceState.away = false;
-    interfaceState.mode = "follow";
-    interfaceState.tracked = null;
-    interfaceState.zoom = 1;
-  }
-  function overview() {
-    interfaceState.mode = "land";
-    interfaceState.pan = { x: 0, z: 16 };
-    interfaceState.wideZoom = 1;
-  }
-  function target(pt, mode2 = "inspect") {
-    interfaceState.mode = mode2;
-    interfaceState.tracked = pt;
-    interfaceState.zoom = 1;
-  }
-  function visit(id) {
-    close();
-    follow2();
-    interfaceState.focus = id;
-    if (clearing(runtime.sim.p.shops[id])) {
-      target(venues[id], "survey");
-      return;
-    }
-    routeTo(runtime.sim, spot(venues[id], -2.5, -0.34));
-  }
-  function stroll(from) {
-    if (!strollOpen(runtime.sim.p)) return menu("goals");
-    close();
-    runtime.sim.goal = null;
-    const at = interfaceState.away ? interfaceState.walker : runtime.sim.player;
-    interfaceState.walker = beginStroll(runtime.sim, (from == null ? void 0 : from.z) ? from : { x: at.x, z: at.z, angle: at.angle });
-    interfaceState.away = true;
-    interfaceState.mode = "walk";
-    interfaceState.tracked = null;
-    interfaceState.zoom = 1;
-    notify("Left thumb walks \xB7 Right thumb looks");
-  }
-  function findPlayer() {
-    if (interfaceState.away && interfaceState.mode !== "walk") stroll();
-    else follow2();
-  }
-  function replace(p) {
-    interfaceState.away = false;
-    interfaceState.walker = null;
-    runtime.restart(p);
-    interfaceState.focus = 0;
-    follow2();
-  }
-  function speedTest(host, name = "City speed test", level4) {
-    return button(
-      host,
-      name,
-      () => {
-        $("#veil").hidden = true;
-        runTest(level4, () => menu(result ? "bench" : "dev"));
-      },
-      "wide"
-    );
-  }
-  function developer(host) {
-    if (!runtime.sandbox) {
-      copy(
-        host,
-        "Try any level, spend freely and run every restaurant. Tests use a temporary copy and leave your original progress intact."
-      );
-      button(
-        host,
-        "Start test mode",
-        () => {
-          store(runtime);
-          restore = runtime.progress;
-          runtime.unlimited = runtime.sandbox = true;
-          replace(JSON.parse(JSON.stringify(restore)));
-          menu("dev");
-        },
-        "wide hot"
-      );
-      speedTest(host).id = "speedTest";
-      return;
-    }
-    button(
-      host,
-      "Master key \xB7 Unlock resort",
-      () => {
-        const estate = sample(30, true);
-        estate.shops.forEach((s) => {
-          s.tables.fill(4);
-          s.orders = Math.max(140, s.orders);
-          s.marketing = 1;
-          s.campaign = 90;
-          s.restroom = 1;
-        });
-        Object.assign(estate.shops[0], Object.fromEntries(coastKeys.map((k) => [k, 1])));
-        estate.cards = ["manager", "host", "chef"];
-        estate.night = !!runtime.progress.night;
-        replace(estate);
-        close();
-        target({ x: 6, z: -23 }, "shore");
-      },
-      "wide hot"
-    ).id = "unlockCoast";
-    button(
-      host,
-      "Explore full city",
-      () => {
-        const p = sample(30, true);
-        for (const s of p.shops) {
-          s.orders = Math.max(140, s.orders);
-          s.ceo = 1 + s.id % 2;
-        }
-        Object.assign(p.city, {
-          built: 6,
-          places: Object.fromEntries(placeKeys.map((k) => [k, 1])),
-          leads: [1, 2, 1, 2, 1, 2],
-          crates: 16,
-          spices: 8,
-          imports: 4,
-          exports: 6
-        });
-        replace(p);
-        close();
-        target({ ...cityCentre(-1), site: -1 }, "city");
-      },
-      "wide hot"
-    ).id = "unlockCity";
-    button(host, "Test beach construction", () => {
-      const estate = sample(30, true);
-      estate.shops.forEach((s) => {
-        s.orders = Math.max(100, s.orders);
-      });
-      replace(estate);
-      menu("shore", 0);
-    });
-    button(host, "Free purchases \xB7 " + (runtime.unlimited ? "On" : "Off"), () => {
-      runtime.unlimited = !runtime.unlimited;
-      menu("dev");
-    });
-    button(host, "Add \u20B9100,000", () => {
-      runtime.progress.cash += 1e5;
-      menu("dev");
-    });
-    const select = element(host, "select", "wide", "");
-    select.setAttribute("aria-label", "Test level");
-    for (let n = 1; n <= 30; n++)
-      select.add(new Option("Level " + n, n, false, n === level2(runtime.progress)));
-    button(host, "Load selected level", () => {
-      replace(sample(+select.value));
-      close();
-    });
-    button(
-      host,
-      "Full team and property",
-      () => {
-        replace(sample(30, true));
-        close();
-        overview();
-      },
-      "wide hot"
-    );
-    button(host, "Start on vacant land", () => {
-      replace(fresh());
-      runtime.unlimited = false;
-      close();
-    });
-    button(host, "Test courier pickup", () => {
-      replace(sample(9));
-      runtime.sim.shifts[0].courier.time = 0.05;
-      close();
-      target(spot(venues[0], 8, -6));
-    });
-    speedTest(host).id = "speedTest";
-    button(host, "Return to normal save", () => {
-      runtime.sandbox = runtime.unlimited = false;
-      replace(restore);
-      restore = null;
-      close();
-    });
-  }
-  function walkToJob(job) {
-    const sim = runtime.sim;
-    const valid = job.key === "clean" ? cleanupJob(sim.p.shops[job.id]) : project(sim.p, sim.p.shops[job.id], job.key, job.index);
-    if ((valid == null ? void 0 : valid.token) !== job.token) return;
-    interfaceState.focus = job.id;
-    close();
-    if (job.key === "clean") target(venues[job.id], "survey");
-    else if (interfaceState.mode !== "follow") follow2();
-    walkToGrid(sim, valid);
-  }
-  function startPlot(id) {
-    const sim = runtime.sim;
-    sim.selected = null;
-    refresh(sim);
-    close();
-    follow2();
-    interfaceState.focus = id;
-    if (clearing(sim.p.shops[id])) target(venues[id], "survey");
-    else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
-    notify(venues[id].name + " \xB7 Land purchased");
-  }
-  function firstPurchase() {
-    const p = runtime.progress;
-    if (!p.shops.length && buy(p, null, "land", 0, runtime.unlimited, runtime.sim.now)) startPlot(0);
-  }
-  function menu(id, focus, section, item) {
-    if (focus !== void 0) interfaceState.focus = focus;
-    if (section) {
-      tab = section;
-      seat = 0;
-    }
-    interfaceState.keys = {};
-    interfaceState.stick = [0, 0];
-    $("#joystick").hidden = true;
-    const sim = runtime.sim, p = sim.p, s = p.shops[interfaceState.focus] || p.shops[0], sh = sim.shifts[(s == null ? void 0 : s.id) ?? 0], v = (sh == null ? void 0 : sh.v) ?? venues[0];
-    if (id === "shore" && !p.shops.length) id = "expand";
-    if (id === "expand" && plotInProgress(p) && item === void 0) id = "help";
-    if (s && !isOpen(s) && s.work && ["build", "team", "hr"].includes(id)) id = "works";
-    const opening2 = s && !isOpen(s) && ["build", "hr", "team"].includes(id);
-    const training = (s == null ? void 0 : s.lesson) && !hasLead(p, s) && id === "team";
-    if (!s && !["help", "pause", "sound", "dev", "bench", "erase", "expand"].includes(id)) id = "expand";
-    const host = $("#content");
-    live = [];
-    host.replaceChildren();
-    $(".panel").scrollTop = 0;
-    text("heading", titles[id]);
-    text(
-      "subtitle",
-      (runtime.sandbox ? "Test \xB7 " : "") + v.name + "  /  " + (runtime.unlimited ? "Free" : money(p.cash))
-    );
-    runtime.paused = opening2 || id !== "team";
-    $("#veil").hidden = false;
-    $("#veil").className = runtime.paused ? "" : "live";
-    $("#veil").classList.toggle("learning", p.orders < 9 && !interfaceState.focus);
-    function pay(key2, i) {
-      var _a;
-      const q = quote(p, s, key2, i);
-      if (q.lock) {
-        notify(q.lock);
-        return;
-      }
-      if (gridKeys.includes(key2)) {
-        const job = project(p, s, key2, i);
-        if (job && !runtime.unlimited && !hasLead(p, s) && p.cash < job.cost - (((_a = s.payments) == null ? void 0 : _a[job.token]) || 0)) {
-          notify(p.till ? "Collect the till first" : "Serve more guests first");
-          return;
-        }
-        if (job) walkToJob(job);
-        return;
-      }
-      if (!buy(p, s, key2, i, runtime.unlimited, sim.now)) {
-        notify("Need " + money(q.cost - p.cash) + " more" + (p.till ? " \xB7 Collect the till" : ""));
-        return;
-      }
-      if (key2 === "land") return startPlot(i);
-      refresh(sim);
-      store(runtime);
-      menu(id, focus, section, item);
-      notify(q.label + " upgraded");
-    }
-    const tools = {
-      walk: walkToJob,
-      route: (pt) => {
-        close();
-        follow2();
-        routeTo(sim, pt);
-      },
-      showTables: () => {
-        close();
-        interfaceState.focus = s.id;
-        target(spot(v, 0, 5), "dining");
-      },
-      stroll,
-      collect: () => {
-        collect(sim);
-        close();
-      },
-      close,
-      stop: () => {
-        sim.selected = null;
-        sim.goal = null;
-        close();
-      },
-      host,
-      s,
-      p,
-      sim,
-      sh,
-      tab,
-      seat,
-      pay,
-      free: runtime.unlimited,
-      live: (fn) => live.push(fn),
-      go: (key2, focus2, section2, item2) => menu(key2, focus2, section2, item2),
-      page: (name) => {
-        tab = name;
-        menu(id);
-      },
-      choose: (i) => menu("item", s.id, null, { key: "table", index: i }),
-      select: (i) => menu(id, i),
-      land: () => {
-        close();
-        overview();
-      },
-      visit,
-      skip: () => {
-        delete s.lesson;
-        s.role = "Service";
-        close();
-      },
-      role: (r) => {
-        if (!hasLead(p, s)) s.role = r;
-        if (training) {
-          if (r === "Stock") s.lesson = "service";
-          if (r === "Service") {
-            delete s.lesson;
-            close();
-            notify("Service assigned \xB7 Stock the counter");
-            return;
-          }
-          store(runtime);
-        }
-        menu("team");
-      },
-      beachWalk: () => {
-        close();
-        follow2();
-        routeTo(runtime.sim, { x: 0, z: -13.6 });
-      },
-      watch: (what) => {
-        close();
-        if (what === "beach") target({ x: 6, z: -23 }, "shore");
-        else if (what === "room") target(spot(v, 0, 0), "restaurant");
-        else if (what === "plot") target(spot(venues[p.shops.length], 0, 0), "restaurant");
-        else if (what === "office") target(spot(v, -8, -6.46));
-        else if (what === "kitchen") target(firstAt(v, "kitchen"), "kitchen");
-        else if (what == null ? void 0 : what.view) target(what, what.view);
-        else target(what, "worker");
-      }
-    };
-    if (id === "city") operations(tools, item);
-    else if (id === "goals") goalsPanel(tools);
-    else if (id === "map") {
-      const sheet2 = element(host, "canvas", "city-map", "");
-      sheet2.setAttribute("role", "img");
-      sheet2.setAttribute("aria-label", "Plan of your caf\xE9s and districts");
-      cityMap(sheet2);
-      copy(
-        host,
-        "The red arrow is you. Gold dots are places you have not visited today. Pale blocks are still for sale."
-      );
-      button(host, "Back to the street", close, "wide hot");
-      if (interfaceState.mode === "walk") {
-        element(host, "h3", "", "Take a rickshaw \xB7 Free");
-        const rides = element(host, "div", "rides", "");
-        for (const [id2, name] of rideList(p))
-          button(rides, name, () => {
-            close();
-            ride(id2);
-          }).id = "ride-" + id2;
-      }
-    } else if (id === "shore") shorePanel(tools);
-    else if (id === "item") itemPanel(tools, item);
-    else if (opening2) lesson(tools, id);
-    else if (training) roleLesson(tools);
-    else if (typeof STORE_BUILD === "undefined" && id === "bench") {
-      drawResult(host);
-      copy(
-        host,
-        "Take a screenshot of this page and send it. Thirty frames a second in every view is a pass."
-      );
-      levels.forEach((l, i) => speedTest(host, "Run again \xB7 " + l.name + " graphics", i));
-      button(host, "Done", close, "wide hot");
-    } else if (id === "works") workList(tools);
-    else if (id === "pause") {
-      button(
-        host,
-        p.night ? "Skip to morning" : "Skip to night",
-        () => {
-          turnSky(p);
-          close();
-        },
-        "wide hot"
-      ).id = "nightMode";
-      if (s && p.orders >= 3) button(host, "City operations", () => menu("city")).id = "openCity";
-      if (s) button(host, "Beach & lodging", () => menu("shore", 0));
-      card(
-        host,
-        "Sound",
-        p.sound ? "On" : "Off",
-        "Change",
-        () => {
-          p.sound = !p.sound;
-          audioOn();
-          menu("pause");
-        },
-        "next"
-      );
-      card(
-        host,
-        "Environment sound",
-        p.sound ? volumes[soundLevel(p)] : "Sound is off",
-        "Change",
-        () => {
-          if (p.sound) p.music = (soundLevel(p) + 2) % 3;
-          else {
-            p.sound = true;
-            if (!soundLevel(p)) p.music = 2;
-          }
-          audioOn();
-          menu("pause");
-        },
-        "next"
-      ).id = "soundLevel";
-      const speed = card(
-        host,
-        "Graphics",
-        "",
-        modes[p.graphics || 0],
-        () => {
-          p.graphics = ((p.graphics || 0) + 1) % modes.length;
-          applyQuality();
-          menu("pause");
-        },
-        "next"
-      );
-      speed.id = "graphics";
-      speed.querySelector("p").textContent = (p.graphics ? "" : "Now " + quality().name + " \xB7 ") + rate() + " frames a second";
-      button(host, "Sound levels", () => menu("sound")).id = "soundMix";
-      button(host, "Player guide", () => menu("help"));
-      if (typeof STORE_BUILD === "undefined")
-        button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
-      if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
-      copy(
-        host,
-        "Tawa Courtyard 0.27 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
-      );
-      button(host, "Resume", close, "wide hot");
-    } else if (id === "sound") {
-      copy(host, "Sounds also fade as you move away from the sea, the caf\xE9s and the roads.");
-      for (const [key2, [name, about]] of Object.entries(sounds)) {
-        const row3 = element(host, "label", "mix");
-        element(row3, "b", "", name);
-        element(row3, "small", "", about);
-        const range = element(row3, "input", "");
-        Object.assign(range, { type: "range", min: 0, max: 100, step: 5, value: soundMix(p, key2) * 100 });
-        range.id = "mix-" + key2;
-        range.setAttribute("aria-label", name);
-        range.oninput = () => {
-          (p.mix ??= {})[key2] = range.value / 100;
-          $("#resetMix").disabled = false;
-          audioOn();
-        };
-      }
-      const reset = button(host, "Reset levels", () => {
-        delete p.mix;
-        menu("sound");
-      });
-      reset.id = "resetMix";
-      reset.disabled = !p.mix;
-      button(host, "Done", () => menu("pause"), "wide hot");
-    } else if (id === "erase") {
-      copy(host, "This permanently clears this property and older local saves on this device.");
-      button(
-        host,
-        "Delete permanently",
-        () => {
-          replace(resetSave());
-          close();
-        },
-        "wide danger"
-      );
-      button(host, "Cancel", close, "wide hot");
-    } else if (typeof STORE_BUILD === "undefined" && id === "dev") developer(host);
-    else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools, item);
-    updatePanel();
-  }
-
-  // src/ui/markers.js
-  var pins = /* @__PURE__ */ new Map();
-  var vec = new T.Vector3();
-  var frame3 = 0;
-  function pin(id, css, point, height, label, action2, aria = label) {
-    vec.set(point.x, height, point.z).project(camera);
-    if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
-    let el = pins.get(id);
-    if (!el) {
-      el = document.createElement(action2 ? "button" : "span");
-      el.className = css;
-      el.dataset.marker = id;
-      $("#markers").append(el);
-      pins.set(id, el);
-    }
-    if (el.className !== css) el.className = css;
-    if (el.textContent !== label) el.textContent = label;
-    if (el.getAttribute("aria-label") !== aria) el.setAttribute("aria-label", aria);
-    el.frame = frame3;
-    if (action2) el.onclick = action2;
-    el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
-  }
-  var locks = /* @__PURE__ */ new Map();
-  function locked(p, s, key2, index) {
-    const id = s.id + key2 + index;
-    if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key2, index).lock);
-    return isOpen(s) && locks.get(id);
-  }
-  function saleSigns(sim) {
-    var _a, _b, _c;
-    const p = sim.p, left = (id, needs) => {
-      if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
-      return locks.get(id);
-    };
-    const sign2 = (id, name, needs, point, before, open) => {
-      const n = left(id, needs);
-      pin(
-        id,
-        "sale-pin" + (n ? " locked" : ""),
-        point,
-        1.2,
-        n ? "\u{1F512} " + name + "\n" + (before ? "After " + before : n + " to do") : name + "\nReady to buy",
-        open,
-        name + (n ? ", locked, " + n + " steps left" : ", ready to buy")
-      );
-    };
-    if (interfaceState.mode === "land" && p.shops.length)
-      for (const v of venues.slice(p.shops.length))
-        sign2(
-          "plot-" + v.id,
-          "Plot " + (v.id + 1),
-          () => landNeeds(p, v.id),
-          v,
-          v.id > p.shops.length && "plot " + v.id,
-          () => menu("expand", void 0, void 0, v.id)
-        );
-    if (interfaceState.mode === "shore" && ((_a = p.shops[0]) == null ? void 0 : _a.beach))
-      for (const key2 of coastKeys) {
-        const s = p.shops[0], [name, , , x, z] = coast[key2];
-        if (s[key2] || !s[coastAfter[key2]] || restoring(s, key2)) continue;
-        sign2(
-          "coast-" + key2,
-          name,
-          () => upgradeNeeds(p, s, key2),
-          { x, z },
-          "",
-          () => menu("item", 0, null, { key: key2 })
-        );
-      }
-    if (interfaceState.mode !== "city") return;
-    const c = p.city;
-    const viewed = (_b = interfaceState.tracked) == null ? void 0 : _b.site;
-    for (const i of /* @__PURE__ */ new Set([c.built, viewed]))
-      if (districts[i] && i >= c.built)
-        sign2(
-          "site-" + i,
-          districts[i].title,
-          () => districtNeeds(p, i),
-          cityCentre(i),
-          "",
-          () => menu("city", void 0, void 0, "site-" + i)
-        );
-    for (const key2 of placeKeys)
-      if (!placeBuilt(c, key2) && ((_c = c.site) == null ? void 0 : _c.key) !== key2 && (key2 === viewed || !placeMissing(c, key2).length))
-        sign2(
-          "place-" + key2,
-          places[key2].title,
-          () => placeNeeds(p, key2),
-          placeAt(key2),
-          "",
-          () => menu("city", void 0, void 0, "place-" + key2)
-        );
-  }
-  function drawMarkers(sim) {
-    var _a;
-    frame3++;
-    if (["land", "city", "shore"].includes(interfaceState.mode) && !sim.highlight) saleSigns(sim);
-    if (interfaceState.mode === "city" && sim.p.city.voyage) {
-      const trip = sim.p.city.voyage;
-      pin(
-        "ship-clock",
-        "work-clock",
-        { x: -55, z: -31 },
-        7.75,
-        trip.type + " \xB7 " + durationText(trip.left)
-      );
-    }
-    const site3 = sim.p.city.site;
-    if (site3 && ["city", "walk"].includes(interfaceState.mode))
-      pin("place-clock", "work-clock", placeAt(site3.key), 6, durationText(site3.until - sim.now));
-    if (interfaceState.mode === "walk" && !interfaceState.walker.roof && !interfaceState.walker.ride)
-      for (const id of toVisit(sim.p)) {
-        const at = doorstep(id);
-        if (Math.hypot(at.x - interfaceState.walker.x, at.z - interfaceState.walker.z) < 90)
-          pin("door-" + id, "work-clock visit", at, 2.4, sightName(id));
-      }
-    for (const sh of sim.shifts) {
-      if (["city", "walk"].includes(interfaceState.mode)) break;
-      const { s, v } = sh, list = works(s);
-      for (const [n, w] of list.entries()) {
-        const land = clearing(s), at = siteFor(w.job).at;
-        const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
-        pin(
-          "work-" + s.id + (n ? "-" + n : ""),
-          "work-clock",
-          atTimer,
-          land ? 1.87 : 2.52,
-          durationText(remaining(w, sim.now)),
-          null
-        );
-        const job = cleanupJob(s);
-        if (job && interfaceState.mode !== "land" && s.id === interfaceState.focus && !sim.highlight)
-          pin(
-            "clear-" + s.id,
-            "clean-pin",
-            siteFor(job).at,
-            0.64,
-            sim.cleaning ? "\u2026" : job.starter ? job.name : "\u221225s",
-            () => walkToJob(job),
-            job.name
-          );
-      }
-      if (s.refill > 0 && interfaceState.mode === "follow" && interfaceState.focus === s.id)
-        pin(
-          "supply-" + s.id,
-          "supply-clock",
-          { x: v.x, z: v.z - 6.54 },
-          2.61,
-          "Prep " + Math.ceil(s.refill) + "s"
-        );
-      if (sim.highlight) continue;
-      if (s.id === interfaceState.focus && interfaceState.mode === "follow" && ((_a = sim.guide) == null ? void 0 : _a.point) && !sim.goal)
-        pin("action", "action-arrow", sim.guide.point, 2.6, "", sim.guide.action, "Walk to next task");
-      if (s.id === interfaceState.focus && !sim.selected && (isOpen(s) || !s.work) && !(learningService(s) && interfaceState.mode === "follow") && ["follow", "dining", "restaurant"].includes(interfaceState.mode)) {
-        for (let i = 0; i < 6; i++) {
-          if (!canPlace(s, i)) continue;
-          const [x, z] = seatAt(v, i);
-          const at = { x: v.x + x, z: v.z + z };
-          if (interfaceState.mode === "follow" && isOpen(s) && Math.hypot(sim.player.x - at.x, sim.player.z - at.z) < 1.24)
-            continue;
-          pin(
-            "add-" + s.id + "-" + i,
-            !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? "add-pin suggest" : "add-pin" + (locked(sim.p, s, "table", i) ? " locked" : ""),
-            at,
-            0.23,
-            "",
-            () => menu("item", s.id, null, { key: "table", index: i }),
-            "Add table " + (i + 1)
-          );
-        }
-        if (isOpen(s) && s.server !== false && sim.p.orders >= stockFrom)
-          for (const key2 of ["kitchen", "counter"]) {
-            const next = plan(v)[key2][s[key2]];
-            if (!next || restoring(s, key2)) continue;
-            pin(
-              "next-" + key2 + s.id,
-              "add-pin station" + (locked(sim.p, s, key2) ? " locked" : ""),
-              { x: v.x + next[0], z: v.z + next[1] },
-              0.23,
-              "",
-              () => menu("item", s.id, null, { key: key2 }),
-              key2 === "kitchen" ? "Next stove" : "Next billing counter"
-            );
-          }
-      }
-      if (!restoring(s, "style") && !restoring(s, "counter") && s.counter && sim.p.till && interfaceState.mode !== "land" && s.id === interfaceState.focus) {
-        pin(
-          "till-" + s.id,
-          "till-pin",
-          { x: v.x + 8, z: v.z - 2.85 },
-          2.04,
-          compact(sim.p.till),
-          () => collect(sim),
-          "Collect shared till " + compact(sim.p.till)
-        );
-      }
-      if (s.campaign > 0 && interfaceState.mode !== "land")
-        pin(
-          "ads-" + s.id,
-          "work-clock",
-          { x: v.x, z: v.z + (s.id < 3 ? -12.5 : 12.5) },
-          2.5,
-          "Flyers " + durationText(s.campaign)
-        );
-      for (const g2 of sh.guests) {
-        if (g2.vip && !["dining", "land"].includes(interfaceState.mode) && !["leave", "washroom"].includes(g2.stage))
-          pin(
-            "vip-" + g2.id,
-            "vip-pin" + (s.vipFirst ? " priority" : ""),
-            g2,
-            g2.sitting ? 2.41 : 2.36,
-            (s.vipFirst ? "\u2605 " : "") + "VIP \xD7" + Number(g2.rate.toFixed(2)),
-            () => {
-              s.vipFirst = !s.vipFirst;
-              notify(s.vipFirst ? "VIP priority enabled" : "Normal queue restored");
-            },
-            "Toggle VIP priority for " + v.name
-          );
-        if (interfaceState.mode !== "land" && g2.paid && sim.time - g2.received < 1.45)
-          pin("pay-" + g2.id, "pay-pin", g2, 2.28 + (sim.time - g2.received) * 0.62, "+\u20B9" + g2.paid);
-      }
-    }
-    for (const [id, el] of pins)
-      if (el.frame !== frame3) {
-        el.remove();
-        pins.delete(id);
-      }
-  }
-
-  // src/ui/completions.js
-  function enqueueCompletion(sim, job, opened2) {
-    (sim.completions ??= []).push({ job, opened: opened2 });
-  }
-  function subject(sim, { job, opened: opened2 }) {
-    const { id, key: key2, index } = job, v = venues[id], shift = sim.shifts[id];
-    const wide = key2 === "land" || key2 === "style";
-    const hire = recruiting(key2);
-    let point = siteFor(job).at;
-    let title2 = job.name + " ready";
-    let detail2 = v.name;
-    if (key2 === "land") {
-      title2 = "Land cleared";
-      detail2 += " \xB7 Ready to build";
-    } else if (key2 === "marketing") {
-      point = { x: v.x + 4.63, z: v.z + 12.33 * wcSide(v) };
-      title2 = "Promoters hired";
-      detail2 += " \xB7 Flyers for 90 seconds";
-    } else if (key2 in coast) {
-      title2 = coast[key2][0] + " ready";
-      detail2 = "Seafront \xB7 Beach & lodging";
-    } else if (job.refit) {
-      title2 = "Premium refit complete";
-      detail2 += " \xB7 +3% base earnings";
-    } else if (key2 === "cook") {
-      point = cookPosition(v, index);
-      title2 = "Cook hired";
-      detail2 += opened2 ? " is open!" : " \xB7 Kitchen";
-    } else if (key2 === "server" || key2 === "hire") {
-      const worker = shift.workers[key2 === "server" ? 0 : index + 1];
-      if (worker) point = worker;
-      title2 = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
-      if (opened2) detail2 += " is open!";
-      else detail2 += " \xB7 Floor team";
-    } else if (key2 === "manager" || key2 === "hr") {
-      point = officePosition(v, key2 === "hr" ? 1 : 0);
-      title2 = key2 === "manager" ? v.manager + " hired" : "HR officer hired";
-      detail2 += key2 === "manager" ? " \xB7 Manager" : " \xB7 Office";
-    } else if (key2 === "table") {
-      const rank2 = shift.s.tables[index];
-      title2 = job.step !== void 0 ? job.name + " ready" : "Table " + (index + 1) + (rank2 > 1 ? " upgraded" : " ready");
-      if (rank2 > 1) detail2 += " \xB7 Rank " + rank2;
-    } else if (key2 === "style") title2 = "Renovation complete";
-    else if (job.step !== void 0) title2 = job.name + " ready";
-    else if (key2 === "wash") title2 = "Wash station upgraded";
-    else if (key2 === "delivery") title2 = "Delivery desk upgraded";
-    return { point, wide, hire, title: title2, detail: detail2, key: key2, opened: opened2 };
-  }
-  var ease = (t) => t * t * (3 - 2 * t);
-  var mix = (a, b, t) => a + (b - a) * t;
-  function travel2(a, b, t) {
-    const u = ease(t);
-    const distance2 = Math.hypot(b.x - a.x, b.z - a.z);
-    const lift2 = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
-    return {
-      x: mix(a.x, b.x, u),
-      z: mix(a.z, b.z, u),
-      radius: mix(a.radius, b.radius, u) + lift2,
-      pitch: mix(a.pitch, b.pitch, u) + lift2 * 4e-3,
-      angle: mix(a.angle, b.angle, u)
-    };
-  }
-  function frameFor(shot, aspect, fov) {
-    const { point, wide, hire, key: key2 } = shot;
-    const span = wide ? Math.max(29, 27.5 / aspect) : hire ? Math.max(7.9, 5.7 / aspect) : Math.max(9.8, 7.3 / aspect);
-    return {
-      x: point.x,
-      z: point.z,
-      radius: span / (2 * Math.tan(fov * Math.PI / 360)),
-      pitch: wide ? 1.03 : key2 === "cook" ? 0.49 : hire ? 0.575 : 0.735,
-      angle: wide ? -0.055 : -0.142
-    };
-  }
-  function dismissCompletion(sim) {
-    if (!sim.highlight) return;
-    sim.highlight = null;
-    sim.upgrade = null;
-    sim.resumeHighlights = sim.time + 0.65;
-  }
-  function completionFrame(sim, normal, previous, aspect, fov, available) {
-    var _a;
-    if (!sim.highlight && ((_a = sim.completions) == null ? void 0 : _a.length) && available && sim.time >= (sim.resumeHighlights || 0)) {
-      const target2 = subject(sim, sim.completions.shift());
-      const from = previous.radius ? previous : normal;
-      const distance2 = Math.hypot(target2.point.x - from.x, target2.point.z - from.z);
-      const duration = 0.58 + Math.min(0.58, distance2 * 0.017);
-      sim.highlight = { ...target2, from, start: sim.time, duration, shown: false };
-    }
-    const shot = sim.highlight;
-    if (!shot) return null;
-    const to = frameFor(shot, aspect, fov), age = sim.time - shot.start;
-    if (age < shot.duration) return travel2(shot.from, to, age / shot.duration);
-    shot.shown = true;
-    const back = age - shot.duration - 1.75;
-    if (back <= 0) return to;
-    if (!shot.returning && sim.completions.length) {
-      sim.highlight = null;
-      return to;
-    }
-    shot.returning = true;
-    if (back < shot.duration) return travel2(to, normal, back / shot.duration);
-    sim.highlight = null;
-    return normal;
-  }
-
   // src/art/urban.js
   var white3 = 16447983;
   var blue = 1407915;
@@ -8733,7 +6784,7 @@
       for (let r = -1; r <= 1; r++)
         oval(p, [sun2, 6929476, red][(k + i + 3) % 3], k * 0.43, 0.92, 3.38 + r * 0.32, 0.15, 0.14);
   }
-  function seat2(p, x, z, dir) {
+  function seat(p, x, z, dir) {
     box(p, navy2, x, 0.45, z, 0.68, 0.19, 0.64);
     box(p, navy2, x, 0.86, z - dir * 0.32, 0.68, 0.91, 0.15);
     cyl(p, steel, x, 0.21, z, 0.09, 0.42);
@@ -8764,13 +6815,13 @@
         box(u, steel, 0, 1, 0.25, 0.09, 0.32, 0.11);
         box(u, navy2, 0, 0.863, -0.24, 0.78, 0.04, 0.26);
         cyl(u, red, 0.89, 0.967, 0.23, 0.105, 0.24);
-        seat2(u, 0, -1, 1);
+        seat(u, 0, -1, 1);
         actors.push([x, z - 1]);
       }
     box(p, 1406312, 3.28, 0.13, 2.87, 5.68, 0.03, 4.1);
     oval(p, 15976584, 3.27, 0.97, 2.85, 2.16, 0.13, 0.87);
     for (const x of [2, 3.3, 4.6]) {
-      for (const k of [-1, 1]) seat2(p, x, 2.85 + 1.16 * k, -k);
+      for (const k of [-1, 1]) seat(p, x, 2.85 + 1.16 * k, -k);
       cyl(p, navy2, x, 0.51, 2.85, 0.085, 0.94);
       box(p, white3, x, 1.12, 2.85, 0.44, 0.04, 0.56).rotation.y = 0.21;
     }
@@ -9484,8 +7535,8 @@
     return g2;
   }
   var half3 = (x) => x === centre.x ? boulevard : street;
-  function zebra(p, x, z, along, width) {
-    const n = Math.floor(width / 1.3);
+  function zebra(p, x, z, along, width2) {
+    const n = Math.floor(width2 / 1.3);
     for (let i = 0; i < n; i++) {
       const u = (i - (n - 1) / 2) * 1.3;
       box(
@@ -9628,7 +7679,7 @@
     box(p, 9071178, x, 0.02, z, 1.2, 0.03, 1.2);
     plant(p, x, z, n);
   }
-  function pad2(p, b, ground2) {
+  function pad(p, b, ground2) {
     const made2 = [
       slab(p, kerb, outline(b), -0.09, 0.075),
       slab(p, paving, outline(b, 0.28), -0.09, 0.09),
@@ -10132,7 +8183,7 @@
   function drawBlock(p, b, key2, state) {
     var _a, _b, _c;
     const g2 = group(town, b.x, 0, b.z), flat = group(g2, -b.x, 0, -b.z), open = state === "open";
-    const free = pad2(flat, b, open ? ground[key2] ?? 15461350 : 9165903);
+    const free = pad(flat, b, open ? ground[key2] ?? 15461350 : 9165903);
     if (open) (landmarks[key2] || draw[key2])(g2);
     else if (state === "works") works2(g2);
     else
@@ -10212,13 +8263,13 @@
     setBlock("belt", [], belt());
     const splash = water(town);
     movers = [
-      ride2(town),
+      ride(town),
       ...walkers(town),
       ...cars(town),
       (t, dt, c) => splash(t, placeBuilt(c, "fountain") && near2(centre.x, centre.z, 80))
     ];
   }
-  function ride2(root) {
+  function ride(root) {
     const { g: g2, axles, radius, detail: detail2 } = vehicle(root, rickshawIndex);
     detail2(true);
     return () => {
@@ -11421,22 +9472,22 @@
     return (t, r, work) => {
       const key2 = work.job.key, plumbing = key2 === "wash";
       const lift2 = key2 === "table" || key2 === "restroom" || key2 in coast || key2 === "style" || work.job.step !== void 0 || ["kitchen", "counter"].includes(key2) ? 0 : 1.13;
-      const height = lift2 + 0.18 + 0.176 * Math.floor(r * 6);
+      const height2 = lift2 + 0.18 + 0.176 * Math.floor(r * 6);
       stack.forEach((o, n) => {
         o.visible = n < 1 + r * 6;
         o.position.y = lift2 + 0.112 + n * 0.176;
       });
       pipe.visible = plumbing;
       hammer.visible = !plumbing;
-      pipe.position.y = height;
+      pipe.position.y = height2;
       pipe.rotation.y = t * 5.6;
-      hammer.position.set(0.66, height + 0.158, 0);
+      hammer.position.set(0.66, height2 + 0.158, 0);
       hammer.rotation.z = 0.86 + 0.55 * Math.sin(6.6 * t);
       sparks.forEach((o, i) => {
         const f = (t * 1.05 + i / 7) % 1;
         o.position.set(
           Math.cos(17 * i) * f * 0.8,
-          height + f * (1 - f) * 2.6,
+          height2 + f * (1 - f) * 2.6,
           Math.sin(17 * i) * f * 0.82
         );
         o.scale.setScalar((1 - f) * 0.091);
@@ -11465,7 +9516,7 @@
   }
 
   // src/art/floors.js
-  var hex2 = (n) => "#" + n.toString(16).padStart(6, "0");
+  var hex = (n) => "#" + n.toString(16).padStart(6, "0");
   function decal(p, mat, x, z, w, d, h = 6e-3) {
     shape(p, geo.p, mat, x, h, z, w, d, 1).rotation.x = -Math.PI / 2;
   }
@@ -11528,7 +9579,7 @@
     c.globalAlpha = 1;
   }
   function floor(v, s) {
-    const r = s.style, base2 = hex2(v.ink), accent = hex2(v.accent);
+    const r = s.style, base2 = hex(v.ink), accent = hex(v.accent);
     return surface("hall" + v.id + r, 1024, 1024, (c, w, h) => {
       c.fillStyle = "#b9a384";
       c.fillRect(0, 0, w, h);
@@ -11624,19 +9675,19 @@
             ])
               polygon(c, X, Y, a, 6, col);
           } else {
-            const width = [227, 202, 231, 200, 311, 200][v.id], height = v.id === 4 ? 227 : 260;
+            const width2 = [227, 202, 231, 200, 311, 200][v.id], height2 = v.id === 4 ? 227 : 260;
             for (const [d, col] of [
               [0, base2],
               [6, "#f5ba61"],
               [13, r === 3 ? base2 : accent]
             ]) {
               c.fillStyle = col;
-              c.fillRect(X - width / 2 + d, Y - height / 2 + d, width - d * 2, height - d * 2);
+              c.fillRect(X - width2 / 2 + d, Y - height2 / 2 + d, width2 - d * 2, height2 - d * 2);
             }
             if (r === 3)
               for (const a of [-1, 1])
                 for (const b of [-1, 1])
-                  polygon(c, X + a * (width / 2 - 26), Y + b * (height / 2 - 26), 10, 4, "#edc587");
+                  polygon(c, X + a * (width2 / 2 - 26), Y + b * (height2 / 2 - 26), 10, 4, "#edc587");
           }
         }
       finish3(c, w, h);
@@ -11652,7 +9703,7 @@
           c.fillStyle = (x + y) % 64 ? "#dcd8c9" : "#eee8db";
           c.fillRect(x, y, 31, 31);
         }
-      c.fillStyle = hex2(v.ink);
+      c.fillStyle = hex(v.ink);
       c.fillRect(0, 165, w, 19);
       c.fillStyle = "#e5b76d";
       c.fillRect(0, 171, w, 3);
@@ -11733,7 +9784,7 @@
     }
     return { root, arrow, map };
   }
-  function paint2(map, job, label, fraction) {
+  function paint(map, job, label, fraction) {
     const c = map.image.getContext("2d");
     c.clearRect(0, 0, 384, 288);
     for (const [offset, fill2] of [
@@ -11773,7 +9824,7 @@
     const label = sim.unlimited ? "FREE" : "\u20B9" + due;
     const stamp = job.id + "-" + job.token + "-" + label;
     if (marker.stamp !== stamp) {
-      paint2(map, job, label, 1 - due / job.cost);
+      paint(map, job, label, 1 - due / job.cost);
       marker.stamp = stamp;
     }
     root.visible = true;
@@ -12047,8 +10098,8 @@
   // src/art/ambience.js
   var canvas = document.createElement("canvas");
   canvas.width = canvas.height = 128;
-  var ctx2 = canvas.getContext("2d");
-  var g = ctx2.createRadialGradient(64, 64, 0, 64, 64, 64);
+  var ctx = canvas.getContext("2d");
+  var g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
   for (const [stop, a] of [
     [0, 1],
     [0.24, 0.74],
@@ -12056,8 +10107,8 @@
     [1, 0]
   ])
     g.addColorStop(stop, "rgba(255,255,255," + a + ")");
-  ctx2.fillStyle = g;
-  ctx2.fillRect(0, 0, 128, 128);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 128, 128);
   var glow2 = {
     map: new T.CanvasTexture(canvas),
     color: 16755790,
@@ -12270,7 +10321,7 @@
   // src/art/frontage.js
   function marque(p, v, r) {
     const m = surface("logo" + v.id + r, 1024, 202, (c, w2, h) => {
-      c.fillStyle = hex2(v.ink);
+      c.fillStyle = hex(v.ink);
       c.fillRect(0, 0, w2, h);
       c.fillStyle = "#fff0c8";
       c.textAlign = "center";
@@ -13085,6 +11136,2044 @@
     renderer.render(scene, camera);
   }
 
+  // src/ui/share.js
+  var width = 1080;
+  var height = 1350;
+  var band = 210;
+  var plural = (n, one) => n.toLocaleString("en-US") + " " + one + (n === 1 ? "" : "s");
+  function caption(p) {
+    const cafes = stats.cafes(p), districts2 = stats.districts(p);
+    return {
+      title: ranks[cityRank(p) - 1][0],
+      detail: [
+        cafes ? plural(cafes, "caf\xE9") : venues[0].name,
+        ...districts2 ? [plural(districts2, "district")] : [],
+        plural(p.orders, "meal") + " served"
+      ].join(" \xB7 ")
+    };
+  }
+  var message = (p) => {
+    const { title: title2, detail: detail2 } = caption(p);
+    return "My " + title2 + " in Tawa Courtyard: " + detail2 + ".";
+  };
+  function takePicture() {
+    const { p } = runtime.sim, out = document.createElement("canvas"), c = out.getContext("2d"), from = renderer.domElement;
+    out.width = width;
+    out.height = height;
+    draw2(runtime.sim, 0);
+    const tall = height - band, scale2 = Math.max(width / from.width, tall / from.height), w = width / scale2, h = tall / scale2;
+    c.drawImage(from, (from.width - w) / 2, (from.height - h) / 2, w, h, 0, 0, width, tall);
+    c.fillStyle = "#083746";
+    c.fillRect(0, tall, width, band);
+    c.fillStyle = "#ffbc57";
+    c.fillRect(0, tall, width, 8);
+    const { title: title2, detail: detail2 } = caption(p), line = (words, y, size2, colour, weight = 700) => {
+      c.fillStyle = colour;
+      do
+        c.font = weight + " " + size2 + "px system-ui, sans-serif";
+      while (c.measureText(words).width > width - 96 && --size2 > 20);
+      c.fillText(words, 48, y);
+    };
+    line(title2, tall + 84, 60, "#ffffff", 800);
+    line(detail2, tall + 134, 36, "#d6ece8", 500);
+    line("Tawa Courtyard", tall + 180, 30, "#ffbc57");
+    return out;
+  }
+  var file = "tawa-courtyard.jpg";
+  async function sharePicture(picture, words) {
+    var _a;
+    notify("Opening the share menu");
+    const url = picture.toDataURL("image/jpeg", 0.9);
+    if (window.TawaShare) {
+      if (!window.TawaShare.picture(url.slice(url.indexOf(",") + 1), words))
+        notify("The picture could not be shared");
+      return;
+    }
+    const blob = await new Promise((done2) => picture.toBlob(done2, "image/jpeg", 0.9));
+    const files = [new File([blob], file, { type: "image/jpeg" })];
+    if ((_a = navigator.canShare) == null ? void 0 : _a.call(navigator, { files })) {
+      try {
+        await navigator.share({ files, text: words });
+        return;
+      } catch (e) {
+        if (e.name === "AbortError") return;
+      }
+    }
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = file;
+    link.click();
+    notify("Picture saved");
+  }
+  function sharePanel(host) {
+    const { p } = runtime.sim, picture = takePicture(), img = element(host, "img", "postcard", "");
+    img.id = "postcard";
+    img.alt = message(p);
+    img.src = picture.toDataURL("image/jpeg", 0.85);
+    button(host, "Share picture", () => sharePicture(picture, message(p)), "wide hot").id = "sendPicture";
+    copy(
+      host,
+      interfaceState.mode === "follow" ? "The picture shows your current view. Close this and tap Land for the whole property." : "The picture shows your current view."
+    );
+  }
+
+  // src/ui/minimap.js
+  var small = 132;
+  var ctx2;
+  var cam;
+  var size;
+  var dial;
+  var hex2 = (n) => "#" + n.toString(16).padStart(6, "0");
+  function frame2(p) {
+    const grown = cafeCount(p) > 0 || p.city.built > 0;
+    if (interfaceState.mode === "walk") return { x: interfaceState.walker.x, z: interfaceState.walker.z, span: 84, turn: visuals.angle || 0 };
+    if (interfaceState.mode === "city" || grown && interfaceState.mode === "land") return { x: 0, z: 133, span: 356, turn: 0 };
+    if (["shore", "resort"].includes(interfaceState.mode)) return { x: 0, z: 0, span: 92, turn: 0 };
+    return { x: 0, z: 17, span: 84, turn: 0 };
+  }
+  var px = (x) => ((x - cam.x) / cam.span + 0.5) * size;
+  var pz = (z) => ((z - cam.z) / cam.span + 0.5) * size;
+  var len = (n) => n / cam.span * size;
+  function rect(color, x, z, w, d, r = 2) {
+    ctx2.fillStyle = color;
+    ctx2.beginPath();
+    ctx2[ctx2.roundRect ? "roundRect" : "rect"](px(x - w / 2), pz(z - d / 2), len(w), len(d), r);
+    ctx2.fill();
+  }
+  function dot(color, x, z, r, ring2 = "#fff8df") {
+    ctx2.beginPath();
+    ctx2.arc(px(x), pz(z), r, 0, 7);
+    ctx2.fillStyle = color;
+    ctx2.fill();
+    ctx2.lineWidth = 1.6;
+    ctx2.strokeStyle = ring2;
+    ctx2.stroke();
+  }
+  var tints = {
+    office: "#0f8f83",
+    homes: "#ff8a5c",
+    market: "#ffb92e",
+    bank: "#3f6fe0",
+    rail: "#16b8a6",
+    corner: "#ff5d73",
+    rooftop: "#ff9a3c",
+    trucks: "#d95fc4",
+    hotel: "#c98a3a",
+    cinema: "#8a4ff0",
+    park: "#2fa552",
+    maidan: "#6cc23c"
+  };
+  var isBuilt = (p, key2) => {
+    if (key2 === "office") return cafeCount(p) > 0;
+    const i = districts.findIndex((d) => d.ground === key2);
+    return i >= 0 ? p.city.built > i : placeBuilt(p.city, key2);
+  };
+  function paint2(sim, labels) {
+    var _a;
+    const p = sim.p, c = p.city;
+    ctx2.save();
+    ctx2.clearRect(0, 0, size, size);
+    ctx2.translate(size / 2, size / 2);
+    ctx2.rotate(cam.turn);
+    ctx2.translate(-size / 2, -size / 2);
+    rect("#8ed45a", cam.x, cam.z, cam.span * 1.6, cam.span * 1.6, 0);
+    rect("#2cc3e6", 0, -90, 800, 139, 0);
+    rect("#ffdc93", 0, -15, 164, 13, 0);
+    rect("#f3dfb4", 0, 16, 80, 50, 0);
+    rect("#4b5872", -52, 20, 7, 50, 0);
+    rect("#4b5872", 0, highRoad.z, highRoad.reach * 2, 10, 0);
+    rect("#4b5872", 0, (limits.top + limits.bottom) / 2, limits.x * 2, limits.bottom - limits.top, 0);
+    const bay2 = p.shops[0] || {};
+    if (bay2.pier) rect("#d9a066", 11.8, -26, 2.6, 15, 0);
+    if (bay2.boats) rect("#d9a066", -14.5, -23, 2.4, 8, 0);
+    if (bay2.floating) rect("#ffc53d", -1.4, -29, 12, 8, 2);
+    if (bay2.lighthouse) {
+      rect("#8ed45a", 24.4, -32.6, 12, 9, 6);
+      dot("#ff6f59", 24.4, -32.6, 3);
+    }
+    for (const v of venues) {
+      const s = p.shops[v.id];
+      rect(s ? hex2(v.accent) : "#a8c493", v.x, v.z, 22, 19, 3);
+      if (s) rect(hex2(v.ink), v.x, v.z - 6, 22, 7, 3);
+    }
+    rect(c.built > 2 ? "#1f9fe0" : "#bcd9a4", -55, -21, 28, 16, 3);
+    rect(c.built > 5 ? "#8f6bea" : "#a3d67c", airport.x, airport.z, 150, 40, 3);
+    for (const [key2, g2] of Object.entries(grounds))
+      rect(isBuilt(p, key2) ? tints[key2] : "#cfe8b4", g2.x, g2.z, blockSize.w, blockSize.d, 3);
+    const disc = (color, r) => {
+      ctx2.beginPath();
+      ctx2.arc(px(centre.x), pz(centre.z), len(r), 0, 7);
+      ctx2.fillStyle = color;
+      ctx2.fill();
+    };
+    disc("#4b5872", circus.ring);
+    disc(placeBuilt(c, "fountain") ? "#f3dfb4" : "#cfe8b4", circus.island);
+    if (placeBuilt(c, "fountain")) disc("#22b9e8", 6.5);
+    for (const s of p.shops) {
+      const v = venues[s.id];
+      if (s.work) dot("#ff7a2f", v.x + 7, v.z + 5, 3.4);
+      if ((_a = sim.shifts[s.id]) == null ? void 0 : _a.guests.some((g2) => g2.vip && !["leave", "washroom"].includes(g2.stage)))
+        dot("#b43bd6", v.x - 7, v.z + 5, 3.4);
+    }
+    const walk = interfaceState.mode === "walk";
+    if (walk)
+      for (const id of toVisit(p)) {
+        const at = doorstep(id);
+        dot("#ffd23e", at.x, at.z, 4.6, "#7b3d00");
+      }
+    if (labels) {
+      ctx2.font = "800 10px system-ui";
+      ctx2.textAlign = "center";
+      ctx2.lineWidth = 3;
+      ctx2.strokeStyle = "#073442";
+      ctx2.fillStyle = "#fff6e1";
+      const named = [
+        // The cafés are too close together for a name each.
+        ["Your caf\xE9s", 0, 22],
+        ...districts.map((d) => [d.title, d.x, d.z + 1]),
+        ...placeKeys.map((key2) => [
+          places[key2].title,
+          (grounds[key2] || centre).x,
+          (grounds[key2] || centre).z + 1
+        ])
+      ];
+      for (const [name, x, z] of named) {
+        ctx2.strokeText(name, px(x), pz(z));
+        ctx2.fillText(name, px(x), pz(z));
+      }
+    }
+    if (interfaceState.mode !== "follow" && !walk) {
+      const r = len(Math.min(visuals.radius * 0.42, 60));
+      ctx2.strokeStyle = "#ffffffd9";
+      ctx2.lineWidth = 1.5;
+      ctx2.strokeRect(px(visuals.cameraTarget.x) - r / 2, pz(visuals.cameraTarget.y) - r / 2, r, r);
+    }
+    const me = walk || interfaceState.away ? interfaceState.walker : sim.player;
+    ctx2.translate(px(me.x), pz(me.z));
+    ctx2.rotate(-me.angle);
+    ctx2.beginPath();
+    ctx2.moveTo(0, 8);
+    ctx2.lineTo(5.6, -5);
+    ctx2.lineTo(0, -2.2);
+    ctx2.lineTo(-5.6, -5);
+    ctx2.closePath();
+    ctx2.fillStyle = "#ff3d55";
+    ctx2.fill();
+    ctx2.lineWidth = 1.7;
+    ctx2.strokeStyle = "#fff";
+    ctx2.stroke();
+    ctx2.restore();
+  }
+  function sheet(c, n) {
+    c.width = c.height = n * 2;
+    const context = c.getContext("2d");
+    context.scale(2, 2);
+    return context;
+  }
+  var corner;
+  function drawMinimap(sim) {
+    const el = $("#minimap"), p = sim.p;
+    const show2 = !!p.shops.length && isOpen(p.shops[0]);
+    el.hidden = !show2;
+    if (!show2) return;
+    corner ??= sheet($("#mapView"), small);
+    ctx2 = corner;
+    size = small;
+    cam = frame2(p);
+    paint2(sim, false);
+    if (cycling(p)) skyDial(p);
+    if (interfaceState.mode === "walk") compass(p);
+  }
+  function skyDial(p) {
+    const x = 19, y = size - 19, left = phaseLeft(p) / phaseLength(p);
+    const disc = (color, u, v, r) => {
+      ctx2.beginPath();
+      ctx2.arc(u, v, r, 0, 7);
+      ctx2.fillStyle = color;
+      ctx2.fill();
+    };
+    const sky3 = p.night ? "#152a52" : "#2a93cf";
+    disc(sky3, x, y, 14);
+    ctx2.beginPath();
+    ctx2.arc(x, y, 12, -Math.PI / 2, -Math.PI / 2 + left * 2 * Math.PI);
+    ctx2.lineWidth = 3;
+    ctx2.strokeStyle = p.night ? "#a9c4ff" : "#ffe777";
+    ctx2.stroke();
+    disc(p.night ? "#fff6d6" : "#ffd23e", x, y, 6.5);
+    if (p.night) disc(sky3, x + 3.2, y - 2.2, 5.6);
+  }
+  function cityMap(canvas2) {
+    ctx2 = sheet(canvas2, 400);
+    size = 400;
+    cam = { x: 0, z: 133, span: 356, turn: 0 };
+    paint2(runtime.sim, true);
+  }
+  var points = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+  var around = (a) => Math.atan2(Math.sin(a), Math.cos(a));
+  function compass(p) {
+    const c = $("#compass"), w = c.clientWidth, h = 34;
+    if (!w) return;
+    if (c.width !== w * 2) {
+      c.width = w * 2;
+      c.height = h * 2;
+    }
+    dial = c.getContext("2d");
+    dial.setTransform(2, 0, 0, 2, 0, 0);
+    dial.clearRect(0, 0, w, h);
+    const heading = -(visuals.angle || 0), scale2 = w / 2.5;
+    dial.textAlign = "center";
+    dial.fillStyle = "#fff6e1";
+    for (let i = 0; i < 24; i++) {
+      const x = w / 2 + around(i * Math.PI / 12 - heading) * scale2;
+      if (x < 6 || x > w - 6) continue;
+      if (i % 3 === 0) {
+        dial.font = (i % 6 ? "700 10px" : "900 14px") + " system-ui";
+        dial.fillText(points[i / 3], x, 15);
+      } else dial.fillRect(x - 0.75, 7, 1.5, 7);
+    }
+    for (const id of toVisit(p)) {
+      const d = doorstep(id), dx = d.x - interfaceState.walker.x, dz = d.z - interfaceState.walker.z;
+      const x = w / 2 + around(Math.atan2(dx, -dz) - heading) * scale2;
+      if (x < 8 || x > w - 8) continue;
+      dial.fillStyle = "#ffd23e";
+      dial.font = "900 12px system-ui";
+      dial.fillText("\u25C6", x, 29);
+    }
+    dial.fillStyle = "#ff5a6d";
+    dial.beginPath();
+    dial.moveTo(w / 2 - 5, 0);
+    dial.lineTo(w / 2 + 5, 0);
+    dial.lineTo(w / 2, 6);
+    dial.fill();
+  }
+  function wireMinimap() {
+    $("#minimap").onclick = (e) => {
+      if (!cam) return;
+      if (interfaceState.mode === "walk") return menu("map");
+      const p = runtime.sim.p, b = $("#mapView").getBoundingClientRect();
+      if (!e.clientX && !e.clientY) return overview();
+      cam = frame2(p);
+      const x = ((e.clientX - b.left) / b.width - 0.5) * cam.span + cam.x, z = ((e.clientY - b.top) / b.height - 0.5) * cam.span + cam.z;
+      if (z > 52 || x < -40 && z < -8) {
+        if (!cafeCount(p) && !p.city.built) return overview();
+        const site3 = z > 52 ? -1 : 2;
+        return target(site3 === 2 ? { x: -55, z: -21, site: site3 } : { x, z: Math.max(66, z), site: site3 }, "city");
+      }
+      if (z < -9) return menu("shore", 0);
+      const v = venues.reduce(
+        (a, o) => Math.hypot(o.x - x, o.z - z) < Math.hypot(a.x - x, a.z - z) ? o : a
+      );
+      if (p.shops[v.id]) visit(v.id);
+      else overview();
+    };
+  }
+
+  // src/ui/street.js
+  var reach2 = 52;
+  var fingers = /* @__PURE__ */ new Map();
+  var base = null;
+  function pad2() {
+    const el = $("#pad");
+    el.style.left = base ? base.x + "px" : "";
+    el.style.top = base ? base.y + "px" : "";
+    el.style.bottom = base ? "auto" : "";
+    el.classList.toggle("held", !!base);
+    $("#padKnob").style.transform = "translate(" + interfaceState.stick[0] * reach2 + "px," + interfaceState.stick[1] * reach2 + "px)";
+  }
+  function streetRelease() {
+    fingers.clear();
+    base = null;
+    interfaceState.stick = [0, 0];
+    pad2();
+  }
+  function streetDown(e) {
+    const at = { x: e.clientX, y: e.clientY };
+    const move2 = !base && at.x < innerWidth * 0.46 && at.y > innerHeight * 0.3;
+    if (move2) base = at;
+    fingers.set(e.pointerId, { ...at, move: move2 });
+    if (move2) pad2();
+  }
+  function streetMove(e) {
+    const f = fingers.get(e.pointerId);
+    if (!f) return;
+    if (f.move) {
+      const dx = e.clientX - base.x, dy = e.clientY - base.y, d = Math.max(reach2, Math.hypot(dx, dy));
+      interfaceState.stick = Math.hypot(dx, dy) < 7 ? [0, 0] : [dx / d, dy / d];
+      pad2();
+    } else {
+      visuals.angle -= (e.clientX - f.x) * 62e-4;
+      visuals.tilt = Math.max(0.02, Math.min(0.95, (visuals.tilt ?? 0.3) + (e.clientY - f.y) * 42e-4));
+      visuals.lookedAt = runtime.sim.time;
+      f.x = e.clientX;
+      f.y = e.clientY;
+    }
+  }
+  function streetUp(e) {
+    const f = fingers.get(e.pointerId);
+    fingers.delete(e.pointerId);
+    if (!(f == null ? void 0 : f.move)) return;
+    base = null;
+    interfaceState.stick = [0, 0];
+    pad2();
+  }
+  function wireStreet() {
+    html("run", icon("walk") + "Run");
+    html("leave", icon("close") + "Exit");
+    $("#run").onclick = () => {
+      interfaceState.walker.run = !interfaceState.walker.run;
+      drawStreet(runtime.sim);
+    };
+    $("#leave").onclick = () => {
+      const w = interfaceState.walker;
+      if (w.roof) rideLift(w);
+      w.ride = null;
+      if (w.z <= 40.3) return follow2();
+      target({ x: w.x, z: w.z, site: -1 }, "city");
+      interfaceState.zoom = 0.6;
+    };
+    $("#enter").onclick = () => {
+      const { nearby: i, place: place4, roof: roof2, ride: ride3 } = interfaceState.walker;
+      if (ride3) {
+        endRide(interfaceState.walker);
+        drawStreet(runtime.sim);
+      } else if (roof2 || place4 && roofOf(place4) && placeBuilt(runtime.sim.p.city, place4)) {
+        rideLift(interfaceState.walker);
+        visuals.angle = interfaceState.walker.angle + Math.PI;
+        visuals.reach = void 0;
+        drawStreet(runtime.sim);
+      } else if (place4) menu("city", void 0, void 0, "place-" + place4);
+      else if (i >= 0) menu("city", void 0, void 0, i === 2 ? "trade" : 6 + i);
+    };
+  }
+  var curb = 39.3;
+  var told = -99;
+  function crossing(sim) {
+    const { player } = sim;
+    if (interfaceState.mode !== "follow" || sim.highlight || player.z < curb) {
+      if (interfaceState.mode !== "follow") sim.crossing = false;
+      return;
+    }
+    if (!(sim.stick[1] > 0.35) && !sim.crossing) return;
+    sim.crossing = false;
+    if (strollOpen(sim.p)) return stroll({ x: player.x, z: 40.8 });
+    if (sim.time - told < 8) return;
+    told = sim.time;
+    notify("Appoint your first caf\xE9 CEO to open the town");
+  }
+  function drawStreet(sim) {
+    crossing(sim);
+    const on = interfaceState.mode === "walk";
+    if ($("#street").hidden === on) {
+      $("#street").hidden = !on;
+      document.body.classList.toggle("street", on);
+      streetRelease();
+    }
+    if (!on) return;
+    const w = interfaceState.walker, left = toVisit(sim.p).length;
+    text("streetTask", left ? "Places to visit \xB7 " + left : "All places visited today");
+    $("#run").classList.toggle("hot", !!w.run);
+    $("#run").setAttribute("aria-pressed", !!w.run);
+    const { place: place4, nearby: near3 } = w, open = place4 && placeBuilt(sim.p.city, place4);
+    $("#enter").hidden = !w.ride && !place4 && near3 < 0;
+    $("#run").hidden = $("#pad").hidden = !!w.ride;
+    if (w.ride) html("enter", icon("next") + "Arrive now");
+    else if (w.roof) html("enter", icon("next") + "Lift down");
+    else if (open && roofOf(place4)) html("enter", icon("open") + "Lift up to " + places[place4].title);
+    else if (place4)
+      html("enter", icon(open ? "open" : "plot") + (open ? "" : "Plot \xB7 ") + places[place4].title);
+    else if (near3 >= 0) html("enter", icon("open") + "Enter " + sightName(near3));
+  }
+  function rideList(p) {
+    return [
+      ["home", "Tawa House"],
+      ...[...p.city.leads.keys()].map((i) => [i, sightName(i)]),
+      ...Object.keys(places).filter((k) => placeBuilt(p.city, k)).map((k) => [k, places[k].title])
+    ];
+  }
+  function ride2(id) {
+    if (!beginRide(interfaceState.walker, id)) return notify("You are already there");
+    visuals.reach = void 0;
+    drawStreet(runtime.sim);
+  }
+
+  // src/ui/shore.js
+  function shorePanel(m) {
+    var _a, _b;
+    const { s, p, host } = m;
+    element(
+      host,
+      "small",
+      "",
+      readyCafes(p) + " caf\xE9s at level 3 with servers \xB7 Each one opens more of the beach"
+    );
+    if (s.beach) button(host, "Walk on the beach", m.beachWalk, "wide hot").id = "walkBeach";
+    button(host, "View the beach", () => m.watch("beach"), s.beach ? "" : "wide hot");
+    button(host, "View the lighthouse bay", () => m.watch({ x: 18, z: -28, view: "shore" }));
+    button(host, "View the pool deck", () => m.watch({ x: -25, z: -15, view: "resort" }));
+    copy(
+      host,
+      "Build on the sand, then out over the water. Ropes and buoys mark the free plots. Drag the beach view to look around. All sales go to Collect."
+    );
+    for (const key2 of coastKeys) {
+      const [title2, info, , x, z] = coast[key2], rate3 = resortRates[key2];
+      const earning = rate3 ? " \xB7 " + money(resortIncome(p, key2)) + " every " + rate3.time + "s" : "";
+      if (s[key2]) {
+        const visits2 = ((_b = (_a = s.bookings) == null ? void 0 : _a[key2]) == null ? void 0 : _b.visits) || 0;
+        card(
+          host,
+          title2,
+          info + earning + (rate3 ? " \xB7 " + visits2 + " bookings" : ""),
+          "View",
+          () => m.watch({ x, z, view: "resort" }),
+          "plot",
+          true
+        );
+        continue;
+      }
+      const job = project(p, s, key2), q = quote(p, s, key2);
+      const price = job ? balanceDue(s, job) : q.cost;
+      const building3 = restoring(s, key2);
+      const label = building3 ? "Building" : q.lock ? "Locked \xB7 " + missing(upgradeNeeds(p, s, key2)) + " left" : m.free ? "Free" : money(price);
+      const note = !m.free && job ? " \xB7 " + durationText(secondsFor(job, level2(p))) : "";
+      const b = card(
+        host,
+        title2,
+        info + earning + note,
+        label,
+        () => job ? m.pay(key2) : m.go("item", s.id, null, { key: key2 }),
+        job ? "build" : "lock",
+        !!job
+      );
+      b.disabled = building3;
+      if (!job) b.className += " locked";
+    }
+    if (p.till) button(host, "Collect " + money(p.till), m.collect);
+  }
+
+  // src/ui/training.js
+  function nextLesson(s) {
+    const job = openingStep(s);
+    const hire = recruiting(job.key);
+    const section = job.key === "table" ? "Dining" : job.key === "wash" ? "Interior" : "Kitchen";
+    return { job, section, tab: hire ? "hr" : "build", label: hire ? "HR & skills" : "Build" };
+  }
+  var instructions = [
+    "Your cook will prepare food here.",
+    "You carry cooked food here for the server.",
+    "This is where your first guest will sit.",
+    "A second table lets two guests eat at once.",
+    "Used plates come here after each meal.",
+    "A cook stays at the stove and prepares food automatically.",
+    "Your server brings food to guests and clears their tables."
+  ];
+  function lesson(m, id) {
+    const { s, host } = m;
+    if (s.work) return workList(m);
+    const { job, section, tab: tab2, label } = nextLesson(s);
+    const hire = tab2 === "hr", table3 = job.key === "table";
+    bar(host, "Opening", s.step, openingPlan(s).length);
+    if (tab2 !== id) {
+      copy(host, "Next, open " + label + " to " + job.title.toLowerCase() + ".");
+      button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
+      return;
+    }
+    element(host, "small", "", hire ? "Recruitment" : section);
+    element(host, "h2", "", job.title);
+    copy(host, s.soloOpening ? job.help : instructions[s.step]);
+    const cost = m.free ? "Free" : money(balanceDue(s, job)), seconds = m.free ? 0 : secondsFor(job, level2(m.p), s);
+    const choose = () => {
+      const walk = button(
+        host,
+        icon(hire ? "team" : "build") + (hire ? job.title : s.soloOpening ? "Build counter" : "Walk to grid") + " \xB7 " + cost,
+        () => m.walk(job),
+        "wide hot"
+      );
+      walk.id = "confirmJob";
+      copy(
+        host,
+        "Tap once. Your character walks over and pays automatically." + (seconds ? " Work takes " + seconds + " seconds." : "")
+      );
+    };
+    if (table3) {
+      copy(host, "Tap a dotted table spot to see the cost and build time.");
+      button(host, "Show table positions", m.showTables, "wide hot");
+    } else {
+      if (hire)
+        card(
+          host,
+          job.key === "cook" ? "Cook \xB7 Kitchen" : "Server \xB7 Dining",
+          job.key === "cook" ? "Cooking only" : "Set duties in Team after hiring",
+          cost,
+          null,
+          job.key === "cook" ? "kitchen" : "team",
+          true
+        );
+      choose();
+    }
+  }
+  function workList(m) {
+    const { p, host } = m;
+    for (const s of p.shops) {
+      const task = cleanupJob(s);
+      for (const w of works(s))
+        card(host, venues[s.id].name, workLabel(w), "View site", () => m.visit(s.id), "build", true);
+      if (task)
+        button(host, task.starter ? task.name : "Help clear \xB7 \u221225s", () => m.walk(task), "wide hot");
+    }
+    copy(
+      host,
+      "You can leave the site. Work continues on other plots while you play. Leaving the game pauses all timers."
+    );
+    if (p.shops.length > 1) button(host, "Visit first restaurant", () => m.visit(0));
+    button(host, "Back to game", m.close);
+  }
+  function roleLesson(m) {
+    const { s, host, sh } = m;
+    const worker = sh.workers[0];
+    const stock2 = s.lesson === "stock";
+    element(host, "small", "", stock2 ? "1 / 2   \xB7   Assign a duty" : "2 / 2   \xB7   Change a duty");
+    element(host, "h2", "", worker.name + " \xB7 Server");
+    copy(
+      host,
+      stock2 ? "Tap Stock. Your server will move food from the kitchen to the counter." : "Now tap Service. Your server will deliver food and clear tables. You will stock the counter."
+    );
+    const tabs = element(host, "div", "tabs", "");
+    for (const role of ["Service", "Stock", "Clean", "Break"]) {
+      const active = role === (stock2 ? "Stock" : "Service");
+      const el = button(
+        tabs,
+        role,
+        () => m.role(role),
+        active ? "hot" : s.role === role ? "selected" : ""
+      );
+      el.disabled = !active;
+    }
+    const status = copy(host, "");
+    m.live(() => {
+      status.textContent = "Current duty \xB7 " + s.role + "  /  " + worker.task;
+    });
+    button(host, "Skip lesson", m.skip);
+  }
+
+  // src/ui/guide.js
+  function checklist2(m, s) {
+    var _a;
+    const { host } = m, job = openingStep(s);
+    bar(host, venues[s.id].name + " \xB7 Opening", s.step, openingPlan(s).length);
+    const { label, tab: tab2 } = nextLesson(s);
+    if (((_a = s.work) == null ? void 0 : _a.job.key) === "land" && s.id === 0 && s.soloOpening) {
+      copy(
+        host,
+        "Your first cleanup is free. Tap Finish free on the plot or at the bottom. After that, build the counter."
+      );
+      button(host, "Back to the plot", m.close, "wide hot");
+    } else if (s.work) button(host, "View work in progress", () => m.go("works"), "wide hot");
+    else {
+      copy(
+        host,
+        job.key === "table" ? "Tap a dotted rectangle to choose a table spot." : "Open " + label + " and choose " + job.name.toLowerCase() + ". Your character walks over and pays automatically."
+      );
+      if (job.key === "table") button(host, "Show table positions", m.showTables, "wide hot");
+      else button(host, "Open " + label, () => m.go(tab2, s.id), "wide hot");
+    }
+    for (let i = 0; i < openingPlan(s).length; i++) {
+      const item = openingStep(s, i), done2 = i < s.step, active = i === s.step;
+      const row3 = element(host, "div", "milestone" + (active ? " now" : ""), "");
+      element(row3, "b", "", done2 ? "\u2713" : i + 1);
+      element(row3, "span", "", item.title);
+      element(row3, "strong", "", done2 ? "Done" : active ? "Next" : "");
+    }
+    copy(
+      host,
+      job.help + (s.soloOpening ? " Guests arrive after you hire the cook." : " Guests arrive after you hire a server.")
+    );
+  }
+  function help(m) {
+    var _a;
+    const { host, sim, p } = m, site3 = plotInProgress(p);
+    if (sim.selected && sim.selected.step === void 0) {
+      const job = sim.selected;
+      card(host, job.title, job.help, "Walk", () => m.walk(job), "build", true);
+      button(host, "Pause this project", m.stop);
+      copy(host, "Select it again in Build or HR & skills to finish paying.");
+    }
+    if (site3) checklist2(m, site3);
+    if (learningService(m.s)) {
+      element(host, "small", "", "Your first three orders");
+      element(host, "h2", "", m.s.selfServed + " of 3 served");
+      copy(
+        host,
+        "Your guests will wait while you learn. Tap the gold action at the bottom to walk to each stop."
+      );
+      copy(
+        host,
+        "Stove \u2192 billing counter \u2192 guest \u2192 Collect \u2192 sink. After three meals, hire Mina in HR & skills."
+      );
+      button(host, "Return to my shift", m.close, "wide hot");
+    }
+    if (learningService(m.s) || (site3 == null ? void 0 : site3.soloOpening) && !site3.id) {
+      copy(
+        host,
+        "To move yourself, tap the floor or drag. Pinch to zoom. Twist two fingers or press Q and E to orbit. Press R to reset the angle. Tap the current task to get back on track."
+      );
+      return;
+    }
+    if ((_a = m.s) == null ? void 0 : _a.lesson) button(host, "Practise assigning duties", () => m.go("team", m.s.id), "wide hot");
+    if (!p.shops.length) {
+      copy(
+        host,
+        "Buy land for \u20B9350. Spend \u20B955 on a counter with stove and sink, \u20B950 on a table and \u20B945 on a cook. Serve three guests to earn your first helper."
+      );
+      button(host, "View first plot", () => m.go("expand"), "wide hot");
+    }
+    element(host, "small", "", "What do I do next?");
+    copy(
+      host,
+      "Tap the bottom task to act on it. A gold outline marks the button to use. Tap Finish free to clear the first plot. Later plots have \u221225s cleanup tasks. The clock sits over the work."
+    );
+    copy(
+      host,
+      "Tap a dotted table spot for the table price and time. Tap a built table to inspect it or upgrade it. In Land view, tap your restaurant for its details."
+    );
+    element(host, "small", "", "Movement");
+    copy(
+      host,
+      "Tap a destination or drag to steer. Pinch to zoom. Land shows the whole property. From any other view, tap the gold Back to player button, or drag it to return and walk straight away. On a keyboard, use WASD or the arrow keys. After a hire or build, the camera shows what changed and returns automatically. Tap the check mark to return sooner."
+    );
+    element(host, "small", "", "Your first shift");
+    copy(
+      host,
+      "Tap the arrows or the bottom task. Take food from the stove to the counter. When a guest sits down, pick up the plated order at the counter. Deliver it to the table, tap Collect, then return used plates to the sink."
+    );
+    copy(
+      host,
+      "Rupees \u20B9 here are game money. No real money is used. Tap Collect to move sales from every restaurant into your wallet. Choose a dotted spot for another table and stand there to pay. A new stove needs its own cook."
+    );
+    element(host, "small", "", "Growing the team");
+    copy(
+      host,
+      "Serve three guests yourself at each new restaurant. Use HR & skills to hire a server from your earnings. Choose Service in Team and keep the counter stocked. Choose Stock to move food, Service to wait tables and clear dishes, Clean to clear dishes and mop spills, or Break to stop taking jobs. After five orders, open the free Manager gift and hire a manager in HR & skills to assign work automatically. After nine orders, hire an HR officer to train and expand the team. Hire separately at each site."
+    );
+    copy(
+      host,
+      "Open Expand for your checklist. Meet the local goals and appoint a CEO to send new sales to your wallet. In City operations, build sites and choose district CEOs to earn shared income. After three caf\xE9 handoffs build West Port. Import spices, then export preserves from the market to unlock new projects."
+    );
+    element(host, "small", "", "Growing profits");
+    copy(
+      host,
+      "New restaurants earn less per dish. Serving orders builds reputation. Tap the multiplier over a VIP to serve them first. Tap again to restore the regular queue. Team also has this switch. Deliver a meal yourself for a 12% tip. Each extra table costs more. Team, land and equipment prices rise as you progress."
+    );
+    element(host, "small", "", "Tables and facilities");
+    copy(
+      host,
+      "Tap a table to add a seat, up to four. Diners move out during work. Raise the caf\xE9 level for premium refits. Build \u2192 Interior adds walls, corner booths and a paid washroom. Walk to a spill to mop it."
+    );
+    copy(
+      host,
+      "Upgrade two tables and hire HR to recruit promoters. Start another 90-second flyer campaign from Team."
+    );
+    element(host, "small", "", "Beach & lodging");
+    copy(
+      host,
+      "Raise each caf\xE9 to level 3 with a cook and a server. In Expand, lease the beach and add outdoor seating. Buy the poolside lot before building the pool. Day lasts four minutes and night two. Nights bring more guests. Pause lets you skip ahead. Each meal uses one portion of stock. Buy more in Build, under Stock, or let a manager reorder. Timers stop when you leave the game."
+    );
+    button(host, "Back to game", m.close);
+  }
+
+  // src/ui/gifts.js
+  function giftCards(m) {
+    const { p, s, host } = m;
+    element(host, "small", "", "Crew cards \xB7 free gifts");
+    for (const [key2, at, name, detail2] of rewards) {
+      const owned = ownsCard(p, key2), earned = p.orders >= at;
+      if (!owned && !earned) {
+        copy(host, name + " gift in " + (at - p.orders) + " orders");
+        break;
+      }
+      const card2 = element(host, "div", "crew-card " + key2, "");
+      element(
+        card2,
+        "b",
+        "",
+        owned ? key2 === "manager" ? venues[s.id].manager + " \xB7 Manager" : name : name + " gift"
+      );
+      copy(card2, detail2);
+      if (!owned) {
+        button(
+          card2,
+          "Open gift \xB7 " + name,
+          () => {
+            if (!openGift(p, key2)) return;
+            applaud();
+            m.go("hr", s.id);
+          },
+          "hot wide"
+        ).id = "gift-" + key2;
+      } else element(card2, "small", "", key2 === "manager" ? "Recruitment open" : "Active");
+    }
+  }
+
+  // src/ui/stock.js
+  function stockPanel(m) {
+    const { host, p, s, free } = m;
+    if (!stocking(p, s)) {
+      copy(host, "Your first ingredients are free. Stock purchases start after " + stockFrom + " orders.");
+      return;
+    }
+    const have = food(s), room = larder(s) - have;
+    bar(host, "Ingredients", have, larder(s));
+    copy(
+      host,
+      have ? "Every meal uses one portion. Nights sell more, so fill up before dark." : "The pantry is empty. Cooks are buying at the market and work at half speed."
+    );
+    const offer = (title2, detail2, n, id) => {
+      const price = packPrice(p, s, n), ready = n > 0 && (free || p.cash >= price);
+      const el = card(
+        host,
+        title2,
+        detail2,
+        n > 0 ? free ? "Free" : money(price) : "Full",
+        () => {
+          const got = buyStock(p, s, n, free);
+          if (!got) return notify(p.till ? "Collect the till first" : "Serve more guests first");
+          notify(got + " portions delivered");
+          m.go("build", s.id, "Stock");
+        },
+        "stock",
+        ready
+      );
+      el.id = id;
+      if (n < 1) el.disabled = true;
+    };
+    offer("Small order", packs[0] + " portions", Math.min(packs[0], room), "stockSmall");
+    if (room > packs[0])
+      offer(
+        room > packs[1] ? "Bulk order" : "Fill the pantry",
+        Math.min(packs[1], room) + " portions" + (room >= packs[1] ? " \xB7 10% cheaper" : ""),
+        Math.min(packs[1], room),
+        "stockBulk"
+      );
+    if (canReorder(s))
+      button(
+        host,
+        "Automatic reorder \xB7 " + (reorders(s) ? "On" : "Off"),
+        () => {
+          s.reorder = !reorders(s);
+          m.go("build", s.id, "Stock");
+        },
+        reorders(s) ? "wide hot" : "wide"
+      ).id = "reorder";
+    else copy(host, "Hire a manager to reorder ingredients automatically.");
+    const cost = topUpCost(p);
+    if (p.shops.filter((x) => stocking(p, x)).length > 1 && cost) {
+      const all = button(
+        host,
+        "Fill every caf\xE9 \xB7 " + (free ? "Free" : money(cost)),
+        () => {
+          const got = topUp(p, free);
+          if (got) notify(got + " portions delivered to your caf\xE9s");
+          m.go("build", s.id, "Stock");
+        },
+        "wide"
+      );
+      all.id = "stockAll";
+      all.disabled = !free && p.cash < cost;
+    }
+    if (s.stockSpend) element(host, "small", "", "Spent here so far \xB7 " + money(s.stockSpend));
+  }
+
+  // src/ui/business.js
+  function purchase(m, key2, index) {
+    const { p, s, host, free } = m, r = rank(s, key2, index);
+    const q = quote(p, s, key2, index);
+    const job = project(p, s, key2, index), due = job ? balanceDue(s, job) : q.cost;
+    const ready = !q.lock && (free || p.cash >= due);
+    const price = q.lock || (free ? "Free" : (job ? "Walk \xB7 " : "") + money(due));
+    const label = names(
+      key2,
+      r,
+      index,
+      (job == null ? void 0 : job.refit) || ["counter", "kitchen", "style", "wash", "delivery"].includes(key2) && r >= 3
+    ) || (["cook", "manager", "hr"].includes(key2) ? "Hire " + q.label.toLowerCase() : key2 === "skill" ? q.label : (key2 === "table" ? "Table " + (index + 1) : q.label) + " \xB7 " + (key2 === "hire" ? workerCount(p, s) + " on shift" : r ? "Rank " + r : "New"));
+    let detail2 = key2 === "skill" ? "Skill " + (p.skill + 1) + " improves movement, sales and cooking across the property." : fixtureInfo[key2][1];
+    const model2 = materialName(venues[s.id], key2, Math.min(3, r + 1));
+    if (model2 && key2 !== "cook") detail2 = (r === 3 ? "Installed \xB7 " : "Next \xB7 ") + model2 + "<br>" + detail2;
+    if (job == null ? void 0 : job.refit)
+      detail2 = "Premium refit " + (1 + refinements(s, key2, index)) + " \xB7 +3% base earnings. The footprint stays the same.";
+    if (key2 === "restroom") detail2 = "Guests pay " + money(fee(s)) + " at the exit washroom.";
+    if (job && !free && secondsFor(job, level2(p), s))
+      detail2 += " \xB7 " + durationText(secondsFor(job, level2(p), s));
+    const needs = q.lock ? upgradeNeeds(p, s, key2, index) : null, locked2 = !!needs && isOpen(s);
+    if (locked2) detail2 += '<br><strong class="needs-note">Needs \xB7 ' + q.lock + "</strong>";
+    const e = card(
+      host,
+      label,
+      detail2,
+      locked2 ? "Locked \xB7 " + missing(needs) + " left" : price,
+      locked2 ? () => m.go("item", s.id, null, { key: key2, index }) : () => m.pay(key2, index),
+      { kitchen: "kitchen", table: "table", training: "hr", hire: "team", skill: "hr", counter: "cash" }[key2] || "build",
+      ready
+    );
+    if (q.lock && !locked2) e.disabled = true;
+    if (locked2) e.className += " locked";
+  }
+  function venuesPicker(m) {
+    picker(m.host, venues.slice(0, m.p.shops.length), m.s.id, (id) => m.select(id));
+  }
+  function upgrades2(m) {
+    const { host, s, p, tab: tab2, seat: seat3 } = m;
+    venuesPicker(m);
+    element(host, "small", "", "Caf\xE9 level " + cafeLevel(s) + " \xB7 " + s.orders + " orders");
+    copy(
+      host,
+      "Earn a level every 18 orders. Three tables, a second cook and an interior upgrade also earn one level each."
+    );
+    const pages = element(host, "div", "tabs", "");
+    for (const name of ["Dining", "Kitchen", "Interior", "Stock"])
+      button(pages, name, () => m.page(name), name === tab2 ? "selected" : "");
+    if (tab2 === "Stock") stockPanel(m);
+    else if (tab2 === "Dining") {
+      const design = plan(venues[s.id]);
+      element(host, "small", "", design.name);
+      const grid = element(host, "div", "grid layout", "");
+      design.tables.forEach(([x, z], i) => {
+        const r = s.tables[i];
+        const el = button(
+          grid,
+          icon(r ? "table" : "plus") + (r ? "Table " + (i + 1) : "Add"),
+          () => m.choose(i),
+          r ? "built" : ""
+        );
+        el.setAttribute("aria-label", "Table " + (i + 1));
+        el.style.left = 50 + 5.83 * x + "%";
+        el.style.top = 16 + (z - 2.1) * 9.9 + "%";
+      });
+      button(host, "View tables on the floor", m.showTables, "wide hot");
+      copy(host, "These positions keep the dining aisles clear. Upgraded tables earn more per meal.");
+    } else if (tab2 === "Kitchen") {
+      const grid = element(host, "div", "grid layout", "");
+      for (const key2 of ["kitchen", "counter"])
+        plan(venues[s.id])[key2].forEach(([x, z], n) => {
+          const el = button(
+            grid,
+            icon(n < s[key2] ? key2 === "kitchen" ? "kitchen" : "cash" : "plus") + (key2 === "kitchen" ? "Stove " : "Bill ") + (n + 1),
+            () => m.pay(key2),
+            n < s[key2] ? "built" : n === s[key2] ? "selected" : ""
+          );
+          el.disabled = n !== s[key2];
+          el.style.left = 50 + 6.25 * x + "%";
+          el.style.top = 20 + (z + 6.95) * 12.3 + "%";
+        });
+      copy(
+        host,
+        "Kitchen level " + s.kitchen + " \xB7 " + s.cooks + " cooks \xB7 " + s.ready + " ready. " + (s.refill > 0 ? "Next batch in " + Math.ceil(s.refill) + "s" : servingsLeft(s) + " of " + batchSize(s) + " portions left in this batch.") + " Each staffed stove adds capacity. Every meal uses one portion from the Stock tab."
+      );
+      purchase(m, "kitchen");
+      if (s.kitchen > s.cooks) purchase(m, "cook");
+      purchase(m, "counter");
+      if (dispatchOpen(p, s)) purchase(m, "delivery");
+      button(host, "Watch the kitchen", () => m.watch("kitchen"));
+    } else {
+      purchase(m, "style");
+      purchase(m, "wash");
+      if (!s.restroom) purchase(m, "restroom");
+      else copy(host, "Washroom \xB7 " + (s.wcVisits || 0) + " visits \xB7 " + money(fee(s)) + " per visit");
+      if (s.spill)
+        button(
+          host,
+          "Walk over and mop",
+          () => m.route({ x: venues[s.id].x + s.spill.x, z: venues[s.id].z + s.spill.z })
+        );
+      card(
+        host,
+        "Guest spend",
+        venues[s.id].dish + " before table bonuses",
+        money(orderValue(p, s)),
+        null,
+        "cash"
+      );
+    }
+    const actions = element(host, "div", "row", "");
+    button(actions, "Inspect restaurant", () => m.watch("room"));
+    button(actions, "Walk here", () => m.visit(s.id));
+  }
+  function team(m) {
+    const { p, s, host, sh } = m;
+    venuesPicker(m);
+    if (level2(p) >= 4)
+      button(
+        host,
+        s.vipFirst ? "VIP priority \xB7 On" : "VIP priority \xB7 Off",
+        () => {
+          s.vipFirst = !s.vipFirst;
+          m.go("team", s.id);
+        },
+        s.vipFirst ? "wide hot" : "wide"
+      ).id = "vipPriority";
+    if (s.marketing) {
+      const campaign = button(
+        host,
+        "",
+        () => {
+          if (advertise(p, s, m.free)) m.close();
+        },
+        "wide hot"
+      );
+      campaign.id = "promote";
+      m.live(() => {
+        campaign.textContent = s.campaign > 0 ? "Flyers outside \xB7 " + durationText(s.campaign) : "Advertise for 90s \xB7 " + (m.free ? "Free" : money(campaignPrice(s)));
+        campaign.disabled = s.campaign > 0 || !m.free && p.cash < campaignPrice(s);
+      });
+      copy(host, "Promoters attract more guests. As your wallet grows, walk-in demand slows gradually.");
+    }
+    if (s.server === false) {
+      copy(
+        host,
+        "You are serving this shift. Stock the counter, bring meals to guests and return plates to the sink."
+      );
+      button(host, "Hire a server", () => m.go("hr"), "wide hot");
+    } else if (hasLead(p, s)) {
+      card(
+        host,
+        venues[s.id].manager + " \xB7 Manager",
+        "Assigns service, stocking, dish returns and delivery as demand changes.",
+        "Auto",
+        () => m.watch("office"),
+        "team"
+      );
+      const detail2 = element(host, "p", "", "");
+      m.live(() => detail2.textContent = "Latest assignment \xB7 " + sh.lastOrder);
+      if (keeps(s)) {
+        button(
+          host,
+          "Automatic upgrades \xB7 " + (upkeepOn(s) ? "On" : "Off"),
+          () => {
+            s.upkeep = !upkeepOn(s);
+            m.go("team", s.id);
+          },
+          upkeepOn(s) ? "wide hot" : "wide"
+        ).id = "upkeep";
+        copy(
+          host,
+          "Your manager adds and improves tables, counters, stoves and the sink, and hires cooks. One job never uses more than a quarter of your money. Interiors, refits and land stay your choice." + (s.keeperSpend ? " Spent so far \xB7 " + money(s.keeperSpend) + "." : "")
+        );
+      } else bar(host, "Automatic upgrades start at caf\xE9 level " + keeperLevel, cafeLevel(s), keeperLevel);
+    } else {
+      copy(
+        host,
+        "Choose a duty for your server. Service delivers meals and clears tables. Stock moves meals to the counter. Clean returns plates. Break pauses new tasks."
+      );
+      const tasks = element(host, "div", "tabs", "");
+      for (const role of ["Service", "Stock", "Clean", "Break"])
+        button(tasks, role, () => m.role(role), s.role === role ? "selected" : "");
+    }
+    card(
+      host,
+      "Kitchen",
+      s.cooks + " of " + s.kitchen + " stoves staffed",
+      "Watch",
+      () => m.watch("kitchen"),
+      "kitchen"
+    );
+    for (const w of sh.workers) {
+      const el = card(host, w.name, "", "Follow", () => m.watch(w), "team");
+      const label = el.querySelector("p");
+      m.live(() => {
+        label.textContent = w.task + " \xB7 " + w.completed + (w.completed === 1 ? " job" : " jobs");
+      });
+    }
+    button(host, icon("hr") + "Recruit & train", () => m.go("hr"));
+  }
+  function hr(m) {
+    const { p, s, host } = m;
+    venuesPicker(m);
+    copy(host, "Walk to the hiring grid and stand still to recruit one person at a time.");
+    if (s.server === false) {
+      const q = quote(p, s, "server"), job = project(p, s, "server");
+      const amount = job ? balanceDue(s, job) : q.cost;
+      const ready = job && (m.free || p.cash >= amount);
+      bar(host, "Orders you served here", Math.min(s.selfServed, helperOrders), helperOrders);
+      copy(
+        host,
+        "Hire " + crew[s.id * 5] + " to serve and clear tables. You will still stock the counter."
+      );
+      const hire = button(
+        host,
+        "Hire server \xB7 " + (m.free ? "Free" : money(amount)),
+        () => m.pay("server"),
+        "wide hot"
+      );
+      hire.id = "hireServer";
+      hire.disabled = !ready;
+      if (!ready) copy(host, q.lock || "Earn or collect " + money(amount - p.cash) + " more.");
+      if (p.till) button(host, "Collect " + money(p.till), m.collect);
+      button(host, "Return to service", m.close);
+      return;
+    }
+    if (s.cooks < s.kitchen) purchase(m, "cook");
+    giftCards(m);
+    if (!hasLead(p, s)) purchase(m, "manager");
+    if (!hasHR(p, s)) purchase(m, "hr");
+    else {
+      card(
+        host,
+        "HR office \xB7 " + venues[s.id].name,
+        "Hiring and training for " + venues[s.id].manager + "\u2019s team.",
+        workerCount(p, s) + " staff",
+        () => m.watch("office"),
+        "team"
+      );
+    }
+    element(host, "small", "", "Company skill " + p.skill + " of " + skillCourses.length);
+    if (p.skill < skillCourses.length) purchase(m, "skill");
+    else copy(host, "All courses completed");
+    purchase(m, "hire");
+    purchase(m, "training");
+    if (!s.marketing) purchase(m, "marketing");
+    else button(host, "Manage promoters", () => m.go("team", s.id));
+    if (hasHR(p, s))
+      copy(
+        host,
+        "HR places new hires with the local manager. A training rank adds walking speed. Ranks 2 and 4 also raise carrying capacity."
+      );
+  }
+  function expansion(m, index) {
+    const { p, host } = m;
+    const v = venues[index ?? p.shops.length];
+    const places2 = () => {
+      button(host, "Beach & lodging", () => m.go("shore", 0), "wide hot");
+      if (p.shops.length) {
+        button(host, "City operations \xB7 CEOs & trade", () => m.go("city"), "wide hot").id = "cityDesk";
+        button(host, "View city", () => m.watch({ ...office, site: -1, view: "city" })).id = "cityPreview";
+      }
+    };
+    if (!v) {
+      places2();
+      copy(host, "Grow each caf\xE9 to level 3 and hire a server to open the beach.");
+      button(host, "View property", m.land, "hot wide");
+      return;
+    }
+    const price = landPrice(p, v), lv = level2(p), lock = gate(p, v.id);
+    element(host, "small", "", "Plot 0" + (v.id + 1) + (lock ? " \xB7 Locked" : " \xB7 For sale"));
+    element(host, "h2", "", v.id ? "Discover a new restaurant" : "Your first plot");
+    if (v.id)
+      copy(
+        host,
+        lock ? "Complete this list to unlock the land." : "Everything is done. You can buy this land now."
+      );
+    const b = button(
+      host,
+      lock ? icon("lock") + "Land locked" : "Buy land \xB7 " + (m.free ? "Free" : money(price.land)),
+      () => m.pay("land", v.id),
+      "hot wide"
+    );
+    b.disabled = !!lock;
+    if (lock) b.className = "wide locked";
+    if (v.id) checklist(m, landNeeds(p, v.id), price.land);
+    if (lock && v.id === p.shops.length && !p.shops[v.id - 1].ceo)
+      button(
+        host,
+        "Review CEO handoff",
+        () => m.go("city", void 0, void 0, v.id - 1),
+        "wide hot"
+      ).id = "reviewCEO";
+    element(host, "small", "", "What it costs");
+    card(
+      host,
+      "Land purchase",
+      m.free ? "Clearing skipped" : "Clearing takes " + durationText(secondsFor({ key: "land", id: p.shops.length }, lv)),
+      money(price.land),
+      null,
+      "plot"
+    );
+    card(
+      host,
+      "Opening budget",
+      "One counter with stove and sink, one table and a cook. Serve three orders to unlock a server.",
+      money(price.open),
+      null,
+      "open"
+    );
+    button(host, "Show this plot", () => m.watch({ x: v.x, z: v.z, view: "restaurant" }));
+    element(host, "small", "", "Other places");
+    places2();
+  }
+  function report(m) {
+    const { p, host } = m, lv = level2(p);
+    element(host, "div", "line", "<span>Lifetime sales</span><b>" + money(p.sales) + "</b>");
+    copy(
+      host,
+      p.shops.filter(isOpen).length + " open \xB7 " + p.orders + " orders \xB7 Skill " + p.skill + " \xB7 " + p.shops.reduce((a, s) => a + workerCount(p, s), 0) + " floor staff"
+    );
+    if (p.orders >= 3) button(host, "City operations \xB7 CEOs & trade", () => m.go("city"));
+    if (lv < 30) bar(host, "Next milestone", p.orders, levelOrders[lv]);
+    for (const s of p.shops) {
+      const sh = m.sim.shifts[s.id];
+      card(
+        host,
+        venues[s.id].name,
+        "Reputation " + reputation(s) + "/5 \xB7 " + money(orderValue(p, s)) + " per meal \xB7 " + (s.vipOrders || 0) + " VIPs \xB7 " + sh.guests.filter((g2) => g2.stage === "queue").length + " in line \xB7 " + s.orders + " orders \xB7 " + sh.guests.filter((g2) => g2.stage === "wait").length + " waiting" + (dispatchOpen(p, s) ? " \xB7 " + s.deliveries + " deliveries" : ""),
+        money(s.sales),
+        () => m.visit(s.id),
+        "open"
+      );
+    }
+    button(host, "Next plot", () => m.go("expand"), "wide hot");
+  }
+
+  // src/ui/menus.js
+  var live = [];
+  var tab = "Dining";
+  var seat2 = 0;
+  var restore = null;
+  var titles = {
+    goals: "Goals",
+    share: "Share a picture",
+    map: "City map",
+    city: "City operations",
+    shore: "Beach & lodging",
+    item: "Site details",
+    works: "Work in progress",
+    help: "Player guide",
+    build: "Restaurant design",
+    team: "On shift",
+    hr: "People & skills",
+    expand: "Expand",
+    progress: "Business report",
+    pause: "Paused",
+    sound: "Sound levels",
+    dev: "Developer tests",
+    bench: "Speed test result",
+    erase: "Erase progress?"
+  };
+  var updatePanel = () => live.forEach((fn) => fn());
+  function close() {
+    live = [];
+    runtime.paused = false;
+    $("#veil").hidden = true;
+    interfaceState.keys = {};
+    interfaceState.stick = [0, 0];
+    $("#joystick").hidden = true;
+    store(runtime);
+  }
+  function follow2() {
+    const { player, grid } = runtime.sim, w = interfaceState.walker;
+    if (w && (interfaceState.mode === "walk" || interfaceState.away) && grid) {
+      const at = grid.closest({ x: Math.max(-37, Math.min(37, w.x)), z: Math.min(40, w.z) });
+      Object.assign(player, { x: at.x, z: at.z, angle: w.angle, path: null });
+    }
+    interfaceState.away = false;
+    interfaceState.mode = "follow";
+    interfaceState.tracked = null;
+    interfaceState.zoom = 1;
+  }
+  function overview() {
+    interfaceState.mode = "land";
+    interfaceState.pan = { x: 0, z: 16 };
+    interfaceState.wideZoom = 1;
+  }
+  function target(pt, mode2 = "inspect") {
+    interfaceState.mode = mode2;
+    interfaceState.tracked = pt;
+    interfaceState.zoom = 1;
+  }
+  function visit(id) {
+    close();
+    follow2();
+    interfaceState.focus = id;
+    if (clearing(runtime.sim.p.shops[id])) {
+      target(venues[id], "survey");
+      return;
+    }
+    routeTo(runtime.sim, spot(venues[id], -2.5, -0.34));
+  }
+  function stroll(from) {
+    if (!strollOpen(runtime.sim.p)) return menu("goals");
+    close();
+    runtime.sim.goal = null;
+    const at = interfaceState.away ? interfaceState.walker : runtime.sim.player;
+    interfaceState.walker = beginStroll(runtime.sim, (from == null ? void 0 : from.z) ? from : { x: at.x, z: at.z, angle: at.angle });
+    interfaceState.away = true;
+    interfaceState.mode = "walk";
+    interfaceState.tracked = null;
+    interfaceState.zoom = 1;
+    notify("Left thumb walks \xB7 Right thumb looks");
+  }
+  function findPlayer() {
+    if (interfaceState.away && interfaceState.mode !== "walk") stroll();
+    else follow2();
+  }
+  function replace(p) {
+    interfaceState.away = false;
+    interfaceState.walker = null;
+    runtime.restart(p);
+    interfaceState.focus = 0;
+    follow2();
+  }
+  function speedTest(host, name = "City speed test", level4) {
+    return button(
+      host,
+      name,
+      () => {
+        $("#veil").hidden = true;
+        runTest(level4, () => menu(result ? "bench" : "dev"));
+      },
+      "wide"
+    );
+  }
+  function developer(host) {
+    if (!runtime.sandbox) {
+      copy(
+        host,
+        "Try any level, spend freely and run every restaurant. Tests use a temporary copy and leave your original progress intact."
+      );
+      button(
+        host,
+        "Start test mode",
+        () => {
+          store(runtime);
+          restore = runtime.progress;
+          runtime.unlimited = runtime.sandbox = true;
+          replace(JSON.parse(JSON.stringify(restore)));
+          menu("dev");
+        },
+        "wide hot"
+      );
+      speedTest(host).id = "speedTest";
+      return;
+    }
+    button(
+      host,
+      "Master key \xB7 Unlock resort",
+      () => {
+        const estate = sample(30, true);
+        estate.shops.forEach((s) => {
+          s.tables.fill(4);
+          s.orders = Math.max(140, s.orders);
+          s.marketing = 1;
+          s.campaign = 90;
+          s.restroom = 1;
+        });
+        Object.assign(estate.shops[0], Object.fromEntries(coastKeys.map((k) => [k, 1])));
+        estate.cards = ["manager", "host", "chef"];
+        estate.night = !!runtime.progress.night;
+        replace(estate);
+        close();
+        target({ x: 6, z: -23 }, "shore");
+      },
+      "wide hot"
+    ).id = "unlockCoast";
+    button(
+      host,
+      "Explore full city",
+      () => {
+        const p = sample(30, true);
+        for (const s of p.shops) {
+          s.orders = Math.max(140, s.orders);
+          s.ceo = 1 + s.id % 2;
+        }
+        Object.assign(p.city, {
+          built: 6,
+          places: Object.fromEntries(placeKeys.map((k) => [k, 1])),
+          leads: [1, 2, 1, 2, 1, 2],
+          crates: 16,
+          spices: 8,
+          imports: 4,
+          exports: 6
+        });
+        replace(p);
+        close();
+        target({ ...cityCentre(-1), site: -1 }, "city");
+      },
+      "wide hot"
+    ).id = "unlockCity";
+    button(host, "Test beach construction", () => {
+      const estate = sample(30, true);
+      estate.shops.forEach((s) => {
+        s.orders = Math.max(100, s.orders);
+      });
+      replace(estate);
+      menu("shore", 0);
+    });
+    button(host, "Free purchases \xB7 " + (runtime.unlimited ? "On" : "Off"), () => {
+      runtime.unlimited = !runtime.unlimited;
+      menu("dev");
+    });
+    button(host, "Add \u20B9100,000", () => {
+      runtime.progress.cash += 1e5;
+      menu("dev");
+    });
+    const select = element(host, "select", "wide", "");
+    select.setAttribute("aria-label", "Test level");
+    for (let n = 1; n <= 30; n++)
+      select.add(new Option("Level " + n, n, false, n === level2(runtime.progress)));
+    button(host, "Load selected level", () => {
+      replace(sample(+select.value));
+      close();
+    });
+    button(
+      host,
+      "Full team and property",
+      () => {
+        replace(sample(30, true));
+        close();
+        overview();
+      },
+      "wide hot"
+    );
+    button(host, "Start on vacant land", () => {
+      replace(fresh());
+      runtime.unlimited = false;
+      close();
+    });
+    button(host, "Test courier pickup", () => {
+      replace(sample(9));
+      runtime.sim.shifts[0].courier.time = 0.05;
+      close();
+      target(spot(venues[0], 8, -6));
+    });
+    speedTest(host).id = "speedTest";
+    button(host, "Return to normal save", () => {
+      runtime.sandbox = runtime.unlimited = false;
+      replace(restore);
+      restore = null;
+      close();
+    });
+  }
+  function walkToJob(job) {
+    const sim = runtime.sim;
+    const valid = job.key === "clean" ? cleanupJob(sim.p.shops[job.id]) : project(sim.p, sim.p.shops[job.id], job.key, job.index);
+    if ((valid == null ? void 0 : valid.token) !== job.token) return;
+    interfaceState.focus = job.id;
+    close();
+    if (job.key === "clean") target(venues[job.id], "survey");
+    else if (interfaceState.mode !== "follow") follow2();
+    walkToGrid(sim, valid);
+  }
+  function startPlot(id) {
+    const sim = runtime.sim;
+    sim.selected = null;
+    refresh(sim);
+    close();
+    follow2();
+    interfaceState.focus = id;
+    if (clearing(sim.p.shops[id])) target(venues[id], "survey");
+    else if (id) routeTo(sim, spot(venues[id], -2.5, -0.8));
+    notify(venues[id].name + " \xB7 Land purchased");
+  }
+  function firstPurchase() {
+    const p = runtime.progress;
+    if (!p.shops.length && buy(p, null, "land", 0, runtime.unlimited, runtime.sim.now)) startPlot(0);
+  }
+  function menu(id, focus, section, item) {
+    if (focus !== void 0) interfaceState.focus = focus;
+    if (section) {
+      tab = section;
+      seat2 = 0;
+    }
+    interfaceState.keys = {};
+    interfaceState.stick = [0, 0];
+    $("#joystick").hidden = true;
+    const sim = runtime.sim, p = sim.p, s = p.shops[interfaceState.focus] || p.shops[0], sh = sim.shifts[(s == null ? void 0 : s.id) ?? 0], v = (sh == null ? void 0 : sh.v) ?? venues[0];
+    if (id === "shore" && !p.shops.length) id = "expand";
+    if (id === "expand" && plotInProgress(p) && item === void 0) id = "help";
+    if (s && !isOpen(s) && s.work && ["build", "team", "hr"].includes(id)) id = "works";
+    const opening2 = s && !isOpen(s) && ["build", "hr", "team"].includes(id);
+    const training = (s == null ? void 0 : s.lesson) && !hasLead(p, s) && id === "team";
+    if (!s && !["help", "pause", "sound", "dev", "bench", "erase", "expand"].includes(id)) id = "expand";
+    const host = $("#content");
+    live = [];
+    host.replaceChildren();
+    $(".panel").scrollTop = 0;
+    text("heading", titles[id]);
+    text(
+      "subtitle",
+      (runtime.sandbox ? "Test \xB7 " : "") + v.name + "  /  " + (runtime.unlimited ? "Free" : money(p.cash))
+    );
+    runtime.paused = opening2 || id !== "team";
+    $("#veil").hidden = false;
+    $("#veil").className = runtime.paused ? "" : "live";
+    $("#veil").classList.toggle("learning", p.orders < 9 && !interfaceState.focus);
+    function pay(key2, i) {
+      var _a;
+      const q = quote(p, s, key2, i);
+      if (q.lock) {
+        notify(q.lock);
+        return;
+      }
+      if (gridKeys.includes(key2)) {
+        const job = project(p, s, key2, i);
+        if (job && !runtime.unlimited && !hasLead(p, s) && p.cash < job.cost - (((_a = s.payments) == null ? void 0 : _a[job.token]) || 0)) {
+          notify(p.till ? "Collect the till first" : "Serve more guests first");
+          return;
+        }
+        if (job) walkToJob(job);
+        return;
+      }
+      if (!buy(p, s, key2, i, runtime.unlimited, sim.now)) {
+        notify("Need " + money(q.cost - p.cash) + " more" + (p.till ? " \xB7 Collect the till" : ""));
+        return;
+      }
+      if (key2 === "land") return startPlot(i);
+      refresh(sim);
+      store(runtime);
+      menu(id, focus, section, item);
+      notify(q.label + " upgraded");
+    }
+    const tools = {
+      walk: walkToJob,
+      route: (pt) => {
+        close();
+        follow2();
+        routeTo(sim, pt);
+      },
+      showTables: () => {
+        close();
+        interfaceState.focus = s.id;
+        target(spot(v, 0, 5), "dining");
+      },
+      stroll,
+      collect: () => {
+        collect(sim);
+        close();
+      },
+      close,
+      stop: () => {
+        sim.selected = null;
+        sim.goal = null;
+        close();
+      },
+      host,
+      s,
+      p,
+      sim,
+      sh,
+      tab,
+      seat: seat2,
+      pay,
+      free: runtime.unlimited,
+      live: (fn) => live.push(fn),
+      go: (key2, focus2, section2, item2) => menu(key2, focus2, section2, item2),
+      page: (name) => {
+        tab = name;
+        menu(id);
+      },
+      choose: (i) => menu("item", s.id, null, { key: "table", index: i }),
+      select: (i) => menu(id, i),
+      land: () => {
+        close();
+        overview();
+      },
+      visit,
+      skip: () => {
+        delete s.lesson;
+        s.role = "Service";
+        close();
+      },
+      role: (r) => {
+        if (!hasLead(p, s)) s.role = r;
+        if (training) {
+          if (r === "Stock") s.lesson = "service";
+          if (r === "Service") {
+            delete s.lesson;
+            close();
+            notify("Service assigned \xB7 Stock the counter");
+            return;
+          }
+          store(runtime);
+        }
+        menu("team");
+      },
+      beachWalk: () => {
+        close();
+        follow2();
+        routeTo(runtime.sim, { x: 0, z: -13.6 });
+      },
+      watch: (what) => {
+        close();
+        if (what === "beach") target({ x: 6, z: -23 }, "shore");
+        else if (what === "room") target(spot(v, 0, 0), "restaurant");
+        else if (what === "plot") target(spot(venues[p.shops.length], 0, 0), "restaurant");
+        else if (what === "office") target(spot(v, -8, -6.46));
+        else if (what === "kitchen") target(firstAt(v, "kitchen"), "kitchen");
+        else if (what == null ? void 0 : what.view) target(what, what.view);
+        else target(what, "worker");
+      }
+    };
+    if (id === "city") operations(tools, item);
+    else if (id === "goals") goalsPanel(tools);
+    else if (id === "share") sharePanel(host);
+    else if (id === "map") {
+      const sheet2 = element(host, "canvas", "city-map", "");
+      sheet2.setAttribute("role", "img");
+      sheet2.setAttribute("aria-label", "Plan of your caf\xE9s and districts");
+      cityMap(sheet2);
+      copy(
+        host,
+        "The red arrow is you. Gold dots are places you have not visited today. Pale blocks are still for sale."
+      );
+      button(host, "Back to the street", close, "wide hot");
+      if (interfaceState.mode === "walk") {
+        element(host, "h3", "", "Take a rickshaw \xB7 Free");
+        const rides = element(host, "div", "rides", "");
+        for (const [id2, name] of rideList(p))
+          button(rides, name, () => {
+            close();
+            ride2(id2);
+          }).id = "ride-" + id2;
+      }
+    } else if (id === "shore") shorePanel(tools);
+    else if (id === "item") itemPanel(tools, item);
+    else if (opening2) lesson(tools, id);
+    else if (training) roleLesson(tools);
+    else if (typeof STORE_BUILD === "undefined" && id === "bench") {
+      drawResult(host);
+      copy(
+        host,
+        "Take a screenshot of this page and send it. Thirty frames a second in every view is a pass."
+      );
+      levels.forEach((l, i) => speedTest(host, "Run again \xB7 " + l.name + " graphics", i));
+      button(host, "Done", close, "wide hot");
+    } else if (id === "works") workList(tools);
+    else if (id === "pause") {
+      button(
+        host,
+        p.night ? "Skip to morning" : "Skip to night",
+        () => {
+          turnSky(p);
+          close();
+        },
+        "wide hot"
+      ).id = "nightMode";
+      if (s && p.orders >= 3) button(host, "City operations", () => menu("city")).id = "openCity";
+      if (s) button(host, "Beach & lodging", () => menu("shore", 0));
+      if (s) button(host, "Share a picture", () => menu("share")).id = "openShare";
+      card(
+        host,
+        "Sound",
+        p.sound ? "On" : "Off",
+        "Change",
+        () => {
+          p.sound = !p.sound;
+          audioOn();
+          menu("pause");
+        },
+        "next"
+      );
+      card(
+        host,
+        "Environment sound",
+        p.sound ? volumes[soundLevel(p)] : "Sound is off",
+        "Change",
+        () => {
+          if (p.sound) p.music = (soundLevel(p) + 2) % 3;
+          else {
+            p.sound = true;
+            if (!soundLevel(p)) p.music = 2;
+          }
+          audioOn();
+          menu("pause");
+        },
+        "next"
+      ).id = "soundLevel";
+      const speed = card(
+        host,
+        "Graphics",
+        "",
+        modes[p.graphics || 0],
+        () => {
+          p.graphics = ((p.graphics || 0) + 1) % modes.length;
+          applyQuality();
+          menu("pause");
+        },
+        "next"
+      );
+      speed.id = "graphics";
+      speed.querySelector("p").textContent = (p.graphics ? "" : "Now " + quality().name + " \xB7 ") + rate() + " frames a second";
+      button(host, "Sound levels", () => menu("sound")).id = "soundMix";
+      button(host, "Player guide", () => menu("help"));
+      if (typeof STORE_BUILD === "undefined")
+        button(host, "Master key \xB7 Tester controls", () => menu("dev")).id = "masterKey";
+      if (!runtime.sandbox) button(host, "Erase local progress", () => menu("erase"), "wide danger");
+      copy(
+        host,
+        "Tawa Courtyard 0.28 \xB7 Local save. Original procedural models and audio. Three.js r160 \xA9 three.js authors, MIT. See THREE-LICENSE.txt."
+      );
+      button(host, "Resume", close, "wide hot");
+    } else if (id === "sound") {
+      copy(host, "Sounds also fade as you move away from the sea, the caf\xE9s and the roads.");
+      for (const [key2, [name, about]] of Object.entries(sounds)) {
+        const row3 = element(host, "label", "mix");
+        element(row3, "b", "", name);
+        element(row3, "small", "", about);
+        const range = element(row3, "input", "");
+        Object.assign(range, { type: "range", min: 0, max: 100, step: 5, value: soundMix(p, key2) * 100 });
+        range.id = "mix-" + key2;
+        range.setAttribute("aria-label", name);
+        range.oninput = () => {
+          (p.mix ??= {})[key2] = range.value / 100;
+          $("#resetMix").disabled = false;
+          audioOn();
+        };
+      }
+      const reset = button(host, "Reset levels", () => {
+        delete p.mix;
+        menu("sound");
+      });
+      reset.id = "resetMix";
+      reset.disabled = !p.mix;
+      button(host, "Done", () => menu("pause"), "wide hot");
+    } else if (id === "erase") {
+      copy(host, "This permanently clears this property and older local saves on this device.");
+      button(
+        host,
+        "Delete permanently",
+        () => {
+          replace(resetSave());
+          close();
+        },
+        "wide danger"
+      );
+      button(host, "Cancel", close, "wide hot");
+    } else if (typeof STORE_BUILD === "undefined" && id === "dev") developer(host);
+    else ({ help, team, hr, build: upgrades2, expand: expansion, progress: report })[id](tools, item);
+    updatePanel();
+  }
+
+  // src/ui/markers.js
+  var pins = /* @__PURE__ */ new Map();
+  var vec = new T.Vector3();
+  var frame3 = 0;
+  function pin(id, css, point, height2, label, action2, aria = label) {
+    vec.set(point.x, height2, point.z).project(camera);
+    if (vec.z > 1 || vec.z < -1 || Math.abs(vec.x) > 1.02 || Math.abs(vec.y) > 1.03) return;
+    let el = pins.get(id);
+    if (!el) {
+      el = document.createElement(action2 ? "button" : "span");
+      el.className = css;
+      el.dataset.marker = id;
+      $("#markers").append(el);
+      pins.set(id, el);
+    }
+    if (el.className !== css) el.className = css;
+    if (el.textContent !== label) el.textContent = label;
+    if (el.getAttribute("aria-label") !== aria) el.setAttribute("aria-label", aria);
+    el.frame = frame3;
+    if (action2) el.onclick = action2;
+    el.style.transform = "translate3d(" + Math.round((vec.x + 1) * innerWidth / 2) + "px," + Math.round((1 - vec.y) * innerHeight / 2) + "px,0) translate(-50%,-50%)";
+  }
+  var locks = /* @__PURE__ */ new Map();
+  function locked(p, s, key2, index) {
+    const id = s.id + key2 + index;
+    if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, !!quote(p, s, key2, index).lock);
+    return isOpen(s) && locks.get(id);
+  }
+  function saleSigns(sim) {
+    var _a, _b, _c;
+    const p = sim.p, left = (id, needs) => {
+      if (frame3 % 30 === 0 || !locks.has(id)) locks.set(id, missing(needs()));
+      return locks.get(id);
+    };
+    const sign2 = (id, name, needs, point, before, open) => {
+      const n = left(id, needs);
+      pin(
+        id,
+        "sale-pin" + (n ? " locked" : ""),
+        point,
+        1.2,
+        n ? "\u{1F512} " + name + "\n" + (before ? "After " + before : n + " to do") : name + "\nReady to buy",
+        open,
+        name + (n ? ", locked, " + n + " steps left" : ", ready to buy")
+      );
+    };
+    if (interfaceState.mode === "land" && p.shops.length)
+      for (const v of venues.slice(p.shops.length))
+        sign2(
+          "plot-" + v.id,
+          "Plot " + (v.id + 1),
+          () => landNeeds(p, v.id),
+          v,
+          v.id > p.shops.length && "plot " + v.id,
+          () => menu("expand", void 0, void 0, v.id)
+        );
+    if (interfaceState.mode === "shore" && ((_a = p.shops[0]) == null ? void 0 : _a.beach))
+      for (const key2 of coastKeys) {
+        const s = p.shops[0], [name, , , x, z] = coast[key2];
+        if (s[key2] || !s[coastAfter[key2]] || restoring(s, key2)) continue;
+        sign2(
+          "coast-" + key2,
+          name,
+          () => upgradeNeeds(p, s, key2),
+          { x, z },
+          "",
+          () => menu("item", 0, null, { key: key2 })
+        );
+      }
+    if (interfaceState.mode !== "city") return;
+    const c = p.city;
+    const viewed = (_b = interfaceState.tracked) == null ? void 0 : _b.site;
+    for (const i of /* @__PURE__ */ new Set([c.built, viewed]))
+      if (districts[i] && i >= c.built)
+        sign2(
+          "site-" + i,
+          districts[i].title,
+          () => districtNeeds(p, i),
+          cityCentre(i),
+          "",
+          () => menu("city", void 0, void 0, "site-" + i)
+        );
+    for (const key2 of placeKeys)
+      if (!placeBuilt(c, key2) && ((_c = c.site) == null ? void 0 : _c.key) !== key2 && (key2 === viewed || !placeMissing(c, key2).length))
+        sign2(
+          "place-" + key2,
+          places[key2].title,
+          () => placeNeeds(p, key2),
+          placeAt(key2),
+          "",
+          () => menu("city", void 0, void 0, "place-" + key2)
+        );
+  }
+  function drawMarkers(sim) {
+    var _a;
+    frame3++;
+    if (["land", "city", "shore"].includes(interfaceState.mode) && !sim.highlight) saleSigns(sim);
+    if (interfaceState.mode === "city" && sim.p.city.voyage) {
+      const trip = sim.p.city.voyage;
+      pin(
+        "ship-clock",
+        "work-clock",
+        { x: -55, z: -31 },
+        7.75,
+        trip.type + " \xB7 " + durationText(trip.left)
+      );
+    }
+    const site3 = sim.p.city.site;
+    if (site3 && ["city", "walk"].includes(interfaceState.mode))
+      pin("place-clock", "work-clock", placeAt(site3.key), 6, durationText(site3.until - sim.now));
+    if (interfaceState.mode === "walk" && !interfaceState.walker.roof && !interfaceState.walker.ride)
+      for (const id of toVisit(sim.p)) {
+        const at = doorstep(id);
+        if (Math.hypot(at.x - interfaceState.walker.x, at.z - interfaceState.walker.z) < 90)
+          pin("door-" + id, "work-clock visit", at, 2.4, sightName(id));
+      }
+    for (const sh of sim.shifts) {
+      if (["city", "walk"].includes(interfaceState.mode)) break;
+      const { s, v } = sh, list = works(s);
+      for (const [n, w] of list.entries()) {
+        const land = clearing(s), at = siteFor(w.job).at;
+        const atTimer = land ? { x: v.x, z: v.z - 5.5 } : at;
+        pin(
+          "work-" + s.id + (n ? "-" + n : ""),
+          "work-clock",
+          atTimer,
+          land ? 1.87 : 2.52,
+          durationText(remaining(w, sim.now)),
+          null
+        );
+        const job = cleanupJob(s);
+        if (job && interfaceState.mode !== "land" && s.id === interfaceState.focus && !sim.highlight)
+          pin(
+            "clear-" + s.id,
+            "clean-pin",
+            siteFor(job).at,
+            0.64,
+            sim.cleaning ? "\u2026" : job.starter ? job.name : "\u221225s",
+            () => walkToJob(job),
+            job.name
+          );
+      }
+      if (s.refill > 0 && interfaceState.mode === "follow" && interfaceState.focus === s.id)
+        pin(
+          "supply-" + s.id,
+          "supply-clock",
+          { x: v.x, z: v.z - 6.54 },
+          2.61,
+          "Prep " + Math.ceil(s.refill) + "s"
+        );
+      if (sim.highlight) continue;
+      if (s.id === interfaceState.focus && interfaceState.mode === "follow" && ((_a = sim.guide) == null ? void 0 : _a.point) && !sim.goal)
+        pin("action", "action-arrow", sim.guide.point, 2.6, "", sim.guide.action, "Walk to next task");
+      if (s.id === interfaceState.focus && !sim.selected && (isOpen(s) || !s.work) && !(learningService(s) && interfaceState.mode === "follow") && ["follow", "dining", "restaurant"].includes(interfaceState.mode)) {
+        for (let i = 0; i < 6; i++) {
+          if (!canPlace(s, i)) continue;
+          const [x, z] = seatAt(v, i);
+          const at = { x: v.x + x, z: v.z + z };
+          if (interfaceState.mode === "follow" && isOpen(s) && Math.hypot(sim.player.x - at.x, sim.player.z - at.z) < 1.24)
+            continue;
+          pin(
+            "add-" + s.id + "-" + i,
+            !s.id && !isOpen(s) && !s.tables.some(Boolean) && i === 0 ? "add-pin suggest" : "add-pin" + (locked(sim.p, s, "table", i) ? " locked" : ""),
+            at,
+            0.23,
+            "",
+            () => menu("item", s.id, null, { key: "table", index: i }),
+            "Add table " + (i + 1)
+          );
+        }
+        if (isOpen(s) && s.server !== false && sim.p.orders >= stockFrom)
+          for (const key2 of ["kitchen", "counter"]) {
+            const next = plan(v)[key2][s[key2]];
+            if (!next || restoring(s, key2)) continue;
+            pin(
+              "next-" + key2 + s.id,
+              "add-pin station" + (locked(sim.p, s, key2) ? " locked" : ""),
+              { x: v.x + next[0], z: v.z + next[1] },
+              0.23,
+              "",
+              () => menu("item", s.id, null, { key: key2 }),
+              key2 === "kitchen" ? "Next stove" : "Next billing counter"
+            );
+          }
+      }
+      if (!restoring(s, "style") && !restoring(s, "counter") && s.counter && sim.p.till && interfaceState.mode !== "land" && s.id === interfaceState.focus) {
+        pin(
+          "till-" + s.id,
+          "till-pin",
+          { x: v.x + 8, z: v.z - 2.85 },
+          2.04,
+          compact(sim.p.till),
+          () => collect(sim),
+          "Collect shared till " + compact(sim.p.till)
+        );
+      }
+      if (s.campaign > 0 && interfaceState.mode !== "land")
+        pin(
+          "ads-" + s.id,
+          "work-clock",
+          { x: v.x, z: v.z + (s.id < 3 ? -12.5 : 12.5) },
+          2.5,
+          "Flyers " + durationText(s.campaign)
+        );
+      for (const g2 of sh.guests) {
+        if (g2.vip && !["dining", "land"].includes(interfaceState.mode) && !["leave", "washroom"].includes(g2.stage))
+          pin(
+            "vip-" + g2.id,
+            "vip-pin" + (s.vipFirst ? " priority" : ""),
+            g2,
+            g2.sitting ? 2.41 : 2.36,
+            (s.vipFirst ? "\u2605 " : "") + "VIP \xD7" + Number(g2.rate.toFixed(2)),
+            () => {
+              s.vipFirst = !s.vipFirst;
+              notify(s.vipFirst ? "VIP priority enabled" : "Normal queue restored");
+            },
+            "Toggle VIP priority for " + v.name
+          );
+        if (interfaceState.mode !== "land" && g2.paid && sim.time - g2.received < 1.45)
+          pin("pay-" + g2.id, "pay-pin", g2, 2.28 + (sim.time - g2.received) * 0.62, "+\u20B9" + g2.paid);
+      }
+    }
+    for (const [id, el] of pins)
+      if (el.frame !== frame3) {
+        el.remove();
+        pins.delete(id);
+      }
+  }
+
+  // src/ui/completions.js
+  function enqueueCompletion(sim, job, opened2) {
+    (sim.completions ??= []).push({ job, opened: opened2 });
+  }
+  function subject(sim, { job, opened: opened2 }) {
+    const { id, key: key2, index } = job, v = venues[id], shift = sim.shifts[id];
+    const wide = key2 === "land" || key2 === "style";
+    const hire = recruiting(key2);
+    let point = siteFor(job).at;
+    let title2 = job.name + " ready";
+    let detail2 = v.name;
+    if (key2 === "land") {
+      title2 = "Land cleared";
+      detail2 += " \xB7 Ready to build";
+    } else if (key2 === "marketing") {
+      point = { x: v.x + 4.63, z: v.z + 12.33 * wcSide(v) };
+      title2 = "Promoters hired";
+      detail2 += " \xB7 Flyers for 90 seconds";
+    } else if (key2 in coast) {
+      title2 = coast[key2][0] + " ready";
+      detail2 = "Seafront \xB7 Beach & lodging";
+    } else if (job.refit) {
+      title2 = "Premium refit complete";
+      detail2 += " \xB7 +3% base earnings";
+    } else if (key2 === "cook") {
+      point = cookPosition(v, index);
+      title2 = "Cook hired";
+      detail2 += opened2 ? " is open!" : " \xB7 Kitchen";
+    } else if (key2 === "server" || key2 === "hire") {
+      const worker = shift.workers[key2 === "server" ? 0 : index + 1];
+      if (worker) point = worker;
+      title2 = ((worker == null ? void 0 : worker.name) || job.name) + " hired";
+      if (opened2) detail2 += " is open!";
+      else detail2 += " \xB7 Floor team";
+    } else if (key2 === "manager" || key2 === "hr") {
+      point = officePosition(v, key2 === "hr" ? 1 : 0);
+      title2 = key2 === "manager" ? v.manager + " hired" : "HR officer hired";
+      detail2 += key2 === "manager" ? " \xB7 Manager" : " \xB7 Office";
+    } else if (key2 === "table") {
+      const rank2 = shift.s.tables[index];
+      title2 = job.step !== void 0 ? job.name + " ready" : "Table " + (index + 1) + (rank2 > 1 ? " upgraded" : " ready");
+      if (rank2 > 1) detail2 += " \xB7 Rank " + rank2;
+    } else if (key2 === "style") title2 = "Renovation complete";
+    else if (job.step !== void 0) title2 = job.name + " ready";
+    else if (key2 === "wash") title2 = "Wash station upgraded";
+    else if (key2 === "delivery") title2 = "Delivery desk upgraded";
+    return { point, wide, hire, title: title2, detail: detail2, key: key2, opened: opened2 };
+  }
+  var ease = (t) => t * t * (3 - 2 * t);
+  var mix = (a, b, t) => a + (b - a) * t;
+  function travel2(a, b, t) {
+    const u = ease(t);
+    const distance2 = Math.hypot(b.x - a.x, b.z - a.z);
+    const lift2 = Math.min(28, Math.max(0, distance2 - 6) * 0.62) * 4 * u * (1 - u);
+    return {
+      x: mix(a.x, b.x, u),
+      z: mix(a.z, b.z, u),
+      radius: mix(a.radius, b.radius, u) + lift2,
+      pitch: mix(a.pitch, b.pitch, u) + lift2 * 4e-3,
+      angle: mix(a.angle, b.angle, u)
+    };
+  }
+  function frameFor(shot, aspect, fov) {
+    const { point, wide, hire, key: key2 } = shot;
+    const span = wide ? Math.max(29, 27.5 / aspect) : hire ? Math.max(7.9, 5.7 / aspect) : Math.max(9.8, 7.3 / aspect);
+    return {
+      x: point.x,
+      z: point.z,
+      radius: span / (2 * Math.tan(fov * Math.PI / 360)),
+      pitch: wide ? 1.03 : key2 === "cook" ? 0.49 : hire ? 0.575 : 0.735,
+      angle: wide ? -0.055 : -0.142
+    };
+  }
+  function dismissCompletion(sim) {
+    if (!sim.highlight) return;
+    sim.highlight = null;
+    sim.upgrade = null;
+    sim.resumeHighlights = sim.time + 0.65;
+  }
+  function completionFrame(sim, normal, previous, aspect, fov, available) {
+    var _a;
+    if (!sim.highlight && ((_a = sim.completions) == null ? void 0 : _a.length) && available && sim.time >= (sim.resumeHighlights || 0)) {
+      const target2 = subject(sim, sim.completions.shift());
+      const from = previous.radius ? previous : normal;
+      const distance2 = Math.hypot(target2.point.x - from.x, target2.point.z - from.z);
+      const duration = 0.58 + Math.min(0.58, distance2 * 0.017);
+      sim.highlight = { ...target2, from, start: sim.time, duration, shown: false };
+    }
+    const shot = sim.highlight;
+    if (!shot) return null;
+    const to = frameFor(shot, aspect, fov), age = sim.time - shot.start;
+    if (age < shot.duration) return travel2(shot.from, to, age / shot.duration);
+    shot.shown = true;
+    const back = age - shot.duration - 1.75;
+    if (back <= 0) return to;
+    if (!shot.returning && sim.completions.length) {
+      sim.highlight = null;
+      return to;
+    }
+    shot.returning = true;
+    if (back < shot.duration) return travel2(to, normal, back / shot.duration);
+    sim.highlight = null;
+    return normal;
+  }
+
   // src/ui/objectives.js
   var instruction = (label, hint, tip, action2, tab2, cta) => ({ label, hint, tip, action: action2, tab: tab2, cta });
   var showTables = (v) => () => {
@@ -13807,7 +13896,7 @@
     const dest = survey ? v : dining ? spot(v, 0, 5) : wide ? interfaceState.pan : interfaceState.mode === "follow" ? player : interfaceState.tracked;
     const a = camera.aspect;
     const at = (_a = interfaceState.tracked) == null ? void 0 : _a.site, pick = (whole, port2, airport2, other) => at === 2 ? port2 : at === -1 ? whole : at === 5 ? airport2 : other;
-    const width = {
+    const width2 = {
       city: pick(Math.min(225, 245 * a), 29, 98, 64),
       shore: Math.min(72, 52 * a),
       resort: 17,
@@ -13820,7 +13909,7 @@
       worker: 9.2,
       follow: 14.4
     }[interfaceState.mode];
-    const height = {
+    const height2 = {
       city: pick(190, 27, 66, 70),
       shore: 29,
       resort: 18,
@@ -13833,7 +13922,7 @@
       worker: 13,
       follow: 19.8
     }[interfaceState.mode];
-    const span = (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height, width / a)) * (wide ? interfaceState.wideZoom : interfaceState.zoom);
+    const span = (survey ? Math.max(29, 27 / a) : dining ? Math.max(17, 17 / a) : Math.max(height2, width2 / a)) * (wide ? interfaceState.wideZoom : interfaceState.zoom);
     const angle = yaw + (turned2 ? Math.PI / 2 : wide ? 0 : interfaceState.mode === "city" ? -0.39 : interfaceState.mode === "kitchen" ? -0.077 : -0.142);
     const pitch2 = survey || dining ? 1.01 : wide ? 1.055 : interfaceState.mode === "kitchen" ? 0.436 : interfaceState.mode === "restaurant" ? 1.01 : interfaceState.mode === "shore" ? 0.6 : interfaceState.mode === "city" ? 0.86 : 0.758;
     const k = visuals.radius ? 1 - Math.exp(-dt * 6.7) : 1;

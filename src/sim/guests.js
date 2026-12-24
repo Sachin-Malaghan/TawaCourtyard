@@ -9,6 +9,7 @@ import {
 } from '../content/expansion.js';
 import { nightRush } from '../core/clock.js';
 import { vipRate } from '../core/revenue.js';
+import { vipFrom } from '../content/engagement.js';
 export function waitingGuests(sh) {
   return sh.guests
     .filter((g) => g.stage === 'wait')
@@ -34,7 +35,7 @@ export function demand(p, s) {
   return {
     line: Math.min(p.night ? 4 : 3, 1 + Math.floor(count / 3) + Number(lv >= 4) + Number(!!p.night)),
     interval: Math.max(1.85, 4.55 - 0.31 * count - 0.052 * lv) * demandFactor(p, s),
-    vipEvery: lv < 4 ? 0 : Math.max(5, 10 - Math.floor(lv / 5)),
+    vipEvery: lv < vipFrom ? 0 : Math.max(5, 10 - Math.floor(lv / 5)),
   };
 }
 function arrivals(sim, sh, people, dt) {

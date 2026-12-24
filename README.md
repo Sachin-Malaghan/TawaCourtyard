@@ -1,4 +1,4 @@
-# Tawa Courtyard · offline preview 0.27
+# Tawa Courtyard · offline preview 0.28
 
 Buy the first plot and grow one restaurant into six on a single property. The simulation keeps every open venue running. Appoint CEOs, develop six city projects and trade goods by sea. The player controls construction, recruitment and spending.
 
@@ -17,7 +17,8 @@ Start with [src/main.js](src/main.js) and [the game modules](src/). The [Android
 Rupees (₹) are game money earned in play. Starting land and all purchases use them. There are no real-money purchases.
 
 * The map in the top right corner shows your cafés, building work (orange), VIP guests (purple) and the city. Tap a place to go there.
-* **Goals** opens after 9 orders. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No money is earned while the game is closed.
+* **Goals** opens after your first 3 orders, with a short first set. Three goals arrive each calendar day. Finishing all three earns a stamp, and seven stamps pay a bonus. Stamps never expire and a missed day costs nothing. Medals reward lifetime progress. No money is earned while the game is closed.
+* **Share a picture** in Goals or Pause turns your current view into a postcard with your city rank, cafés and meals served. You choose where it goes in the phone’s own share menu. A browser without one saves the picture instead.
 * Cafés, CEOs and districts raise your city through seven ranks. At rank 2, **Walk** opens a third-person street view, and every road, pavement, lawn and plaza of the town is open to you. The left thumb walks, the right side of the screen looks around, and **Run** speeds you up. The map turns with you and opens full size when tapped. For longer trips tap the map and choose a place: a free auto-rickshaw drives you there, and **Arrive now** skips the ride. Visit each gold ring for a small daily bonus. On a keyboard use WASD, Shift, Q and E.
 * The game plays environment sound only: café chatter, waves, birds, traffic and crickets at night. A crowd cheers when you finish a build, claim a reward or reach a level or rank. Sounds fade as you move away from the sea, the cafés and the roads. Set the volume under **Pause → Environment sound**, and people, sea, traffic, birds and cheers one by one under **Pause → Sound levels**.
 * Twist two fingers to orbit while pinching to zoom. On a keyboard use Q and E to turn and R to reset. After 14 quiet seconds in follow mode, the task prompt highlights the next action.
